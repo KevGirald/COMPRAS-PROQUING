@@ -592,6 +592,120 @@ window.delCot = (id, cod) => {
   persist();
   abrirComparativo(cod);
 };
+// --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
+const _origGoSoc = go;
+go = function() {
+  _origGoSoc();
+  if (S.tab === 'Proyectos' || S.tab === 'Presupuesto') {
+    const ft = document.querySelector('#m .ft');
+    if (ft && !$('btn-soc')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-soc';
+      btn.className = 'b pri';
+      btn.textContent = '🤝 Consorcio / Aportes Socios';
+      btn.onclick = () => abrirSocios();
+      const refBtn = $('btn-lote') || ft.querySelector('[data-a="nuevo"]');
+      if (refBtn) refBtn.insertAdjacentElement('afterend', btn);
+    }
+  }
+};
+
+function abrirSocios(proySel) {
+  if (!DB.SOC) DB.SOC = [];
+  if (!DB.P.length) return toast('Primero cree un proyecto.');
+  const pId = proySel || (S.pr !== 'TODOS' ? S.pr : DB.P[0].id);
+  const proy = DB.P.find(p => p.id === pId) || DB.P[0];
+  const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
+
+  // Calcular presupuesto total y ejecutado del proyecto
+  const c = cx();
+  const pptoProy = c.pp[proy.id] || 0;
+  const ejecProy = (c.cm[proy.id] || 0) + (c.cjp[proy.id] || 0);
+
+  const lista = DB.SOC.filter(s => s.p === proy.id);
+  const totAportes = lista.reduce((s, x) => s + nn(x.val), 0);
+  const difPpto = totAportes - pptoProy;
+
+  const optsProy = DB.P.map(p => `<option value="${E(p.id)}" ${p.id === proy.id ? 'selected' : ''}>${E(p.id + ' · ' + p.nom)}</option>`).join('');
+
+  const filas = lista.length ? lista.map(s => {
+    const pct = totAportes > 0 ? (nn(s.val) / totAportes) : 0;
+    const gastoSocio = ejecProy * pct;
+    const saldoSocio = nn(s.val) - gastoSocio;
+    return `<tr>
+      <td><b>${E(s.nom)}</b><br><small style="color:var(--mut)">${E(s.nit || '')}</small></td>
+      <td class="n">${fmtCOP(s.val)}</td>
+      <td class="n"><b>${(pct * 100).toFixed(2)}%</b></td>
+      <td class="n">${fmtCOP(gastoSocio)}</td>
+      <td class="n" style="color:${saldoSocio < 0 ? 'var(--bad)' : 'var(--ok)'}"><b>${fmtCOP(saldoSocio)}</b></td>
+      <td>${E(s.obs || '')}</td>
+      <td><button class="b dg" style="padding:2px 7px" onclick="delSoc('${s.id}','${proy.id}')">✕</button></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" class="em">Aún no hay socios registrados para este proyecto. Agregue los integrantes del consorcio arriba.</td></tr>`;
+
+  modal(`<h2>🤝 Consorcio · Aportes y Participación de Socios</h2>
+    <div class="kpis" style="margin-bottom:12px">
+      <div class="k"><span>Presupuesto Obra</span><b>${fmtCOP(pptoProy)}</b></div>
+      <div class="k"><span>Total Aportado Socios</span><b>${fmtCOP(totAportes)}</b></div>
+      <div class="k" style="border-left-color:${difPpto < 0 ? 'var(--bad)' : 'var(--ok)'}"><span>${difPpto < 0 ? 'Faltante por Aportar' : 'Excedente / Cubierto'}</span><b>${fmtCOP(Math.abs(difPpto))}</b></div>
+      <div class="k"><span>Ejecutado Obra (OC + Caja)</span><b>${fmtCOP(ejecProy)}</b></div>
+    </div>
+    <div class="fg" style="margin-bottom:12px">
+      <div class="fl">Proyecto / Consorcio<select id="sc-p">${optsProy}</select></div>
+      <div class="fl">Nombre del Socio *<input id="sc-nom" placeholder="Ej. PROQUING SAS"></div>
+      <div class="fl">NIT / Cédula<input id="sc-nit" placeholder="Ej. 901147490-6"></div>
+      <div class="fl">Valor Aportado (COP) *<input id="sc-val" type="number" min="0" placeholder="Ej. 24000000"></div>
+      <div class="fl">Notas / Acta<input id="sc-obs" placeholder="Ej. Aporte inicial 60%"></div>
+    </div>
+    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b pri" id="sc-add">+ Registrar aporte</button>
+      <button class="b" id="sc-pdf">📄 Descargar Estado Consorcio PDF</button>
+      <button class="b" data-a="x">Cerrar</button>
+    </div>
+    <div class="w"><table>
+      <thead><tr><th>Socio / Integrante</th><th class="n">Capital Aportado</th><th class="n">% Participación</th><th class="n">Gasto Asignado</th><th class="n">Saldo Disponible</th><th>Notas</th><th></th></tr></thead>
+      <tbody>${filas}</tbody>
+    </table></div>`);
+
+  $('sc-p').onchange = e => abrirSocios(e.target.value);
+
+  $('sc-add').onclick = () => {
+    const nom = $('sc-nom').value.trim(), nit = $('sc-nit').value.trim(), val = nn($('sc-val').value), obs = $('sc-obs').value.trim();
+    if (!nom || val <= 0) return toast('Escriba el nombre del socio y un valor mayor a 0.');
+    DB.SOC.push({ id: 'SOC-' + Date.now(), p: proy.id, nom, nit, val, obs });
+    persist();
+    abrirSocios(proy.id);
+    toast('Aporte de socio registrado');
+  };
+
+  $('sc-pdf').onclick = () => {
+    if (!lista.length) return toast('No hay socios registrados para exportar.');
+    const { jsPDF } = window.jspdf;
+    const d = new jsPDF();
+    try { d.addImage(LOGO, 'JPEG', 14, 10, 28, 15); } catch (e) {}
+    d.setFont('helvetica', 'bold'); d.setFontSize(14);
+    d.text('ESTADO DE APORTES Y PARTICIPACIÓN · CONSORCIO', 48, 17);
+    d.setFont('helvetica', 'normal'); d.setFontSize(10);
+    d.text(`Proyecto: ${proy.id} · ${proy.nom} | Presupuesto: ${fmtCOP(pptoProy)}`, 48, 23);
+    d.text(`Total Aportado: ${fmtCOP(totAportes)} | Ejecutado a la fecha: ${fmtCOP(ejecProy)} | Corte: ${today()}`, 48, 28);
+    d.autoTable({
+      startY: 36,
+      head: [['Socio', 'NIT', 'Aporte Capital', '% Part.', 'Gasto Asignado', 'Saldo Disponible', 'Notas']],
+      body: lista.map(s => {
+        const pct = totAportes > 0 ? (nn(s.val) / totAportes) : 0;
+        const g = ejecProy * pct;
+        return [s.nom, s.nit || '', fmtCOP(s.val), (pct * 100).toFixed(2) + '%', fmtCOP(g), fmtCOP(nn(s.val) - g), s.obs || ''];
+      })
+    });
+    d.save(`Consorcio_${proy.id}_${today()}.pdf`);
+  };
+}
+
+window.delSoc = (id, pId) => {
+  DB.SOC = DB.SOC.filter(s => s.id !== id);
+  persist();
+  abrirSocios(pId);
+};
  
 const _origPersist = persist;
 persist = function() {
