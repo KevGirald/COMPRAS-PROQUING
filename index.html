@@ -246,7 +246,6 @@ function form(k,id,pre,blank,rq){
       };
     }
   }
-
 function sv(again){const{k,id}=S.ed,t=T[k],o={};t.c.forEach(([kk,y])=>{const v=$('f_'+kk).value.trim();o[kk]=y==='m'||y==='n'?(v===''?'':+v):y==='i'?+v:v});
 const miss=t.rq.filter(x=>o[x]===''||o[x]==null);if(miss.length)return msg('Complete: '+miss.map(x=>lb(t.c.find(c=>c[0]===x)[1])).join(', '));
 if(id==null&&DB[k].some(r=>key(k,r)===key(k,o)))return msg('Ya existe un registro con ese identificador.');
