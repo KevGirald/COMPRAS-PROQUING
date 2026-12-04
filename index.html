@@ -138,46 +138,49 @@ function pintarGraficos(){
   if(S.tab!=='Resumen'||!window.Chart)return;
   const m=$('m');if(!m)return;
   const box=document.createElement('div');
-  box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:18px 0';
+  box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0';
   box.innerHTML=`
-    <div class="fm" style="margin:0"><h3 style="margin-top:0">Presupuesto vs. Comprometido</h3><canvas id="ch-pres" height="210"></canvas></div>
-    <div class="fm" style="margin:0"><h3 style="margin-top:0">Gasto por Capítulo / Partida</h3><canvas id="ch-cat" height="210"></canvas></div>
-    <div class="fm" style="margin:0"><h3 style="margin-top:0">Facturación y Pagos</h3><canvas id="ch-pag" height="210"></canvas></div>
+    <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Presupuesto vs. Comprometido</div><div style="height:155px;position:relative"><canvas id="ch-pres"></canvas></div></div>
+    <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Distribución por Capítulo</div><div style="height:155px;position:relative"><canvas id="ch-cat"></canvas></div></div>
+    <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Estado de Cartera y Pagos</div><div style="height:155px;position:relative"><canvas id="ch-pag"></canvas></div></div>
   `;
   const kpis=m.querySelector('.kpis');
   if(kpis)kpis.insertAdjacentElement('afterend',box);else m.prepend(box);
+
   const colTxt=getComputedStyle(document.body).color;
+  const gridCol='rgba(128,128,128,0.12)';
   const fmtM=v=>'$'+(v/1e6).toFixed(1)+'M';
   const fil=x=>S.pr==='TODOS'||x.p===S.pr;
+  const baseOpt={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:colTxt,boxWidth:10,font:{size:11}}}}};
 
-  // 1. Presupuesto vs Comprometido por partida
+  // 1. Barras verticales ejecutivas
   const bList=DB.B.filter(fil).slice(0,8);
   const compDe=b=>DB.L.filter(l=>l.b===b.cod&&(!S.pr||S.pr==='TODOS'||DB.OC.some(o=>o.no===l.oc&&o.p===b.p))).reduce((s,l)=>s+nn(l.cant)*nn(l.pu),0);
   new Chart($('ch-pres'),{
     type:'bar',
     data:{
-      labels:bList.map(x=>(x.des||x.cod||'Partida').slice(0,18)),
+      labels:bList.map(x=>(x.des||x.cod||'Partida').slice(0,14)),
       datasets:[
-        {label:'Presupuesto',data:bList.map(x=>nn(x.pa||nn(x.cant)*nn(x.vu))),backgroundColor:'#2b5f7e'},
-        {label:'Comprometido',data:bList.map(x=>compDe(x)),backgroundColor:'#e0a82e'}
+        {label:'Presupuesto',data:bList.map(x=>nn(x.pa||nn(x.cant)*nn(x.vu))),backgroundColor:'#1e3a5f',borderRadius:4,barPercentage:0.65},
+        {label:'Comprometido',data:bList.map(x=>compDe(x)),backgroundColor:'#d97706',borderRadius:4,barPercentage:0.65}
       ]
     },
-    options:{responsive:true,plugins:{legend:{labels:{color:colTxt}}},scales:{x:{ticks:{color:colTxt}},y:{ticks:{color:colTxt,callback:fmtM}}}}
+    options:{...baseOpt,scales:{x:{grid:{display:false},ticks:{color:colTxt,font:{size:10}}},y:{grid:{color:gridCol},border:{display:false},ticks:{color:colTxt,font:{size:10},callback:fmtM}}}}
   });
 
-  // 2. Dona: Distribución del presupuesto o gasto por capítulo/partida
+  // 2. Dona ejecutiva delgada con leyenda lateral
   const cats={};
-  bList.forEach(x=>{const k=(x.cap||x.des||'General').slice(0,22);const val=compDe(x)||nn(x.pa||nn(x.cant)*nn(x.vu));cats[k]=(cats[k]||0)+val;});
+  bList.forEach(x=>{const k=(x.cap||x.des||'General').slice(0,18);const val=compDe(x)||nn(x.pa||nn(x.cant)*nn(x.vu));cats[k]=(cats[k]||0)+val;});
   new Chart($('ch-cat'),{
     type:'doughnut',
     data:{
       labels:Object.keys(cats),
-      datasets:[{data:Object.values(cats),backgroundColor:['#2b5f7e','#2e7d57','#e0a82e','#b83a30','#6fa8c9','#8c6bb1']}]
+      datasets:[{data:Object.values(cats),backgroundColor:['#1e3a5f','#0d9488','#d97706','#475569','#3b82f6','#64748b'],borderWidth:0}]
     },
-    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:colTxt}}}}
+    options:{...baseOpt,cutout:'68%',plugins:{legend:{position:'right',labels:{color:colTxt,boxWidth:10,font:{size:10}}}}}
   });
 
-  // 3. Facturado vs Pagado vs Saldo por pagar (usando los datos reales de DB.F y DB.G)
+  // 3. Barras horizontales ejecutivas
   const facs=DB.F.filter(x=>fil(x)&&x.est!=='Anulada');
   const totFac=facs.reduce((s,x)=>s+nn(x.sub)+nn(x.iva)-nn(x.ret),0);
   const totPag=DB.G.filter(g=>facs.some(f=>f.id===g.fac)).reduce((s,g)=>s+nn(g.val),0);
@@ -185,9 +188,9 @@ function pintarGraficos(){
     type:'bar',
     data:{
       labels:['Facturado','Pagado','Por Pagar'],
-      datasets:[{data:[totFac,totPag,Math.max(0,totFac-totPag)],backgroundColor:['#2b5f7e','#2e7d57','#b83a30']}]
+      datasets:[{data:[totFac,totPag,Math.max(0,totFac-totPag)],backgroundColor:['#1e3a5f','#0d9488','#b91c1c'],borderRadius:4,barThickness:16}]
     },
-    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:colTxt,callback:fmtM}},y:{ticks:{color:colTxt}}}}
+    options:{...baseOpt,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:gridCol},border:{display:false},ticks:{color:colTxt,font:{size:10},callback:fmtM}},y:{grid:{display:false},border:{display:false},ticks:{color:colTxt,font:{size:11}}}}}
   });
 }
 
