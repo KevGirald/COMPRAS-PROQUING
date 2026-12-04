@@ -294,7 +294,108 @@ window.blank = blank;
 window.go = go;
 window.toast = toast;
 window.guardarNube = () => {};
+// --- INGRESO MULTIPLE EN LOTE (PROVEEDORES, ARTICULOS Y REQUISICIONES) ---
+const _origGoLote = go;
+go = function() {
+  _origGoLote();
+  if (['V', 'A', 'R'].includes(S.tab)) {
+    const ft = document.querySelector('#m .ft');
+    if (ft && !$('btn-lote')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-lote';
+      btn.className = 'b';
+      btn.textContent = S.tab === 'R' ? '+ Requisición varios materiales' : '+ Ingresar varios';
+      btn.onclick = () => abrirLote(S.tab);
+      const bNuevo = ft.querySelector('[data-a="nuevo"]');
+      if (bNuevo) bNuevo.insertAdjacentElement('afterend', btn);
+    }
+  }
+};
 
+function abrirLote(k) {
+  const crearFila = () => {
+    if (k === 'V') return `<div class="ln"><input class="d" placeholder="Nombre o Razón Social *"><input placeholder="NIT"><input placeholder="Contacto"><input placeholder="Teléfono"><input placeholder="Ciudad"></div>`;
+    if (k === 'A') return `<div class="ln"><input class="d" placeholder="Descripción del artículo *"><select><option>Materiales</option><option>Mano de obra</option><option>Equipos</option><option>Subcontratos</option><option>Transporte</option><option>Otros</option></select><input placeholder="Unidad (UND, M3...)" value="UND"><input type="number" placeholder="Precio Unit." min="0"></div>`;
+    if (k === 'R') {
+      const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('');
+      return `<div class="ln"><input class="d" list="dl_lote_art" placeholder="Material (elige o escribe uno nuevo) *"><datalist id="dl_lote_art">${opts}</datalist><input type="number" placeholder="Cantidad *" min="0" step="any"><input placeholder="Unidad (UND, M3...)" value="UND"></div>`;
+    }
+  };
+
+  let extraReq = '';
+  if (k === 'R') {
+    const proys = DB.P.map(p => `<option value="${E(p.id)}">${E(p.id + ' · ' + p.nom)}</option>`).join('');
+    extraReq = `<div class="fg" style="margin-bottom:12px">
+      <div class="fl">Proyecto *<select id="lt-p"><option value="">-- Seleccione --</option>${proys}</select></div>
+      <div class="fl">Solicitante *<input id="lt-sol" placeholder="Nombre quien solicita"></div>
+      <div class="fl">Fecha requerida<input id="lt-freq" type="date"></div>
+      <div class="fl">Prioridad<select id="lt-pri"><option>Normal</option><option>Alta</option><option>Urgente</option></select></div>
+      <div class="fl">Observaciones<input id="lt-obs" placeholder="Opcional"></div>
+    </div>`;
+  }
+
+  const tit = k === 'V' ? 'Proveedores' : k === 'A' ? 'Artículos' : 'Requisición con múltiples materiales';
+  modal(`<h2>Ingreso múltiple · ${tit}</h2>${extraReq}<div id="lt-rows">${crearFila()}${crearFila()}${crearFila()}</div>
+    <button class="b" id="lt-add">+ Agregar otra fila</button>
+    <div class="ac"><button class="b pri" id="lt-save">Guardar todos</button><button class="b" data-a="x">Cancelar</button><span id="fm"></span></div>`);
+
+  $('lt-add').onclick = () => $('lt-rows').insertAdjacentHTML('beforeend', crearFila());
+
+  $('lt-save').onclick = () => {
+    const filas = [...document.querySelectorAll('#lt-rows .ln')];
+    let guardados = 0;
+
+    if (k === 'V') {
+      filas.forEach(f => {
+        const ins = f.querySelectorAll('input');
+        const nom = ins[0].value.trim();
+        if (nom) {
+          DB.V.push({ id: nid('V'), nom, nit: ins[1].value.trim(), cont: ins[2].value.trim(), tel: ins[3].value.trim(), ciu: ins[4].value.trim(), pzo: 30, st: 'ACTIVO' });
+          guardados++;
+        }
+      });
+    } else if (k === 'A') {
+      filas.forEach(f => {
+        const ins = f.querySelectorAll('input'), sel = f.querySelector('select');
+        const des = ins[0].value.trim();
+        if (des) {
+          DB.A.push({ cod: nid('A'), pv: '', des, tipo: sel.value, und: ins[1].value.trim() || 'UND', pu: nn(ins[2].value), iva: .19, st: 'ACTIVO' });
+          guardados++;
+        }
+      });
+    } else if (k === 'R') {
+      const p = $('lt-p').value, sol = $('lt-sol').value.trim();
+      if (!p || !sol) return msg('Seleccione Proyecto y escriba el Solicitante.');
+      const itemsTxt = [];
+      let nuevosArt = 0;
+      filas.forEach(f => {
+        const ins = f.querySelectorAll('input');
+        const raw = ins[0].value.trim(), cant = ins[1].value.trim(), und = ins[2].value.trim() || 'UND';
+        if (raw) {
+          const m = raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+          let art = m ? DB.A.find(a => a.cod.toUpperCase() === m[1].toUpperCase()) : DB.A.find(a => norm(a.des) === norm(raw));
+          if (!art) {
+            const desNueva = m ? m[2].trim() : raw;
+            art = { cod: nid('A'), pv: '', des: desNueva, tipo: 'Materiales', und, pu: 0, iva: .19, st: 'ACTIVO' };
+            DB.A.push(art);
+            nuevosArt++;
+          }
+          itemsTxt.push(`* ${art.cod} ${art.des}: ${cant || 1} ${und}`);
+          guardados++;
+        }
+      });
+      if (guardados > 0) {
+        DB.R.push({ id: nid('R'), f: today(), p, sol, freq: $('lt-freq').value, pri: $('lt-pri').value, est: 'Pendiente', mat: itemsTxt.join(' | '), obs: $('lt-obs').value.trim() });
+        if (nuevosArt) toast(`Se crearon ${nuevosArt} artículo(s) nuevo(s) automáticamente`);
+      }
+    }
+
+    if (!guardados) return msg('Escriba al menos un registro válido para guardar.');
+    closeM(); persist(); go();
+    toast(k === 'R' ? `Requisición creada con ${guardados} material(es)` : `${guardados} registro(s) guardados`);
+  };
+}
+ 
 const _origPersist = persist;
 persist = function() {
   _origPersist();
