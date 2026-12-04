@@ -151,10 +151,10 @@ function pintarGraficos(){
   const fil=x=>S.pr==='TODOS'||x.p===S.pr;
 
   const bList=DB.B.filter(fil).slice(0,8);
-  new Chart($('ch-pres'),{type:'bar',data:{labels:bList.map(x=>(x.des||'').slice(0,18)),datasets:[{label:'Presupuesto',data:bList.map(x=>nn(x.pa)),backgroundColor:'#2b5f7e'},{label:'Comprometido',data:bList.map(x=>compB(x)),backgroundColor:'#e0a82e'}]},options:{responsive:true,plugins:{legend:{labels:{color:colTxt}}},scales:{x:{ticks:{color:colTxt}},y:{ticks:{color:colTxt,callback:fmtM}}}}});
+  new Chart($('ch-pres'),{type:'bar',data:{labels:bList.map(x=>(x.des||'').slice(0,18)),datasets:[{label:'Presupuesto',data:bList.map(x=>nn(x.pa)),backgroundColor:'#2b5f7e'},{label:'Comprometido',data:bList.map(x=>nn(x.co||x.ej||0)),backgroundColor:'#e0a82e'}]},options:{responsive:true,plugins:{legend:{labels:{color:colTxt}}},scales:{x:{ticks:{color:colTxt}},y:{ticks:{color:colTxt,callback:fmtM}}}}});
 
   const cats={};
-  DB.B.filter(fil).forEach(x=>{const k=x.cat||'Otros';cats[k]=(cats[k]||0)+compB(x)});
+  DB.B.filter(fil).forEach(x=>{const k=x.cat||'Otros';cats[k]=(cats[k]||0)+nn(x.co||x.ej||0)});
   new Chart($('ch-cat'),{type:'doughnut',data:{labels:Object.keys(cats),datasets:[{data:Object.values(cats),backgroundColor:['#2b5f7e','#2e7d57','#e0a82e','#b83a30','#6fa8c9','#8c6bb1']}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:colTxt}}}}});
 
   const facs=DB.F.filter(x=>fil(x)&&x.est!=='Anulada');
@@ -298,14 +298,16 @@ window.guardarNube = () => {};
 const _origGoLote = go;
 go = function() {
   _origGoLote();
-  if (['V', 'A', 'R'].includes(S.tab)) {
+  const mapaTab = { 'Proveedores': 'V', 'Artículos': 'A', 'Requisiciones': 'R' };
+  const k = mapaTab[S.tab];
+  if (k) {
     const ft = document.querySelector('#m .ft');
     if (ft && !$('btn-lote')) {
       const btn = document.createElement('button');
       btn.id = 'btn-lote';
       btn.className = 'b';
-      btn.textContent = S.tab === 'R' ? '+ Requisición varios materiales' : '+ Ingresar varios';
-      btn.onclick = () => abrirLote(S.tab);
+      btn.textContent = k === 'R' ? '+ Requisición varios materiales' : '+ Ingresar varios';
+      btn.onclick = () => abrirLote(k);
       const bNuevo = ft.querySelector('[data-a="nuevo"]');
       if (bNuevo) bNuevo.insertAdjacentElement('afterend', btn);
     }
