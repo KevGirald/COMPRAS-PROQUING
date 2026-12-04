@@ -230,15 +230,20 @@ else if(t.id==='f_p'&&$('ls'))document.querySelectorAll('#ls .pa').forEach(s=>s.
 if(t.closest('#ls'))updTot()});
 document.addEventListener('input',e=>{if(e.target.closest('#ls'))updTot()});
 $('pr').onchange=e=>{S.pr=e.target.value;go()};$('co').value=S.co;$('co').onchange=e=>{S.co=e.target.value||today();go()};$('q').oninput=e=>{S.q=e.target.value;go()};
+window.DB = DB;
+window.blank = blank;
+window.go = go;
+window.toast = toast;
 persist();go();
-  <!-- Agrega este bloque justo antes de la etiqueta </body> de tu archivo original -->
+</script>
+
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-  import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  import { initializeApp } from "https://gstatic.com";
+  import { getFirestore, doc, onSnapshot, setDoc } from "https://gstatic.com";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB8pL39D6UxQ6aCzvK6hKB9y9WSNVgKd2M",
-    authDomain: "proquing-compras.firebaseapp.com",
+    authDomain: "://firebaseapp.com",
     projectId: "proquing-compras",
     storageBucket: "proquing-compras.firebasestorage.app",
     messagingSenderId: "83504807192",
@@ -246,35 +251,27 @@ persist();go();
     measurementId: "G-7WHWT22NV"
   };
 
-  // Inicializar Firebase y Firestore
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
-  // Guardamos todo el estado en un documento centralizado para sincronización total
   const docRef = doc(db, "compras", "presupuesto_activo");
 
   let bloqueadorSincronizacion = false;
 
-  // 1. Escuchar cambios en tiempo real desde Firestore (onSnapshot)
   onSnapshot(docRef, (snapshot) => {
     if (snapshot.exists() && !bloqueadorSincronizacion) {
       const data = snapshot.data();
-      window.DB = Object.assign(window.blank(), data);
-      
-      // Guardado local silencioso para evitar bucles infinitos
-      try { 
-        localStorage.setItem('cobra3', JSON.stringify(window.DB)); 
+      Object.assign(window.DB, window.blank(), data);
+      try {
+        localStorage.setItem('cobra3', JSON.stringify(window.DB));
       } catch (e) {}
-      
       window.go();
       document.getElementById('sv').textContent = '✓ Sincronizado en tiempo real';
     }
   });
 
-  // 2. Interceptar persist() original para guardar en la nube automáticamente al modificar o subir Excel
-  const originalPersist = window.persist;
-  window.persist = async function() {
-    if (originalPersist) originalPersist();
-    
+  const originalPersist = persist;
+  persist = async function() {
+    originalPersist();
     bloqueadorSincronizacion = true;
     try {
       await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
@@ -287,5 +284,4 @@ persist();go();
     }
   };
 </script>
-
-</script></body></html>
+</body></html>
