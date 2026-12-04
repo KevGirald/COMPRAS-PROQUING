@@ -234,8 +234,17 @@ window.DB = DB;
 window.blank = blank;
 window.go = go;
 window.toast = toast;
+window.guardarNube = () => {};
+
+const _origPersist = persist;
+persist = function() {
+  _origPersist();
+  window.guardarNube();
+};
+
 persist();go();
 </script>
+
 <script type="module">
   import { initializeApp } from "https://gstatic.com";
   import { getFirestore, doc, onSnapshot, setDoc } from "https://gstatic.com";
@@ -254,10 +263,10 @@ persist();go();
   const db = getFirestore(app);
   const docRef = doc(db, "compras", "presupuesto_activo");
 
-  let bloqueadorSincronizacion = false;
+  let bloqueador = false;
 
   onSnapshot(docRef, (snapshot) => {
-    if (snapshot.exists() && !bloqueadorSincronizacion) {
+    if (snapshot.exists() && !bloqueador) {
       const data = snapshot.data();
       Object.assign(window.DB, window.blank(), data);
       try {
@@ -268,18 +277,16 @@ persist();go();
     }
   });
 
-  const originalPersist = window.persist || persist;
-  window.persist = async function() {
-    originalPersist();
-    bloqueadorSincronizacion = true;
+  window.guardarNube = async function() {
+    bloqueador = true;
     try {
       await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
       document.getElementById('sv').textContent = '✓ Guardado y Sincronizado';
     } catch (e) {
-      console.error("Error al sincronizar con Firestore:", e);
-      window.toast('Error de sincronización con la nube');
+      console.error("Error Firestore:", e);
+      document.getElementById('sv').textContent = '⚠ Error de red (solo local)';
     } finally {
-      bloqueadorSincronizacion = false;
+      bloqueador = false;
     }
   };
 </script>
