@@ -141,7 +141,7 @@ function pintarGraficos(){
   box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:18px 0';
   box.innerHTML=`
     <div class="fm" style="margin:0"><h3 style="margin-top:0">Presupuesto vs. Comprometido</h3><canvas id="ch-pres" height="210"></canvas></div>
-    <div class="fm" style="margin:0"><h3 style="margin-top:0">Gasto por Categoría</h3><canvas id="ch-cat" height="210"></canvas></div>
+    <div class="fm" style="margin:0"><h3 style="margin-top:0">Gasto por Capítulo / Partida</h3><canvas id="ch-cat" height="210"></canvas></div>
     <div class="fm" style="margin:0"><h3 style="margin-top:0">Facturación y Pagos</h3><canvas id="ch-pag" height="210"></canvas></div>
   `;
   const kpis=m.querySelector('.kpis');
@@ -150,19 +150,48 @@ function pintarGraficos(){
   const fmtM=v=>'$'+(v/1e6).toFixed(1)+'M';
   const fil=x=>S.pr==='TODOS'||x.p===S.pr;
 
+  // 1. Presupuesto vs Comprometido por partida
   const bList=DB.B.filter(fil).slice(0,8);
-  new Chart($('ch-pres'),{type:'bar',data:{labels:bList.map(x=>(x.des||'').slice(0,18)),datasets:[{label:'Presupuesto',data:bList.map(x=>nn(x.pa)),backgroundColor:'#2b5f7e'},{label:'Comprometido',data:bList.map(x=>nn(x.co||x.ej||0)),backgroundColor:'#e0a82e'}]},options:{responsive:true,plugins:{legend:{labels:{color:colTxt}}},scales:{x:{ticks:{color:colTxt}},y:{ticks:{color:colTxt,callback:fmtM}}}}});
+  const compDe=b=>DB.L.filter(l=>l.b===b.cod&&(!S.pr||S.pr==='TODOS'||DB.OC.some(o=>o.no===l.oc&&o.p===b.p))).reduce((s,l)=>s+nn(l.cant)*nn(l.pu),0);
+  new Chart($('ch-pres'),{
+    type:'bar',
+    data:{
+      labels:bList.map(x=>(x.des||x.cod||'Partida').slice(0,18)),
+      datasets:[
+        {label:'Presupuesto',data:bList.map(x=>nn(x.pa||nn(x.cant)*nn(x.vu))),backgroundColor:'#2b5f7e'},
+        {label:'Comprometido',data:bList.map(x=>compDe(x)),backgroundColor:'#e0a82e'}
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{labels:{color:colTxt}}},scales:{x:{ticks:{color:colTxt}},y:{ticks:{color:colTxt,callback:fmtM}}}}
+  });
 
+  // 2. Dona: Distribución del presupuesto o gasto por capítulo/partida
   const cats={};
-  DB.B.filter(fil).forEach(x=>{const k=x.cat||'Otros';cats[k]=(cats[k]||0)+nn(x.co||x.ej||0)});
-  new Chart($('ch-cat'),{type:'doughnut',data:{labels:Object.keys(cats),datasets:[{data:Object.values(cats),backgroundColor:['#2b5f7e','#2e7d57','#e0a82e','#b83a30','#6fa8c9','#8c6bb1']}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:colTxt}}}}});
+  bList.forEach(x=>{const k=(x.cap||x.des||'General').slice(0,22);const val=compDe(x)||nn(x.pa||nn(x.cant)*nn(x.vu));cats[k]=(cats[k]||0)+val;});
+  new Chart($('ch-cat'),{
+    type:'doughnut',
+    data:{
+      labels:Object.keys(cats),
+      datasets:[{data:Object.values(cats),backgroundColor:['#2b5f7e','#2e7d57','#e0a82e','#b83a30','#6fa8c9','#8c6bb1']}]
+    },
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:colTxt}}}}
+  });
 
+  // 3. Facturado vs Pagado vs Saldo por pagar (usando los datos reales de DB.F y DB.G)
   const facs=DB.F.filter(x=>fil(x)&&x.est!=='Anulada');
-  const totFac=facs.reduce((s,x)=>s+nn(x.tot),0);
-  const totPag=facs.reduce((s,x)=>s+pagF(x),0);
-  new Chart($('ch-pag'),{type:'bar',data:{labels:['Facturado','Pagado','Por Pagar'],datasets:[{data:[totFac,totPag,Math.max(0,totFac-totPag)],backgroundColor:['#2b5f7e','#2e7d57','#b83a30']}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:colTxt,callback:fmtM}},y:{ticks:{color:colTxt}}}}});
+  const totFac=facs.reduce((s,x)=>s+nn(x.sub)+nn(x.iva)-nn(x.ret),0);
+  const totPag=DB.G.filter(g=>facs.some(f=>f.id===g.fac)).reduce((s,g)=>s+nn(g.val),0);
+  new Chart($('ch-pag'),{
+    type:'bar',
+    data:{
+      labels:['Facturado','Pagado','Por Pagar'],
+      datasets:[{data:[totFac,totPag,Math.max(0,totFac-totPag)],backgroundColor:['#2b5f7e','#2e7d57','#b83a30']}]
+    },
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:colTxt,callback:fmtM}},y:{ticks:{color:colTxt}}}}
+  });
 }
-const _origGo=go;go=function(){_origGo();pintarGraficos();};
+
+ const _origGo=go;go=function(){_origGo();pintarGraficos();};
  
 /* ---------- formularios ---------- */
 const opts=(a,v)=>{a=a.map(x=>Array.isArray(x)?x:[x,x]);if(v!==''&&v!=null&&!a.some(x=>String(x[0])===String(v)))a=[...a,[v,v]];return a.map(([x,l])=>`<option value="${E(x)}" ${String(x)===String(v??'')?'selected':''}>${E(l)}</option>`).join('')};
