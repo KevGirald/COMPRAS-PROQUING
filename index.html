@@ -442,9 +442,9 @@ function abrirComparativo(codSel) {
     return `<tr>
       <td><b>${idx + 1}</b></td>
       <td>${E(c.pv)} · ${E(c.pvNom)}</td>
-      <td class="n">${M(c.sub)}</td>
+      <td class="n">${$m(c.sub)}</td>
       <td class="n">${(nn(c.iva) * 100).toFixed(0)}%</td>
-      <td class="n"><b>${M(c.tot)}</b></td>
+      <td class="n"><b>${$m(c.tot)}</b></td>
       <td>${badge}</td>
       <td>${E(c.obs || '')}</td>
       <td><button class="b dg" style="padding:2px 7px" onclick="delCot('${c.id}','${art.cod}')">✕</button></td>
@@ -510,7 +510,7 @@ function abrirComparativo(codSel) {
       startY: 35,
       head: [['#', 'Proveedor', 'Vr. sin IVA', 'IVA', 'Vr. con IVA', 'Diferencia', 'Notas']],
       body: cots.map((c, i) => [
-        i + 1, `${c.pv} · ${c.pvNom}`, M(c.sub), `${(nn(c.iva) * 100).toFixed(0)}%`, M(c.tot),
+        i + 1, `${c.pv} · ${c.pvNom}`, $m(c.sub), `${(nn(c.iva) * 100).toFixed(0)}%`, $m(c.tot),
         i === 0 ? 'MEJOR PRECIO' : `+${(((c.tot - mejorTot) / mejorTot) * 100).toFixed(1)}%`, c.obs || ''
       ])
     });
