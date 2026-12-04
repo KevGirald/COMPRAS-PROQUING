@@ -258,7 +258,7 @@ persist();go();
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
   import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0//firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB8pL39D6UxQ6aCzvK6hKB9y9WSNVgKd2M",
@@ -277,7 +277,6 @@ persist();go();
     const auth = getAuth(app);
   let bloqueador = false;
   let escuchando = false;
-
   document.getElementById('l-btn').onclick = async () => {
     const mail = document.getElementById('l-mail').value.trim();
     const pass = document.getElementById('l-pass').value;
@@ -287,9 +286,11 @@ persist();go();
     } catch (e) {
       document.getElementById('l-err').textContent = 'Correo o contraseña incorrectos.';
     }
-    const SOLO_REQUISICIONES = [
-    "obra1@proquing.com",
-    "residente@proquing.com"
+  };
+
+  // Escribe aquí dentro (entre comillas) los correos reales que SOLO verán Requisiciones:
+  const SOLO_REQUISICIONES = [
+    
   ];
 
   onAuthStateChanged(auth, (user) => {
@@ -324,26 +325,6 @@ persist();go();
               const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
               if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
             }
-            document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
-          }
-        });
-      }
-    } else {
-      document.getElementById('login-box').style.display = 'flex';
-    }
-  });
-
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      document.getElementById('login-box').style.display = 'none';
-      if (!escuchando) {
-        escuchando = true;
-        onSnapshot(docRef, (snapshot) => {
-          if (snapshot.exists() && !bloqueador) {
-            const data = snapshot.data();
-            Object.assign(window.DB, window.blank(), data);
-            try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
-            window.go();
             document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
           }
         });
