@@ -244,10 +244,21 @@ persist = function() {
 
 persist();go();
 </script>
+<div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
+  <div class="fm" style="max-width:360px;width:100%;text-align:center;box-shadow:0 4px 20px #0002">
+    <h2 style="margin-top:0">PROQUING SAS</h2>
+    <p style="color:var(--mut);font-size:14px">Ingrese sus credenciales para acceder al sistema.</p>
+    <div class="fl" style="text-align:left;margin-bottom:10px">Correo <input id="l-mail" type="email" placeholder="usuario@proquing.com"></div>
+    <div class="fl" style="text-align:left;margin-bottom:14px">Contraseña <input id="l-pass" type="password" placeholder="••••••••"></div>
+    <button id="l-btn" class="b pri" style="width:100%;padding:8px">Ingresar</button>
+    <p id="l-err" style="color:var(--bad);font-size:13px;margin:10px 0 0"></p>
+  </div>
+</div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
   import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0//firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyB8pL39D6UxQ6aCzvK6hKB9y9WSNVgKd2M",
@@ -263,17 +274,38 @@ persist();go();
   const db = getFirestore(app);
   const docRef = doc(db, "compras", "presupuesto_activo");
 
+    const auth = getAuth(app);
   let bloqueador = false;
+  let escuchando = false;
 
-  onSnapshot(docRef, (snapshot) => {
-    if (snapshot.exists() && !bloqueador) {
-      const data = snapshot.data();
-      Object.assign(window.DB, window.blank(), data);
-      try {
-        localStorage.setItem('cobra3', JSON.stringify(window.DB));
-      } catch (e) {}
-      window.go();
-      document.getElementById('sv').textContent = '✓ Sincronizado en tiempo real';
+  document.getElementById('l-btn').onclick = async () => {
+    const mail = document.getElementById('l-mail').value.trim();
+    const pass = document.getElementById('l-pass').value;
+    document.getElementById('l-err').textContent = 'Verificando...';
+    try {
+      await signInWithEmailAndPassword(auth, mail, pass);
+    } catch (e) {
+      document.getElementById('l-err').textContent = 'Correo o contraseña incorrectos.';
+    }
+  };
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById('login-box').style.display = 'none';
+      if (!escuchando) {
+        escuchando = true;
+        onSnapshot(docRef, (snapshot) => {
+          if (snapshot.exists() && !bloqueador) {
+            const data = snapshot.data();
+            Object.assign(window.DB, window.blank(), data);
+            try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
+            window.go();
+            document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
+          }
+        });
+      }
+    } else {
+      document.getElementById('login-box').style.display = 'flex';
     }
   });
 
@@ -284,7 +316,7 @@ persist();go();
       document.getElementById('sv').textContent = '✓ Guardado y Sincronizado';
     } catch (e) {
       console.error("Error Firestore:", e);
-      document.getElementById('sv').textContent = '⚠ Error de red (solo local)';
+      document.getElementById('sv').textContent = '⚠ Error de permisos o red';
     } finally {
       bloqueador = false;
     }
