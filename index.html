@@ -236,7 +236,6 @@ window.go = go;
 window.toast = toast;
 persist();go();
 </script>
-
 <script type="module">
   import { initializeApp } from "https://gstatic.com";
   import { getFirestore, doc, onSnapshot, setDoc } from "https://gstatic.com";
@@ -269,8 +268,8 @@ persist();go();
     }
   });
 
-  const originalPersist = persist;
-  persist = async function() {
+  const originalPersist = window.persist || persist;
+  window.persist = async function() {
     originalPersist();
     bloqueadorSincronizacion = true;
     try {
