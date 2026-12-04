@@ -231,16 +231,22 @@ function form(k,id,pre,blank,rq){
   S.ed={k,id:r?id:null,rq};
   modal(`<h2>${r?'Editar':'Nuevo'} · ${E(t.n)}</h2><div class="fg">${t.c.map(c=>fld(c,v[c[0]],r&&t.kc.includes(c[0]))).join('')}</div>${t.lines?`<h3>Líneas de la orden</h3><div id="ls">${(ls.length?ls:[{}]).map(l=>lr(l,v.p)).join('')}</div><button class="b" data-a="addl">+ Agregar línea</button> <b id="tot"></b>`:''}<div class="ac"><button class="b pri" data-a="ok">Guardar</button><button class="b" data-a="okn">Guardar y nuevo</button><button class="b" data-a="clr">Limpiar</button><button class="b" data-a="x">Cancelar</button><span id="fm"></span></div>`);
   updTot();
-  if(k==='R'){
+    if(k==='R'){
     const el=$('f_mat');
-    if(el){
-      let listaArt=$('dl_art');
-      if(!listaArt){listaArt=document.createElement('datalist');listaArt.id='dl_art';document.body.appendChild(listaArt)}
-      listaArt.innerHTML=DB.A.map(a=>`<option value="${E(a.cod+' · '+a.des)}">`).join('');
-      el.setAttribute('list','dl_art');
+    if(el && DB.A.length){
+      const sel=document.createElement('select');
+      sel.style.cssText='margin-bottom:6px;width:100%;padding:8px;border-radius:6px;border:1px solid var(--bd);background:var(--bg);color:inherit';
+      sel.innerHTML='<option value="">📋 Toca aquí para elegir un artículo existente...</option>'+
+        DB.A.map(a=>`<option value="${E(a.cod+' · '+a.des)}">${E(a.cod+' · '+a.des)} (${E(a.und||'UND')})</option>`).join('')+
+        '<option value="__NUEVO__">➕ Escribir un artículo nuevo...</option>';
+      el.parentElement.insertBefore(sel,el);
+      sel.onchange=()=>{
+        if(sel.value==='__NUEVO__'){el.value='';el.focus();}
+        else if(sel.value){el.value=sel.value;}
+      };
     }
   }
-}
+
 function sv(again){const{k,id}=S.ed,t=T[k],o={};t.c.forEach(([kk,y])=>{const v=$('f_'+kk).value.trim();o[kk]=y==='m'||y==='n'?(v===''?'':+v):y==='i'?+v:v});
 const miss=t.rq.filter(x=>o[x]===''||o[x]==null);if(miss.length)return msg('Complete: '+miss.map(x=>lb(t.c.find(c=>c[0]===x)[1])).join(', '));
 if(id==null&&DB[k].some(r=>key(k,r)===key(k,o)))return msg('Ya existe un registro con ese identificador.');
