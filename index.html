@@ -41,6 +41,19 @@ ul.lg{margin:6px 0;padding-left:20px;color:var(--mut)}
 <main id="m"></main><div id="md"></div><div class="tt" id="tt"></div><input type="file" id="fi" hidden accept=".xlsx,.xls,.csv">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+ <script>
+  if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable) {
+    const _origAT = window.jspdf.jsPDF.API.autoTable;
+    window.jspdf.jsPDF.API.autoTable = function(opts, ...rest) {
+      opts = opts || {};
+      opts.styles = Object.assign({}, opts.styles, { fontSize: 11, cellPadding: 3 });
+      opts.headStyles = Object.assign({}, opts.headStyles, { fontSize: 11, fontStyle: 'bold' });
+      opts.bodyStyles = Object.assign({}, opts.bodyStyles, { fontSize: 11 });
+      return _origAT.call(this, opts, ...rest);
+    };
+  }
+</script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
