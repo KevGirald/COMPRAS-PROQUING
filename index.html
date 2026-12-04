@@ -287,7 +287,51 @@ persist();go();
     } catch (e) {
       document.getElementById('l-err').textContent = 'Correo o contraseña incorrectos.';
     }
-  };
+    const SOLO_REQUISICIONES = [
+    "obra1@proquing.com",
+    "residente@proquing.com"
+  ];
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById('login-box').style.display = 'none';
+      const email = user.email.toLowerCase();
+      const esLimitado = SOLO_REQUISICIONES.map(c => c.toLowerCase()).includes(email);
+
+      if (esLimitado) {
+        const estiloRol = document.createElement('style');
+        estiloRol.textContent = `
+          nav button:not([data-id="Requisiciones"]),
+          [data-a="pick"],
+          [data-a="xall"],
+          [data-a="vac"],
+          [data-a="xt"] { display: none !important; }
+        `;
+        document.head.appendChild(estiloRol);
+        const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
+        if (btnReq) btnReq.click();
+      }
+
+      if (!escuchando) {
+        escuchando = true;
+        onSnapshot(docRef, (snapshot) => {
+          if (snapshot.exists() && !bloqueador) {
+            const data = snapshot.data();
+            Object.assign(window.DB, window.blank(), data);
+            try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
+            window.go();
+            if (esLimitado) {
+              const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
+              if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
+            }
+            document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
+          }
+        });
+      }
+    } else {
+      document.getElementById('login-box').style.display = 'flex';
+    }
+  });
 
   onAuthStateChanged(auth, (user) => {
     if (user) {
