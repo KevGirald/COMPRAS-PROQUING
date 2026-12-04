@@ -149,6 +149,7 @@ function form(k,id,pre,blank,rq){const t=T[k],r=id!=null?DB[k].find(x=>key(k,x)=
 if(r){if(blank)t.kc.forEach(x=>v[x]=r[x]);else v=Object.assign({},r)}
 const ls=t.lines?((r&&!blank)?DB.L.filter(l=>l.oc===r.no):(pre&&pre._l)||[]):[];S.ed={k,id:r?id:null,rq};
 modal(`<h2>${r?'Editar':'Nuevo'} · ${E(t.n)}</h2><div class="fg">${t.c.map(c=>fld(c,v[c[0]],r&&t.kc.includes(c[0]))).join('')}</div>${t.lines?`<h3>Líneas de la orden</h3><div id="ls">${(ls.length?ls:[{}]).map(l=>lr(l,v.p)).join('')}</div><button class="b" data-a="addl">+ Agregar línea</button> <b id="tot"></b>`:''}<div class="ac"><button class="b pri" data-a="ok">Guardar</button><button class="b" data-a="okn">Guardar y nuevo</button><button class="b" data-a="clr">Limpiar</button><button class="b" data-a="x">Cancelar</button><span id="fm"></span></div>`);updTot()}
+if(k==='R'){const el=$('f_mat');if(el){let dl=$('dl_art');if(!dl){dl=document.createElement('datalist');dl.id='dl_art';document.body.appendChild(dl)}dl.innerHTML=DB.A.map(a=>`<option value="${E(a.cod+' · '+a.des)}">`).join('');el.setAttribute('list','dl_art')}}
 function sv(again){const{k,id}=S.ed,t=T[k],o={};t.c.forEach(([kk,,y])=>{const v=$('f_'+kk).value.trim();o[kk]=y==='m'||y==='n'?(v===''?'':+v):y==='i'?+v:v});
 const miss=t.rq.filter(x=>o[x]===''||o[x]==null);if(miss.length)return msg('Complete: '+miss.map(x=>lb(t.c.find(c=>c[0]===x)[1])).join(', '));
 if(id==null&&DB[k].some(r=>key(k,r)===key(k,o)))return msg('Ya existe un registro con ese identificador.');
@@ -156,6 +157,19 @@ let ls;if(t.lines){ls=rlines(o.no);if(!ls.length)return msg('Agregue al menos un
 if(k==='G'){const x=cx().fx[o.fac],pr=id!=null?nn(DB.G.find(r=>r.id===id).v):0;if(!x)return msg('Elija una factura.');if(!(o.v>0)||o.v>x.saldo+pr+.5)return msg('El valor debe ser mayor que cero y no superar el saldo ('+f(x.saldo+pr)+').')}
 if(k==='F'&&!(nn(o.sub)+nn(o.iva)-nn(o.ret)>0))return msg('El total debe ser mayor que cero.');
 if(k==='C'&&!(nn(o.ing)>0||nn(o.egr)>0))return msg('Escriba un ingreso o un egreso.');
+if(k==='R'){
+  const raw=o.mat.trim(),m=raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+  let art=m?DB.A.find(a=>a.cod.toUpperCase()===m[1].toUpperCase()):DB.A.find(a=>norm(a.des)===norm(raw));
+  if(!art){
+    const desNueva=m?m[2].trim():raw;
+    art={cod:nid('A'),pv:'',des:desNueva,tipo:'Materiales',und:'UND',pu:0,iva:.19,st:'ACTIVO'};
+    DB.A.push(art);
+    toast('Nuevo artículo creado: '+art.cod);
+  }
+  o.codArt=art.cod;
+  if(!m)o.mat=art.cod+' · '+art.des;
+}
+                   
 fill(k,o);if(id!=null)Object.assign(DB[k].find(r=>key(k,r)===id),o);else DB[k].push(o);
 if(t.lines){DB.L=DB.L.filter(l=>l.oc!==o.no).concat(ls.map(l=>(fill('L',l),l)));const r=S.ed.rq&&DB.R.find(x=>x.id===S.ed.rq);if(r)r.est='Comprada'}
 persist();closeM();toast('Registro guardado.');again?form(k):go()}
@@ -220,7 +234,7 @@ ask(`¿Eliminar ${okI.length} registro(s)?`+(bl?` ${bl} se conservarán porque t
 vac:d=>{if(!DB[d.k].length)return toast('La tabla ya está vacía.');ask(`Se eliminarán TODOS los registros de ${T[d.k].n} (${DB[d.k].length}). No se puede deshacer.`,()=>{DB[d.k]=[];if(d.k==='OC')DB.L=[];S.sel[d.k]=new Set();persist();go();toast('Tabla vaciada.')},'Vaciar tabla')},
 borrar:()=>ask('Se borrarán todos los datos de la aplicación en este navegador. Descargue antes su Excel si desea conservarlos.',()=>{DB=blank();S.log=[];persist();go();toast('Datos borrados.')},'Borrar todo'),
 pdf:d=>pdfOC([d.id]),pdfsel:()=>{const ids=[...(S.sel.OC||[])];if(!ids.length)return toast('Marque las órdenes con la casilla.');pdfOC(ids)},
-rq2oc:d=>{const r=DB.R.find(x=>x.id===d.id);form('OC',null,{p:r.p,sol:r.sol,_l:[{des:r.mat}]},false,r.id)},
+rq2oc:d=>{const r=DB.R.find(x=>x.id===d.id),a=DB.A.find(x=>x.cod===r.codArt)||{};form('OC',null,{p:r.p,sol:r.sol,_l:[{cod:a.cod||'',des:a.des||r.mat,und:a.und||'UND',pu:nn(a.pu),iva:a.iva??.19}]},false,r.id)},
 xall:()=>xls(wbook(),'Compras_Obra_completo_'+today()+'.xlsx'),xemp:()=>xls(wbook(true),'Compras_Obra_Plantilla_vacia.xlsx'),xt:d=>xls(wbook(false,d.k),T[d.k].s+'_'+today()+'.xlsx'),xrep,prep};
 document.addEventListener('click',e=>{if(e.target.id==='md')return closeM();const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset,b)});
 document.addEventListener('change',e=>{const t=e.target;
