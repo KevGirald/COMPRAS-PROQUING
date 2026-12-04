@@ -213,6 +213,29 @@ if(k==='R'){
   o.codArt=art.cod;
   if(!m)o.mat=art.cod+' · '+art.des;
 }
+if(k==='F' && o.oc && o.est!=='Anulada'){
+  const ocObj=DB.OC.find(x=>x.no===o.oc);
+  const lineas=DB.L.filter(l=>l.oc===o.oc);
+  let act=0;
+  lineas.forEach(l=>{
+    if(l.cod && nn(l.pu)>0){
+      const art=DB.A.find(a=>a.cod===l.cod);
+      if(art){
+        art.pu=nn(l.pu);
+        art.iva=l.iva??art.iva;
+        if(ocObj&&ocObj.pv)art.pv=ocObj.pv;
+        act++;
+        if(!DB.COT)DB.COT=[];
+        if(ocObj&&ocObj.pv){
+          const ex=DB.COT.find(c=>c.cod===art.cod&&c.pv===ocObj.pv);
+          if(ex){ex.pu=nn(l.pu);ex.iva=l.iva??.19;ex.obs='Compra aprobada ('+(o.f||today())+')';}
+          else DB.COT.push({id:'COT-'+Date.now()+Math.floor(Math.random()*99),cod:art.cod,pv:ocObj.pv,pu:nn(l.pu),iva:l.iva??.19,obs:'Compra aprobada ('+(o.f||today())+')'});
+        }
+      }
+    }
+  });
+  if(act)toast(`Se actualizaron ${act} precio(s) en Artículos y Comparativo`);
+}
                    
 fill(k,o);if(id!=null)Object.assign(DB[k].find(r=>key(k,r)===id),o);else DB[k].push(o);
 if(t.lines){DB.L=DB.L.filter(l=>l.oc!==o.no).concat(ls.map(l=>(fill('L',l),l)));const r=S.ed.rq&&DB.R.find(x=>x.id===S.ed.rq);if(r)r.est='Comprada'}
