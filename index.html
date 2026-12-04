@@ -397,6 +397,132 @@ function abrirLote(k) {
     toast(k === 'R' ? `Requisición creada con ${guardados} material(es)` : `${guardados} registro(s) guardados`);
   };
 }
+// --- CUADRO COMPARATIVO DE PRECIOS ENTRE PROVEEDORES ---
+const _origGoComp = go;
+go = function() {
+  _origGoComp();
+  if (S.tab === 'Artículos') {
+    const ft = document.querySelector('#m .ft');
+    if (ft && !$('btn-comp')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-comp';
+      btn.className = 'b pri';
+      btn.textContent = '📊 Cuadro Comparativo';
+      btn.onclick = () => abrirComparativo();
+      const bLote = $('btn-lote') || ft.querySelector('[data-a="nuevo"]');
+      if (bLote) bLote.insertAdjacentElement('afterend', btn);
+    }
+  }
+};
+
+function abrirComparativo(codSel) {
+  if (!DB.COT) DB.COT = [];
+  if (!DB.A.length) return toast('Primero cree al menos un artículo.');
+  const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
+
+  // Sincronizar automáticamente el proveedor base del artículo si aún no está en cotizaciones
+  if (art.pv && nn(art.pu) > 0 && !DB.COT.some(c => c.cod === art.cod && c.pv === art.pv)) {
+    DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv: art.pv, pu: nn(art.pu), iva: art.iva ?? .19, obs: 'Precio base catálogo' });
+  }
+
+  const cots = DB.COT.filter(c => c.cod === art.cod).map(c => {
+    const pvObj = DB.V.find(v => v.id === c.pv) || { nom: c.pv };
+    const sub = nn(c.pu);
+    const tot = sub * (1 + nn(c.iva));
+    return { ...c, pvNom: pvObj.nom, sub, tot };
+  }).sort((a, b) => a.tot - b.tot);
+
+  const mejorTot = cots.length ? cots[0].tot : 0;
+  const optsArt = DB.A.map(a => `<option value="${E(a.cod)}" ${a.cod === art.cod ? 'selected' : ''}>${E(a.cod + ' · ' + a.des)}</option>`).join('');
+  const optsPv = DB.V.map(v => `<option value="${E(v.id)}">${E(v.id + ' · ' + v.nom)}</option>`).join('');
+
+  const filasHtml = cots.length ? cots.map((c, idx) => {
+    const dif = mejorTot > 0 ? ((c.tot - mejorTot) / mejorTot) * 100 : 0;
+    const badge = idx === 0 ? `<span class="tag OK">Mejor Precio</span>` : `<span class="tag ALERTA">+${dif.toFixed(1)}%</span>`;
+    return `<tr>
+      <td><b>${idx + 1}</b></td>
+      <td>${E(c.pv)} · ${E(c.pvNom)}</td>
+      <td class="n">${M(c.sub)}</td>
+      <td class="n">${(nn(c.iva) * 100).toFixed(0)}%</td>
+      <td class="n"><b>${M(c.tot)}</b></td>
+      <td>${badge}</td>
+      <td>${E(c.obs || '')}</td>
+      <td><button class="b dg" style="padding:2px 7px" onclick="delCot('${c.id}','${art.cod}')">✕</button></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="8" class="em">Aún no hay cotizaciones registradas para este artículo. Agregue 2 o más proveedores arriba.</td></tr>`;
+
+  modal(`<h2>📊 Cuadro Comparativo de Proveedores</h2>
+    <div class="fg" style="margin-bottom:12px">
+      <div class="fl">Seleccionar Artículo<select id="cp-art">${optsArt}</select></div>
+      <div class="fl">Agregar Proveedor<select id="cp-pv">${optsPv}</select></div>
+      <div class="fl">Precio Unit. (sin IVA)<input id="cp-pu" type="number" min="0" placeholder="Ej. 23000"></div>
+      <div class="fl">IVA %<select id="cp-iva"><option value="0.19">19%</option><option value="0.05">5%</option><option value="0">0%</option></select></div>
+      <div class="fl">Notas / Entrega<input id="cp-obs" placeholder="Ej. Entrega inmediata"></div>
+    </div>
+    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="b pri" id="cp-add">+ Agregar cotización</button>
+      <button class="b" id="cp-xls">📥 Descargar Reporte Excel</button>
+      <button class="b" id="cp-pdf">📄 Descargar Reporte PDF</button>
+      <button class="b" data-a="x">Cerrar</button>
+    </div>
+    <div class="w"><table>
+      <thead><tr><th>#</th><th>Proveedor</th><th class="n">Precio sin IVA</th><th class="n">IVA</th><th class="n">Precio con IVA</th><th>Comparación</th><th>Notas</th><th></th></tr></thead>
+      <tbody>${filasHtml}</tbody>
+    </table></div>`);
+
+  $('cp-art').onchange = e => abrirComparativo(e.target.value);
+
+  $('cp-add').onclick = () => {
+    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), iva = +$('cp-iva').value, obs = $('cp-obs').value.trim();
+    if (!pv || pu <= 0) return toast('Seleccione un proveedor e ingrese un precio mayor a 0.');
+    const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pv);
+    if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = obs; }
+    else DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv, pu, iva, obs });
+    persist();
+    abrirComparativo(art.cod);
+    toast('Cotización guardada y sincronizada');
+  };
+
+  $('cp-xls').onclick = () => {
+    if (!cots.length) return toast('No hay datos para exportar.');
+    const rows = cots.map((c, i) => ({
+      Puesto: i + 1, Codigo_Articulo: art.cod, Descripcion: art.des, Unidad: art.und,
+      Id_Proveedor: c.pv, Proveedor: c.pvNom, Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
+      Precio_Con_IVA: Math.round(c.tot), Diferencia_Pct: i === 0 ? '0% (Mejor)' : '+' + (((c.tot - mejorTot) / mejorTot) * 100).toFixed(1) + '%',
+      Observaciones: c.obs || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Comparativo');
+    XLSX.writeFile(wb, `Comparativo_${art.cod}_${today()}.xlsx`);
+  };
+
+  $('cp-pdf').onclick = () => {
+    if (!cots.length) return toast('No hay datos para exportar.');
+    const { jsPDF } = window.jspdf;
+    const d = new jsPDF();
+    try { d.addImage(LOGO, 'JPEG', 14, 10, 28, 15); } catch (e) {}
+    d.setFont('helvetica', 'bold'); d.setFontSize(14);
+    d.text('CUADRO COMPARATIVO DE PROVEEDORES', 48, 17);
+    d.setFont('helvetica', 'normal'); d.setFontSize(10);
+    d.text(`Artículo: ${art.cod} · ${art.des} (Und: ${art.und})`, 48, 23);
+    d.text(`Fecha de emisión: ${today()} · Empresa: PROQUING SAS`, 48, 28);
+    d.autoTable({
+      startY: 35,
+      head: [['#', 'Proveedor', 'Vr. sin IVA', 'IVA', 'Vr. con IVA', 'Diferencia', 'Notas']],
+      body: cots.map((c, i) => [
+        i + 1, `${c.pv} · ${c.pvNom}`, M(c.sub), `${(nn(c.iva) * 100).toFixed(0)}%`, M(c.tot),
+        i === 0 ? 'MEJOR PRECIO' : `+${(((c.tot - mejorTot) / mejorTot) * 100).toFixed(1)}%`, c.obs || ''
+      ])
+    });
+    d.save(`Comparativo_${art.cod}_${today()}.pdf`);
+  };
+}
+
+window.delCot = (id, cod) => {
+  DB.COT = DB.COT.filter(c => c.id !== id);
+  persist();
+  abrirComparativo(cod);
+};
  
 const _origPersist = persist;
 persist = function() {
