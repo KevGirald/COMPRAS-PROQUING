@@ -419,6 +419,7 @@ function abrirComparativo(codSel) {
   if (!DB.COT) DB.COT = [];
   if (!DB.A.length) return toast('Primero cree al menos un artículo.');
   const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
+  const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
 
   // Sincronizar automáticamente el proveedor base del artículo si aún no está en cotizaciones
   if (art.pv && nn(art.pu) > 0 && !DB.COT.some(c => c.cod === art.cod && c.pv === art.pv)) {
