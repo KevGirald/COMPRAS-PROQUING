@@ -1000,11 +1000,11 @@ go = function() {
   }
 };
 
-// Integrar "+ Agregar otro material" dentro de "+ Nuevo" de Requisiciones
+ // Integrar sección limpia de Materiales tanto en "+ Nuevo" como en "Editar"
 const _origFormReqMulti = form;
 form = function(k, id, pre, blank, rq) {
   _origFormReqMulti(k, id, pre, blank, rq);
-  if (k === 'R' && !id) {
+  if (k === 'R') {
     const matEl = $('f_mat');
     const cantOld = $('f_cant_req');
     const ac = document.querySelector('#md .ac');
@@ -1015,7 +1015,7 @@ form = function(k, id, pre, blank, rq) {
 
     const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('');
 
-    const crearFilaMat = (num, esPrimera) => {
+    const crearFilaMat = (num, esPrimera, valInicial = '', cantInicial = '1') => {
       const row = document.createElement('div');
       row.className = esPrimera ? 'rq-ln-1' : 'ln req-extra-ln';
       row.style.cssText = 'display:grid;grid-template-columns:28px 1fr 110px 34px;gap:8px;align-items:center;margin-bottom:6px';
@@ -1028,23 +1028,21 @@ form = function(k, id, pre, blank, rq) {
           </select>
           <input class="rq-new" placeholder="Escriba el nombre del material nuevo *" style="display:none;width:100%;margin-top:5px">
         </div>
-        <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="1" style="width:100%">
+        <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="${E(cantInicial)}" style="width:100%">
         ${esPrimera ? '<span></span>' : '<button type="button" class="b dg" style="padding:4px 8px" title="Quitar fila" onclick="this.parentElement.remove();reenumerarReq()">✕</button>'}
       `;
       const sel = row.querySelector('.rq-sel'), nuevo = row.querySelector('.rq-new'), cant = row.querySelector('.rq-cant');
-      const syncPrimera = () => {
-        if (!esPrimera) return;
-        const base = sel.value === '__NUEVO__' ? nuevo.value.trim() : sel.value;
-        const c = cant.value.trim() || '1';
-        matEl.value = base ? `${base} · Cant: ${c}` : '';
-      };
+
+      if (valInicial) {
+        const optMatch = [...sel.options].find(o => o.value === valInicial);
+        if (optMatch) sel.value = valInicial;
+        else { sel.value = '__NUEVO__'; nuevo.style.display = 'block'; nuevo.value = valInicial; }
+      }
+
       sel.onchange = () => {
         nuevo.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
         if (sel.value === '__NUEVO__') nuevo.focus();
-        syncPrimera();
       };
-      nuevo.oninput = syncPrimera;
-      cant.oninput = syncPrimera;
       return row;
     };
 
@@ -1068,7 +1066,19 @@ form = function(k, id, pre, blank, rq) {
 
     ac.parentElement.insertBefore(box, ac);
     const wrap = $('req-rows-wrap');
-    wrap.appendChild(crearFilaMat(1, true));
+
+    // Desglosar todos los materiales existentes si está en modo "Editar"
+    const itemsGuardados = (matEl.value || '').split('|').map(s => s.trim()).filter(Boolean);
+    if (itemsGuardados.length) {
+      itemsGuardados.forEach((txt, idx) => {
+        const mCant = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
+        const base = mCant ? mCant[1].trim() : txt;
+        const c = mCant ? mCant[2].trim() : '1';
+        wrap.appendChild(crearFilaMat(idx + 1, idx === 0, base, c));
+      });
+    } else {
+      wrap.appendChild(crearFilaMat(1, true));
+    }
 
     $('req-add-more').onclick = () => {
       const n = wrap.children.length + 1;
@@ -1077,13 +1087,13 @@ form = function(k, id, pre, blank, rq) {
   }
 };
 
-// Guardar todos los materiales adicionales junto con el primero y crear artículos nuevos si aplica
+// Guardar TODAS las filas de materiales (tanto en "+ Nuevo" como en "Editar") sin borrar ninguna
 const _origSvReqMulti = sv;
 sv = function(again) {
-  if (S.ed && S.ed.k === 'R' && !S.ed.id) {
-    const extraTxt = [];
+  if (S.ed && S.ed.k === 'R') {
+    const todasLasFilas = [];
     let nuevosCreados = 0;
-    document.querySelectorAll('.req-extra-ln').forEach(row => {
+    document.querySelectorAll('#req-rows-wrap > div').forEach(row => {
       const sel = row.querySelector('.rq-sel').value;
       const nuevo = row.querySelector('.rq-new').value.trim();
       const cant = row.querySelector('.rq-cant').value.trim() || '1';
@@ -1099,13 +1109,11 @@ sv = function(again) {
           }
           base = `${art.cod} · ${art.des}`;
         }
-        extraTxt.push(`${base} · Cant: ${cant}`);
+        todasLasFilas.push(`${base} · Cant: ${cant}`);
       }
     });
     const matEl = $('f_mat');
-    if (matEl && matEl.value && extraTxt.length) {
-      matEl.value = matEl.value + ' | ' + extraTxt.join(' | ');
-    }
+    if (matEl) matEl.value = todasLasFilas.join(' | ');
     if (nuevosCreados) toast(`Se crearon ${nuevosCreados} artículo(s) nuevo(s) en catálogo`);
   }
   _origSvReqMulti(again);
