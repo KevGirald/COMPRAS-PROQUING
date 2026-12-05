@@ -714,7 +714,138 @@ window.delSoc = (id, pId) => {
   persist();
   abrirSocios(pId);
 };
- 
+ // --- MEJORAS: SELECTOR SIN DUPLICADOS + CANTIDAD, BLOQUEO DE ESTADO RESIDENTES Y KPIS COORDINADORES ---
+const _origFormMejora = form;
+form = function(k, id, pre, blank, rq) {
+  _origFormMejora(k, id, pre, blank, rq);
+  if (k === 'R') {
+    const esSoloReq = TABS.length === 1 && TABS[0] === 'Requisiciones';
+    const estEl = $('f_est');
+    if (estEl && esSoloReq) {
+      estEl.value = 'Pendiente';
+      estEl.disabled = true;
+      estEl.title = 'Solo un Coordinador de Compras puede aprobar o cambiar el estado';
+    }
+
+    // Reemplazar el selector anterior para evitar duplicados y añadir campo de Cantidad
+    const matEl = $('f_mat');
+    if (matEl) {
+      const prevSel = matEl.parentElement.querySelector('select');
+      if (prevSel) prevSel.remove();
+      matEl.style.display = 'none';
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'display:grid;grid-template-columns:1fr 95px;gap:6px';
+      const sel = document.createElement('select');
+      sel.innerHTML = '<option value="">📋 Elegir artículo...</option>' +
+        DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)} (${E(a.und || 'UND')})</option>`).join('') +
+        '<option value="__NUEVO__">➕ Escribir artículo nuevo...</option>';
+
+      const cantIn = document.createElement('input');
+      cantIn.type = 'number';
+      cantIn.min = '0';
+      cantIn.step = 'any';
+      cantIn.placeholder = 'Cant. *';
+      cantIn.value = '1';
+
+      const nuevoIn = document.createElement('input');
+      nuevoIn.placeholder = 'Nombre del material nuevo *';
+      nuevoIn.style.cssText = 'display:none;grid-column:1 / -1;margin-top:4px';
+
+      const syncVal = () => {
+        const base = sel.value === '__NUEVO__' ? nuevoIn.value.trim() : sel.value;
+        const c = cantIn.value.trim();
+        matEl.value = base ? (c ? `${base} (Cant: ${c})` : base) : '';
+      };
+
+      // Si está editando una requisición existente, precargar texto
+      if (matEl.value) {
+        const mCant = matEl.value.match(/^(.*?)\s*\(Cant:\s*([^)]+)\)$/i);
+        const txtBase = mCant ? mCant[1].trim() : matEl.value.trim();
+        if (mCant) cantIn.value = mCant[2].trim();
+        const optMatch = [...sel.options].find(o => o.value === txtBase);
+        if (optMatch) sel.value = txtBase;
+        else { sel.value = '__NUEVO__'; nuevoIn.style.display = 'block'; nuevoIn.value = txtBase; }
+      }
+
+      sel.onchange = () => {
+        nuevoIn.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
+        if (sel.value === '__NUEVO__') nuevoIn.focus();
+        syncVal();
+      };
+      cantIn.oninput = syncVal;
+      nuevoIn.oninput = syncVal;
+
+      wrap.append(sel, cantIn, nuevoIn);
+      matEl.parentElement.insertBefore(wrap, matEl);
+    }
+  }
+};
+
+// Indicadores de Gestión de Compras (Jairo y Kevin) + Correo visible en barra superior
+const _origGoKpi = go;
+go = function() {
+  _origGoKpi();
+
+  // Mostrar correo sincronizado siempre visible arriba
+  const stEl = $('st');
+  if (stEl && window._userEmail && !stEl.textContent.includes(window._userEmail)) {
+    stEl.textContent = '✓ ' + window._userEmail;
+  }
+
+  // Tablero de Indicadores de Gestión en Resumen (solo para Coordinadores/Administradores)
+  const esAdmin = TABS.length > 1;
+  if (S.tab === 'Resumen' && esAdmin && !$('kpi-compras-coord')) {
+    const m = $('m');
+    if (!m) return;
+    const reqs = DB.R.filter(r => S.pr === 'TODOS' || r.p === S.pr);
+    const ocs = DB.OC.filter(o => S.pr === 'TODOS' || o.p === S.pr);
+    const totReq = reqs.length;
+    const pendReq = reqs.filter(r => r.est === 'Pendiente').length;
+    const aprobReq = reqs.filter(r => r.est === 'Aprobada' || r.est === 'Convertida a OC').length;
+    const convOC = reqs.filter(r => r.est === 'Convertida a OC' || ocs.some(o => o.rq === r.id)).length;
+    const efic = totReq > 0 ? Math.round((convOC / totReq) * 100) : 0;
+
+    // Calcular tiempo promedio de atención (días entre Requisición y OC)
+    let sumDias = 0, cntDias = 0;
+    ocs.forEach(o => {
+      if (o.rq && o.f) {
+        const rq = DB.R.find(r => r.id === o.rq);
+        if (rq && rq.f) {
+          const d1 = new Date(rq.f), d2 = new Date(o.f);
+          if (!isNaN(d1) && !isNaN(d2)) { sumDias += Math.max(0, (d2 - d1) / 86400000); cntDias++; }
+        }
+      }
+    });
+    const promDias = cntDias > 0 ? (sumDias / cntDias).toFixed(1) + ' días' : 'Sin datos';
+
+    // Desglose por solicitante
+    const porSol = {};
+    reqs.forEach(r => { const s = (r.sol || 'Sin nombre').trim(); porSol[s] = (porSol[s] || 0) + 1; });
+    const topSol = Object.entries(porSol).sort((a, b) => b[1] - a[1]).slice(0, 4)
+      .map(([n, c]) => `${E(n)} (${c})`).join(' · ') || 'Sin solicitudes';
+
+    const panel = document.createElement('div');
+    panel.id = 'kpi-compras-coord';
+    panel.className = 'fm';
+    panel.style.cssText = 'margin:14px 0;padding:12px 14px;border-left:4px solid var(--pri)';
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--pri)">📊 Indicadores de Gestión · Coordinación de Compras (Kevin & Jairo)</span>
+        <span style="font-size:11px;color:var(--mut)">Solicitantes activos: ${topSol}</span>
+      </div>
+      <div class="kpis" style="margin:0">
+        <div class="k"><span>Requisiciones Recibidas</span><b>${totReq}</b></div>
+        <div class="k" style="border-left-color:var(--warn)"><span>Pendientes por Gestionar</span><b>${pendReq}</b></div>
+        <div class="k" style="border-left-color:var(--ok)"><span>Atendidas / En OC (${efic}%)</span><b>${convOC} de ${totReq}</b></div>
+        <div class="k"><span>Tiempo Promedio Respuesta</span><b>${promDias}</b></div>
+      </div>
+    `;
+    const kpis = m.querySelector('.kpis');
+    if (kpis) kpis.insertAdjacentElement('afterend', panel); else m.prepend(panel);
+  }
+};
+
 const _origPersist = persist;
 persist = function() {
   _origPersist();
