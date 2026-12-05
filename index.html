@@ -894,6 +894,17 @@ form = function(k, id, pre, blank, rq) {
     document.querySelectorAll('#md .fl').forEach(fl => {
       if (/proveedor/i.test(fl.textContent)) fl.style.display = 'none';
     });
+    // Convertir el campo "Tipo" de la fila principal en desplegable
+    const tipoEl = $('f_tipo');
+    if (tipoEl && tipoEl.tagName === 'INPUT') {
+      const valActual = tipoEl.value || 'Materiales';
+      const selTipo = document.createElement('select');
+      selTipo.id = 'f_tipo';
+      selTipo.innerHTML = ['Materiales', 'Mano de obra', 'Equipos', 'Subcontratos', 'Transporte', 'Otros']
+        .map(op => `<option value="${op}" ${op === valActual ? 'selected' : ''}>${op}</option>`)
+        .join('');
+      tipoEl.replaceWith(selTipo);
+    }
 
     // 3. Si es creación nueva (!id), permitir agregar múltiples artículos en la misma ventana
     if (!id) {
