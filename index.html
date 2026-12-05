@@ -973,6 +973,176 @@ sv = function(again) {
     toast(`Se guardaron ${extras.length + 1} artículo(s) con sus consecutivos`);
   }
 };
+// --- REQUISICIONES: MULTIPLE MATERIALES EN "+ NUEVO" Y REPORTE PDF PARA ADMINISTRADORES ---
+const _origGoReqPro = go;
+go = function() {
+  _origGoReqPro();
+  if (S.tab === 'Requisiciones') {
+    // 1. Ocultar botón externo "+ Requisición varios materiales" porque ahora va integrado en "+ Nuevo"
+    if ($('btn-lote')) $('btn-lote').style.display = 'none';
+
+    // 2. Si es Administrador (tiene pestaña Resumen visible), agregar botón "PDF" a cada requisición
+    const esAdmin = [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Resumen' && b.offsetParent !== null);
+    if (esAdmin) {
+      document.querySelectorAll('#m tbody tr').forEach(tr => {
+        const cb = tr.querySelector('input[type="checkbox"]');
+        const tdAcc = tr.lastElementChild;
+        if (cb && tdAcc && !tdAcc.querySelector('.btn-req-pdf')) {
+          const idReq = cb.dataset.id;
+          const bPdf = document.createElement('button');
+          bPdf.className = 'b btn-req-pdf';
+          bPdf.textContent = 'PDF';
+          bPdf.onclick = () => pdfRequisicion(idReq);
+          tdAcc.insertBefore(bPdf, tdAcc.firstChild);
+        }
+      });
+    }
+  }
+};
+
+// Integrar "+ Agregar otro material" dentro de "+ Nuevo" de Requisiciones
+const _origFormReqMulti = form;
+form = function(k, id, pre, blank, rq) {
+  _origFormReqMulti(k, id, pre, blank, rq);
+  if (k === 'R' && !id) {
+    const ac = document.querySelector('#md .ac');
+    const obsEl = $('f_obs');
+    if (ac && !$('req-multi-box')) {
+      const box = document.createElement('div');
+      box.id = 'req-multi-box';
+      box.style.cssText = 'margin:10px 0 12px;border-top:1px dashed var(--bd);padding-top:10px';
+      box.innerHTML = `<div id="req-extra-rows"></div>
+        <button type="button" class="b" id="req-add-more">+ Agregar otro material en esta misma solicitud</button>`;
+      const refNode = (obsEl && obsEl.parentElement) ? obsEl.parentElement : ac;
+      refNode.parentElement.insertBefore(box, refNode);
+
+      $('req-add-more').onclick = () => {
+        const idx = document.querySelectorAll('.req-extra-ln').length + 2;
+        const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('');
+        const row = document.createElement('div');
+        row.className = 'ln req-extra-ln';
+        row.style.cssText = 'margin-top:8px;align-items:center;flex-wrap:wrap';
+        row.innerHTML = `
+          <span style="font-size:11px;font-weight:700;color:var(--mut)">#${idx}</span>
+          <select class="rq-sel" style="flex:1;min-width:180px">
+            <option value="">📋 Elegir artículo...</option>${opts}
+            <option value="__NUEVO__">➕ Escribir artículo nuevo...</option>
+          </select>
+          <input class="rq-new" placeholder="Nombre del material nuevo *" style="display:none;flex:1;min-width:180px">
+          <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="1" style="width:85px">
+          <button type="button" class="b dg" style="padding:3px 8px" onclick="this.parentElement.remove()">✕</button>
+        `;
+        const sel = row.querySelector('.rq-sel'), nuevo = row.querySelector('.rq-new');
+        sel.onchange = () => {
+          nuevo.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
+          if (sel.value === '__NUEVO__') nuevo.focus();
+        };
+        $('req-extra-rows').appendChild(row);
+      };
+    }
+  }
+};
+
+// Guardar todos los materiales adicionales junto con el primero y crear artículos nuevos si aplica
+const _origSvReqMulti = sv;
+sv = function(again) {
+  if (S.ed && S.ed.k === 'R' && !S.ed.id) {
+    const extraTxt = [];
+    let nuevosCreados = 0;
+    document.querySelectorAll('.req-extra-ln').forEach(row => {
+      const sel = row.querySelector('.rq-sel').value;
+      const nuevo = row.querySelector('.rq-new').value.trim();
+      const cant = row.querySelector('.rq-cant').value.trim() || '1';
+      let base = sel === '__NUEVO__' ? nuevo : sel;
+      if (base) {
+        const esCod = /^MAT-\d+\s*·/i.test(base);
+        if (!esCod) {
+          let art = DB.A.find(a => norm(a.des) === norm(base));
+          if (!art) {
+            art = { cod: nid('A'), pv: '', des: base, tipo: 'Materiales', und: 'UND', pu: 0, iva: .19, st: 'ACTIVO' };
+            DB.A.push(art);
+            nuevosCreados++;
+          }
+          base = `${art.cod} · ${art.des}`;
+        }
+        extraTxt.push(`${base} · Cant: ${cant}`);
+      }
+    });
+    const matEl = $('f_mat');
+    if (matEl && matEl.value && extraTxt.length) {
+      matEl.value = matEl.value + ' | ' + extraTxt.join(' | ');
+    }
+    if (nuevosCreados) toast(`Se crearon ${nuevosCreados} artículo(s) nuevo(s) en catálogo`);
+  }
+  _origSvReqMulti(again);
+};
+
+// Generador de PDF oficial de Requisición para Administradores
+window.pdfRequisicion = function(idReq) {
+  const r = DB.R.find(x => x.id === idReq);
+  if (!r) return toast('No se encontró la requisición.');
+  const proy = DB.P.find(p => p.id === r.p) || { id: r.p, nom: r.p, ciu: '', dir: '' };
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF();
+
+  try { d.addImage(LOGO, 'JPEG', 14, 10, 30, 16); } catch (e) {}
+  d.setFont('helvetica', 'bold'); d.setFontSize(14);
+  d.text('REQUISICIÓN DE MATERIALES Y SERVICIOS', 50, 16);
+  d.setFont('helvetica', 'normal'); d.setFontSize(10);
+  d.text('PROQUING S.A.S. · NIT 901.147.490-6', 50, 22);
+  d.text(`No. Requisición: ${r.id}   |   Estado: ${r.est || 'Pendiente'}`, 50, 27);
+
+  // Cuadro de información del proyecto y solicitante
+  d.autoTable({
+    startY: 34,
+    theme: 'grid',
+    head: [['Información del Proyecto Destinado', 'Datos del Solicitante y Plazos']],
+    body: [[
+      `Proyecto: ${proy.id} · ${proy.nom}\nUbicación / Dir: ${[proy.ciu, proy.dir].filter(Boolean).join(' - ') || 'Según obra'}`,
+      `Solicitante: ${r.sol || 'Sin especificar'}\nFecha Solicitud: ${r.f || today()}   |   Fecha Requerida: ${r.freq || 'Inmediata'}\nPrioridad: ${r.pri || 'Normal'}`
+    ]]
+  });
+
+  // Desglosar los ítems separados por "|"
+  const itemsRaw = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean);
+  const filasMat = itemsRaw.map((txt, idx) => {
+    const mCant = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
+    const descFull = mCant ? mCant[1].trim() : txt;
+    const cant = mCant ? mCant[2].trim() : '1';
+    const mCod = descFull.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+    const cod = mCod ? mCod[1].toUpperCase() : '—';
+    const nombre = mCod ? mCod[2].trim() : descFull;
+    const artObj = DB.A.find(a => a.cod === cod);
+    return [idx + 1, cod, nombre, artObj ? (artObj.und || 'UND') : 'UND', cant];
+  });
+
+  d.autoTable({
+    startY: d.lastAutoTable.finalY + 6,
+    head: [['#', 'Código', 'Descripción del Material / Servicio', 'Unidad', 'Cantidad']],
+    body: filasMat.length ? filasMat : [[1, '—', r.mat || 'Sin detalle', 'UND', '1']]
+  });
+
+  let yFin = d.lastAutoTable.finalY + 8;
+  if (r.obs) {
+    d.setFont('helvetica', 'bold'); d.setFontSize(11);
+    d.text('Observaciones:', 14, yFin);
+    d.setFont('helvetica', 'normal');
+    const obsLines = d.splitTextToSize(r.obs, 180);
+    d.text(obsLines, 14, yFin + 5);
+    yFin += 8 + (obsLines.length * 5);
+  }
+
+  // Espacio de firmas
+  yFin = Math.max(yFin + 16, 245);
+  d.setDrawColor(120);
+  d.line(18, yFin, 88, yFin);
+  d.line(118, yFin, 188, yFin);
+  d.setFontSize(10);
+  d.text(`Solicitado por: ${r.sol || ''}`, 18, yFin + 5);
+  d.text('Aprobado por: Coordinación de Compras', 118, yFin + 5);
+
+  d.save(`Requisicion_${r.id}_${proy.id}.pdf`);
+};
 
 const _origPersist = persist;
 persist = function() {
