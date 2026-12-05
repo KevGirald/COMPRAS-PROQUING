@@ -1005,41 +1005,75 @@ const _origFormReqMulti = form;
 form = function(k, id, pre, blank, rq) {
   _origFormReqMulti(k, id, pre, blank, rq);
   if (k === 'R' && !id) {
+    const matEl = $('f_mat');
+    const cantOld = $('f_cant_req');
     const ac = document.querySelector('#md .ac');
-    const obsEl = $('f_obs');
-    if (ac && !$('req-multi-box')) {
-      const box = document.createElement('div');
-      box.id = 'req-multi-box';
-      box.style.cssText = 'margin:10px 0 12px;border-top:1px dashed var(--bd);padding-top:10px';
-      box.innerHTML = `<div id="req-extra-rows"></div>
-        <button type="button" class="b" id="req-add-more">+ Agregar otro material en esta misma solicitud</button>`;
-      const refNode = (obsEl && obsEl.parentElement) ? obsEl.parentElement : ac;
-      refNode.parentElement.insertBefore(box, refNode);
+    if (!matEl || !ac) return;
 
-      $('req-add-more').onclick = () => {
-        const idx = document.querySelectorAll('.req-extra-ln').length + 2;
-        const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('');
-        const row = document.createElement('div');
-        row.className = 'ln req-extra-ln';
-        row.style.cssText = 'margin-top:8px;align-items:center;flex-wrap:wrap';
-        row.innerHTML = `
-          <span style="font-size:11px;font-weight:700;color:var(--mut)">#${idx}</span>
-          <select class="rq-sel" style="flex:1;min-width:180px">
+    if (matEl.parentElement) matEl.parentElement.style.display = 'none';
+    if (cantOld && cantOld.parentElement) cantOld.parentElement.style.display = 'none';
+
+    const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('');
+
+    const crearFilaMat = (num, esPrimera) => {
+      const row = document.createElement('div');
+      row.className = esPrimera ? 'rq-ln-1' : 'ln req-extra-ln';
+      row.style.cssText = 'display:grid;grid-template-columns:28px 1fr 110px 34px;gap:8px;align-items:center;margin-bottom:6px';
+      row.innerHTML = `
+        <span style="font-size:12px;font-weight:700;color:var(--mut);text-align:center">#${num}</span>
+        <div>
+          <select class="rq-sel" style="width:100%">
             <option value="">📋 Elegir artículo...</option>${opts}
             <option value="__NUEVO__">➕ Escribir artículo nuevo...</option>
           </select>
-          <input class="rq-new" placeholder="Nombre del material nuevo *" style="display:none;flex:1;min-width:180px">
-          <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="1" style="width:85px">
-          <button type="button" class="b dg" style="padding:3px 8px" onclick="this.parentElement.remove()">✕</button>
-        `;
-        const sel = row.querySelector('.rq-sel'), nuevo = row.querySelector('.rq-new');
-        sel.onchange = () => {
-          nuevo.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
-          if (sel.value === '__NUEVO__') nuevo.focus();
-        };
-        $('req-extra-rows').appendChild(row);
+          <input class="rq-new" placeholder="Escriba el nombre del material nuevo *" style="display:none;width:100%;margin-top:5px">
+        </div>
+        <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="1" style="width:100%">
+        ${esPrimera ? '<span></span>' : '<button type="button" class="b dg" style="padding:4px 8px" title="Quitar fila" onclick="this.parentElement.remove();reenumerarReq()">✕</button>'}
+      `;
+      const sel = row.querySelector('.rq-sel'), nuevo = row.querySelector('.rq-new'), cant = row.querySelector('.rq-cant');
+      const syncPrimera = () => {
+        if (!esPrimera) return;
+        const base = sel.value === '__NUEVO__' ? nuevo.value.trim() : sel.value;
+        const c = cant.value.trim() || '1';
+        matEl.value = base ? `${base} · Cant: ${c}` : '';
       };
-    }
+      sel.onchange = () => {
+        nuevo.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
+        if (sel.value === '__NUEVO__') nuevo.focus();
+        syncPrimera();
+      };
+      nuevo.oninput = syncPrimera;
+      cant.oninput = syncPrimera;
+      return row;
+    };
+
+    window.reenumerarReq = () => {
+      document.querySelectorAll('#req-rows-wrap > div').forEach((r, i) => {
+        const sp = r.querySelector('span');
+        if (sp) sp.textContent = '#' + (i + 1);
+      });
+    };
+
+    const box = document.createElement('div');
+    box.id = 'req-multi-box';
+    box.style.cssText = 'margin:12px 0;padding:12px;border:1px solid var(--bd);border-radius:8px;background:rgba(128,128,128,0.04)';
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:28px 1fr 110px 34px;gap:8px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--mut);margin-bottom:6px">
+        <span style="text-align:center">#</span><span>Material / Artículo solicitado *</span><span>Cantidad *</span><span></span>
+      </div>
+      <div id="req-rows-wrap"></div>
+      <button type="button" class="b" id="req-add-more" style="margin-top:4px">+ Agregar otro material</button>
+    `;
+
+    ac.parentElement.insertBefore(box, ac);
+    const wrap = $('req-rows-wrap');
+    wrap.appendChild(crearFilaMat(1, true));
+
+    $('req-add-more').onclick = () => {
+      const n = wrap.children.length + 1;
+      wrap.appendChild(crearFilaMat(n, false));
+    };
   }
 };
 
