@@ -714,7 +714,7 @@ window.delSoc = (id, pId) => {
   persist();
   abrirSocios(pId);
 };
- // --- MEJORAS: SELECTOR SIN DUPLICADOS + CANTIDAD, BLOQUEO DE ESTADO RESIDENTES Y KPIS COORDINADORES ---
+// --- MEJORAS: SELECTOR SIN DUPLICADOS + CANTIDAD, BLOQUEO DE ESTADO RESIDENTES ---
 const _origFormMejora = form;
 form = function(k, id, pre, blank, rq) {
   _origFormMejora(k, id, pre, blank, rq);
@@ -727,7 +727,6 @@ form = function(k, id, pre, blank, rq) {
       estEl.title = 'Solo un Coordinador de Compras puede aprobar o cambiar el estado';
     }
 
-    // Reemplazar el selector anterior para evitar duplicados y añadir campo de Cantidad
     const matEl = $('f_mat');
     if (matEl) {
       const prevSel = matEl.parentElement.querySelector('select');
@@ -755,12 +754,12 @@ form = function(k, id, pre, blank, rq) {
       const syncVal = () => {
         const base = sel.value === '__NUEVO__' ? nuevoIn.value.trim() : sel.value;
         const c = cantIn.value.trim();
-        matEl.value = base ? (c ? `${base} (Cant: ${c})` : base) : '';
+        matEl.value = base ? (c ? `${base} · Cant: ${c}` : base) : '';
       };
 
-      // Si está editando una requisición existente, precargar texto
+      // Precargar al editar (soporta tanto el formato nuevo "· Cant: X" como textos anteriores)
       if (matEl.value) {
-        const mCant = matEl.value.match(/^(.*?)\s*\(Cant:\s*([^)]+)\)$/i);
+        const mCant = matEl.value.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
         const txtBase = mCant ? mCant[1].trim() : matEl.value.trim();
         if (mCant) cantIn.value = mCant[2].trim();
         const optMatch = [...sel.options].find(o => o.value === txtBase);
@@ -780,6 +779,29 @@ form = function(k, id, pre, blank, rq) {
       matEl.parentElement.insertBefore(wrap, matEl);
     }
   }
+};
+
+// Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
+const _origSvMejora = sv;
+sv = function(again) {
+  if (S.ed && S.ed.k === 'R') {
+    const matEl = $('f_mat');
+    if (matEl && matEl.value) {
+      const m = matEl.value.match(/^(.*?)\s*·\s*Cant:\s*(.+)$/i);
+      if (m) {
+        const nombreLimpio = m[1].trim();
+        const cantTxt = m[2].trim();
+        const esCod = /^MAT-\d+\s*·/i.test(nombreLimpio);
+        if (!esCod && !DB.A.some(a => norm(a.des) === norm(nombreLimpio))) {
+          const nuevoArt = { cod: nid('A'), pv: '', des: nombreLimpio, tipo: 'Materiales', und: 'UND', pu: 0, iva: .19, st: 'ACTIVO' };
+          DB.A.push(nuevoArt);
+          matEl.value = `${nuevoArt.cod} · ${nuevoArt.des} · Cant: ${cantTxt}`;
+          toast(`Artículo creado: ${nuevoArt.cod} · ${nuevoArt.des}`);
+        }
+      }
+    }
+  }
+  _origSvMejora(again);
 };
 
 // Indicadores de Gestión de Compras (Jairo y Kevin) + Correo visible en barra superior
