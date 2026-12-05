@@ -719,7 +719,8 @@ const _origFormMejora = form;
 form = function(k, id, pre, blank, rq) {
   _origFormMejora(k, id, pre, blank, rq);
   if (k === 'R') {
-    const esSoloReq = TABS.length === 1 && TABS[0] === 'Requisiciones';
+    const navBtns = document.querySelectorAll('nav button, #nv button');
+    const esSoloReq = navBtns.length === 1 || (window._userEmail && !['coordinadordecomprasjunior@gmail.com'].includes(window._userEmail.toLowerCase()) && navBtns.length <= 1);
     const estEl = $('f_est');
     if (estEl && esSoloReq) {
       estEl.value = 'Pendiente';
@@ -801,7 +802,10 @@ sv = function(again) {
       }
     }
   }
-  _origSvMejora(again);
+ if (S.ed && S.ed.k === 'R' && document.querySelectorAll('nav button, #nv button').length === 1 && $('f_est')) {
+  $('f_est').value = 'Pendiente';
+}
+ _origSvMejora(again);
 };
 
 // Indicadores de Gestión de Compras (Jairo y Kevin) + Correo visible en barra superior
