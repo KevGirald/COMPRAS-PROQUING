@@ -878,6 +878,12 @@ go = function() {
   }
 };
 // --- ARTICULOS: QUITAR PROVEEDOR EN "+ NUEVO" Y PERMITIR INGRESO MULTIPLE EN LA MISMA VENTANA ---
+ const _origGoHideArtLote = go;
+go = function() {
+  _origGoHideArtLote();
+  if (S.tab === 'Artículos' && $('btn-lote')) $('btn-lote').style.display = 'none';
+};
+
 const _origFormArt = form;
 form = function(k, id, pre, blank, rq) {
   _origFormArt(k, id, pre, blank, rq);
