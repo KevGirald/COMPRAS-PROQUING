@@ -714,55 +714,61 @@ window.delSoc = (id, pId) => {
   persist();
   abrirSocios(pId);
 };
-// --- MEJORAS: SELECTOR SIN DUPLICADOS + CANTIDAD, BLOQUEO DE ESTADO RESIDENTES ---
+// --- MEJORAS: CAMPO CANTIDAD PROPIO ANTES DE OBSERVACIONES Y BLOQUEO DE ESTADO PARA INSPECTORES ---
 const _origFormMejora = form;
 form = function(k, id, pre, blank, rq) {
   _origFormMejora(k, id, pre, blank, rq);
   if (k === 'R') {
-    const navBtns = document.querySelectorAll('nav button, #nv button');
-    const esSoloReq = navBtns.length === 1 || (window._userEmail && !['coordinadordecomprasjunior@gmail.com'].includes(window._userEmail.toLowerCase()) && navBtns.length <= 1);
+    // 1. Detectar Inspector/Residente (cuando no tiene pestaña Resumen visible) y bloquear Estado en Pendiente
+    const esAdmin = [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Resumen' && b.offsetParent !== null);
     const estEl = $('f_est');
-    if (estEl && esSoloReq) {
+    if (estEl && !esAdmin) {
+      estEl.innerHTML = '<option value="Pendiente" selected>Pendiente</option>';
       estEl.value = 'Pendiente';
       estEl.disabled = true;
-      estEl.title = 'Solo un Coordinador de Compras puede aprobar o cambiar el estado';
+      estEl.style.opacity = '0.75';
+      estEl.title = 'Solo un Coordinador de Compras puede cambiar el estado';
     }
 
+    // 2. Desplegable limpio de Artículo + Campo propio de Cantidad antes de Observaciones
     const matEl = $('f_mat');
     if (matEl) {
-      const prevSel = matEl.parentElement.querySelector('select');
+      const prevSel = matEl.parentElement.querySelector('select, div');
       if (prevSel) prevSel.remove();
       matEl.style.display = 'none';
 
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'display:grid;grid-template-columns:1fr 95px;gap:6px';
       const sel = document.createElement('select');
+      sel.style.cssText = 'width:100%;max-width:100%';
       sel.innerHTML = '<option value="">📋 Elegir artículo...</option>' +
-        DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)} (${E(a.und || 'UND')})</option>`).join('') +
+        DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('') +
         '<option value="__NUEVO__">➕ Escribir artículo nuevo...</option>';
-
-      const cantIn = document.createElement('input');
-      cantIn.type = 'number';
-      cantIn.min = '0';
-      cantIn.step = 'any';
-      cantIn.placeholder = 'Cant. *';
-      cantIn.value = '1';
 
       const nuevoIn = document.createElement('input');
       nuevoIn.placeholder = 'Nombre del material nuevo *';
-      nuevoIn.style.cssText = 'display:none;grid-column:1 / -1;margin-top:4px';
+      nuevoIn.style.cssText = 'display:none;width:100%;margin-top:6px';
+
+      // Crear celda propia para "Cantidad *" justo antes de Observaciones
+      const cantFl = document.createElement('div');
+      cantFl.className = 'fl';
+      cantFl.innerHTML = 'Cantidad *<input id="f_cant_req" type="number" min="0" step="any" placeholder="Ej. 50" value="1">';
+      const obsEl = $('f_obs');
+      if (obsEl && obsEl.parentElement) {
+        obsEl.parentElement.parentElement.insertBefore(cantFl, obsEl.parentElement);
+      } else {
+        matEl.parentElement.parentElement.insertBefore(cantFl, matEl.parentElement.nextSibling);
+      }
+      const cantIn = $('f_cant_req');
 
       const syncVal = () => {
         const base = sel.value === '__NUEVO__' ? nuevoIn.value.trim() : sel.value;
-        const c = cantIn.value.trim();
+        const c = cantIn ? cantIn.value.trim() : '';
         matEl.value = base ? (c ? `${base} · Cant: ${c}` : base) : '';
       };
 
-      // Precargar al editar (soporta tanto el formato nuevo "· Cant: X" como textos anteriores)
       if (matEl.value) {
         const mCant = matEl.value.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
         const txtBase = mCant ? mCant[1].trim() : matEl.value.trim();
-        if (mCant) cantIn.value = mCant[2].trim();
+        if (mCant && cantIn) cantIn.value = mCant[2].trim();
         const optMatch = [...sel.options].find(o => o.value === txtBase);
         if (optMatch) sel.value = txtBase;
         else { sel.value = '__NUEVO__'; nuevoIn.style.display = 'block'; nuevoIn.value = txtBase; }
@@ -773,15 +779,14 @@ form = function(k, id, pre, blank, rq) {
         if (sel.value === '__NUEVO__') nuevoIn.focus();
         syncVal();
       };
-      cantIn.oninput = syncVal;
+      if (cantIn) cantIn.oninput = syncVal;
       nuevoIn.oninput = syncVal;
 
-      wrap.append(sel, cantIn, nuevoIn);
-      matEl.parentElement.insertBefore(wrap, matEl);
+      matEl.parentElement.insertBefore(sel, matEl);
+      matEl.parentElement.insertBefore(nuevoIn, matEl);
     }
   }
 };
-
 // Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
 const _origSvMejora = sv;
 sv = function(again) {
@@ -802,7 +807,8 @@ sv = function(again) {
       }
     }
   }
- if (S.ed && S.ed.k === 'R' && document.querySelectorAll('nav button, #nv button').length === 1 && $('f_est')) {
+ const esAdminSv = [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Resumen' && b.offsetParent !== null);
+if (S.ed && S.ed.k === 'R' && !esAdminSv && $('f_est')) {
   $('f_est').value = 'Pendiente';
 }
  _origSvMejora(again);
