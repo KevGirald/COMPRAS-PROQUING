@@ -877,6 +877,85 @@ go = function() {
     if (kpis) kpis.insertAdjacentElement('afterend', panel); else m.prepend(panel);
   }
 };
+// --- ARTICULOS: QUITAR PROVEEDOR EN "+ NUEVO" Y PERMITIR INGRESO MULTIPLE EN LA MISMA VENTANA ---
+const _origFormArt = form;
+form = function(k, id, pre, blank, rq) {
+  _origFormArt(k, id, pre, blank, rq);
+  if (k === 'A') {
+    // 1. Ocultar el botón externo "+ Ingresar varios" porque ahora va integrado en "+ Nuevo"
+    const bLote = $('btn-lote');
+    if (bLote) bLote.style.display = 'none';
+
+    // 2. Ocultar campos de Id proveedor y Nombre proveedor en el formulario
+    ['f_pv', 'f_pv_nom', 'f_pnom', 'f_prov'].forEach(fid => {
+      const el = $(fid);
+      if (el && el.parentElement) el.parentElement.style.display = 'none';
+    });
+    document.querySelectorAll('#md .fl').forEach(fl => {
+      if (/proveedor/i.test(fl.textContent)) fl.style.display = 'none';
+    });
+
+    // 3. Si es creación nueva (!id), permitir agregar múltiples artículos en la misma ventana
+    if (!id) {
+      const fm = document.querySelector('#md .fg');
+      const ac = document.querySelector('#md .ac');
+      if (fm && ac && !$('art-multi-box')) {
+        const box = document.createElement('div');
+        box.id = 'art-multi-box';
+        box.style.cssText = 'margin-top:12px;border-top:1px dashed var(--bd);padding-top:10px';
+        box.innerHTML = `<div id="art-extra-rows"></div>
+          <button type="button" class="b" id="art-add-more">+ Agregar otro artículo en esta misma carga</button>`;
+        ac.parentElement.insertBefore(box, ac);
+
+        $('art-add-more').onclick = () => {
+          const idx = document.querySelectorAll('.art-extra-ln').length + 2;
+          const row = document.createElement('div');
+          row.className = 'ln art-extra-ln';
+          row.style.cssText = 'margin-top:8px;align-items:center';
+          row.innerHTML = `
+            <span style="font-size:11px;font-weight:700;color:var(--mut)">#${idx}</span>
+            <input class="d" placeholder="Descripción del artículo *">
+            <select><option>Materiales</option><option>Mano de obra</option><option>Equipos</option><option>Subcontratos</option><option>Transporte</option><option>Otros</option></select>
+            <input placeholder="Unidad (UND, M3...)" value="UND" style="width:95px">
+            <input type="number" min="0" placeholder="Precio Ref. (sin IVA)" style="width:130px">
+            <select style="width:75px"><option value="0.19">19%</option><option value="0.05">5%</option><option value="0">0%</option></select>
+            <button type="button" class="b dg" style="padding:3px 8px" onclick="this.parentElement.remove()">✕</button>
+          `;
+          $('art-extra-rows').appendChild(row);
+        };
+      }
+    }
+  }
+};
+
+const _origSvArtMulti = sv;
+sv = function(again) {
+  let extras = [];
+  if (S.ed && S.ed.k === 'A' && !S.ed.id) {
+    document.querySelectorAll('.art-extra-ln').forEach(row => {
+      const ins = row.querySelectorAll('input'), sels = row.querySelectorAll('select');
+      const des = ins[0].value.trim();
+      if (des) {
+        extras.push({
+          des,
+          tipo: sels[0].value,
+          und: ins[1].value.trim() || 'UND',
+          pu: nn(ins[2].value),
+          iva: +sels[1].value
+        });
+      }
+    });
+  }
+  _origSvArtMulti(again);
+  if (extras.length) {
+    extras.forEach(x => {
+      DB.A.push({ cod: nid('A'), pv: '', des: x.des, tipo: x.tipo, und: x.und, pu: x.pu, iva: x.iva, st: 'ACTIVO' });
+    });
+    persist();
+    go();
+    toast(`Se guardaron ${extras.length + 1} artículo(s) con sus consecutivos`);
+  }
+};
 
 const _origPersist = persist;
 persist = function() {
