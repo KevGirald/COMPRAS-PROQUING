@@ -1609,7 +1609,7 @@ cotsGuardadas++;
 }
 });
 persist(); closeM(); go();
-toast(${pvCreado ? 'Proveedor creado (' + pvObj.id + ') · ' : ''}${artsCreados} artículo(s) nuevo(s) · ${cotsGuardadas} cotización(es) cargada(s));
+toast((pvCreado ? 'Proveedor creado (' + pvObj.id + ') · ' : '') + artsCreados + ' artículo(s) nuevo(s) · ' + cotsGuardadas + ' cotización(es) cargada(s)');
 };
 } catch (err) {
 $('cot-pdf-preview').innerHTML = 'No se pudo leer el PDF. Verifique que el archivo tenga texto seleccionable (no escaneado como imagen).';
