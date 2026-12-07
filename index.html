@@ -55,7 +55,7 @@ ul.lg{margin:6px 0;padding-left:20px;color:var(--mut)}
         opts.head = opts.head.map(row => row.map(c => typeof c === 'string' ? c.toUpperCase() : c));
       }
       opts.styles = Object.assign({}, opts.styles, { fontSize: 11.5, cellPadding: 3 });
-      opts.headStyles = Object.assign({}, opts.headStyles, { fontSize: 11.5, fontStyle: 'bold', fillColor:, textColor: [255, 255, 255] });
+      opts.headStyles = Object.assign({}, opts.headStyles, { fontSize: 11.5, fontStyle: 'bold', fillColor: new Array(75, 85, 99), textColor: [255, 255, 255] });
       opts.bodyStyles = Object.assign({}, opts.bodyStyles, { fontSize: 11.5 });
       return _origAT.call(this, opts, ...rest);
     };
@@ -583,7 +583,7 @@ function abrirComparativo(codSel) {
     const cols = cots.slice(0, 4); // Hasta 4 proveedores lado a lado en hoja horizontal
     const { jsPDF } = window.jspdf;
     const d = new jsPDF({ orientation: 'landscape' });
-    const X = 14, W = 269, GRIS = { fill:, txt: [255, 255, 255] };
+    const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
 
     docHead(d, 'CC');
     // Fila Elaboró y Fecha
