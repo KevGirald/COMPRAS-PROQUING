@@ -297,7 +297,7 @@ if(k==='F' && o.oc && o.est!=='Anulada'){
 }
                    
 fill(k,o);if(id!=null)Object.assign(DB[k].find(r=>key(k,r)===id),o);else DB[k].push(o);
-if(t.lines){DB.L=DB.L.filter(l=>l.oc!==o.no).concat(ls.map(l=>(fill('L',l),l)));const r=S.ed.rq&&DB.R.find(x=>x.id===S.ed.rq);if(r){r.est='Comprada';r.oc=o.no}}
+if(t.lines){DB.L=DB.L.filter(l=>l.oc!==o.no).concat(ls.map(l=>(fill('L',l),l)));if(S.ed.rq)o.rq=S.ed.rq;else if(id!=null){const prev=DB.OC.find(x=>x.no===id);if(prev&&prev.rq)o.rq=prev.rq}const r=o.rq&&DB.R.find(x=>x.id===o.rq);if(r){r.est='Comprada';r.oc=o.no}}
 persist();closeM();toast('Registro guardado.');again?form(k):go()}
 /* ---------- eliminar ---------- */
 function deps(k,id){const n=(a,fn)=>DB[a].filter(fn).length,m=[];
@@ -333,10 +333,10 @@ function xrep(){const R=rep(),W=XLSX.utils.book_new(),c=cx(),add=(n,a)=>{const w
 add('Resumen',[['Reporte de compras y presupuesto'],[DB.cfg.emp],['Proyecto: '+S.pr,'Corte: '+S.co],[],['Indicador','Valor'],...R.K.map(k=>[k[0],k[1]])]);
 R.S.forEach(s=>add(s.n,[s.h,...s.r.map(r=>r.map((v,i)=>['p','b'].includes(s.y[i])?txt(v,s.y[i]):v))]));const t=T.OC;
 add('Órdenes de compra',[[...t.c.map(x=>x[1]),...t.x.map(x=>x[0])],...DB.OC.filter(r=>ok(r.p)).map(r=>[...t.c.map(x=>r[x[0]]??''),...t.x.map(x=>x[1](r,c))])]);xls(W,'Reporte_obra_'+today()+'.xlsx')}
-async function prep(){const R=rep(),d=new window.jspdf.jsPDF({orientation:'landscape'}),hs={fillColor:[43,95,126]};
-docHead(d,'RP');d.setFontSize(9).setFont('helvetica','normal').text('Proyecto: '+(S.pr==='TODOS'?'Todos':S.pr)+' · Corte: '+S.co,14,33);
-d.autoTable({startY:37,head:[['Indicador','Valor']],body:R.K.map(k=>[k[0],txt(k[1],k[2])]),styles:{fontSize:9},headStyles:hs});
-R.S.forEach(s=>{let y=d.lastAutoTable.finalY+8;if(y>175){d.addPage();y=15}d.setFont('helvetica','bold').setFontSize(11).text(s.n,14,y);d.autoTable({startY:y+3,head:[s.h],body:s.r.map(r=>r.map((v,i)=>txt(v,s.y[i]))),styles:{fontSize:8},headStyles:hs})});
+async function prep(){const R=rep(),d=new window.jspdf.jsPDF({orientation:'landscape'}),hs={fillColor:[75,85,99],textColor:[255,255,255],fontSize:8.5,cellPadding:2.5},st={fontSize:8.5,cellPadding:2.5,lineColor:[0,0,0],lineWidth:0.2},alCol=y=>Object.fromEntries(y.map((t,i)=>[i,{halign:'mpbnqi'.includes(t)?'right':t==='d'?'center':'left',cellWidth:'mq'.includes(t)?26:'auto'}]));
+docHead(d,'RP');d.setFontSize(9.5).setFont('helvetica','normal').text('Proyecto: '+(S.pr==='TODOS'?'Todos':S.pr)+'  ·  Corte: '+S.co,14,33);
+d.autoTable({startY:37,theme:'grid',head:[['Indicador','Valor']],body:R.K.map(k=>[k[0],txt(k[1],k[2])]),styles:st,bodyStyles:st,headStyles:hs,columnStyles:{1:{halign:'right'}}});
+R.S.forEach(s=>{let y=d.lastAutoTable.finalY+8;if(y>175){d.addPage();y=15}d.setFont('helvetica','bold').setFontSize(10.5).text(s.n.toUpperCase(),14,y);d.autoTable({startY:y+2.5,theme:'grid',head:[s.h],body:s.r.map(r=>r.map((v,i)=>txt(v,s.y[i]))),styles:st,bodyStyles:st,headStyles:hs,columnStyles:alCol(s.y)})});
 await dl('Reporte_obra_'+today()+'.pdf',d.output('arraybuffer'),'application/pdf')}
 /* ---------- acciones ---------- */
 const A={tab:d=>{S.tab=d.id;S.q='';$('q').value='';go()},pick:()=>$('fi').click(),mode:d=>{S.mode=d.id},
@@ -1265,7 +1265,7 @@ function drawOC(d, id, c) {
   let y = 92; const cw = new Array(30, 38, 34, 44, 36), hd = ['FECHA DE O/C', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, o.sol, o.ent || 'Por definir', py.nom || o.p, o.fp || ''];
   let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, HD_GRIS); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 11, al: 'center' }); x += cw[i] });
   y += 23;
-  const cols = new Array(20, 14, 72, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
+  const cols = new Array(25, 14, 67, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
   const head = () => { let x = X; ch.forEach((h, i) => { pcell(d, x, y, cols[i], 8.5, h, HD_GRIS); x += cols[i] }); y += 8.5 };
   head();
   const n = Math.max(10, ls.length);
