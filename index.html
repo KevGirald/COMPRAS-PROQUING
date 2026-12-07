@@ -1649,7 +1649,7 @@ document.head.appendChild(ico);
 <link href="https://googleapis.com" rel="stylesheet">
 <div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
   <div class="fm" style="max-width:360px;width:100%;display:flex;flex-direction:column;text-align:center;box-shadow:0 4px 20px #0002;padding:24px;border-radius:10px">
-    <h2 style="margin:0 0 8px;font-family:'Montserrat',sans-serif;font-size:36px;font-weight:900;letter-spacing:3px;color:var(--acc);text-transform:uppercase">PROQUING</h2>
+    <h2 style="margin:0 0 8px;font-family:'Montserrat',sans-serif;font-size:32px;font-weight:900;letter-spacing:2px;color:#000000;text-transform:uppercase">PROQUING SAS</h2>
     <p style="color:var(--mut);font-size:14px;margin:0 0 16px">Ingrese sus credenciales para acceder al sistema.</p>
     <div class="fl" style="text-align:left;margin-bottom:10px">Correo <input id="l-mail" type="email" placeholder="usuario@proquing.com"></div>
     <div class="fl" style="text-align:left;margin-bottom:16px">Contraseña <input id="l-pass" type="password" placeholder="••••••••"></div>
@@ -1865,9 +1865,9 @@ tfoot td{background:var(--bg)!important;font-weight:600}
     ['[data-a="prep"]','Facturas'],['[data-a="xt"]','down']];
 
   function mejorar(){
-    document.querySelectorAll('header *, .hb *').forEach(el => { if (el.children.length === 0 && /PROQUING/i.test(el.textContent)) el.textContent = 'DASHBOARD'; });
-    document.querySelectorAll('nav button').forEach(b=>{
-      if(!b.querySelector('.ic'))b.insertAdjacentHTML('afterbegin',svg(I[b.dataset.id]||I.Archivos));
+    document.querySelectorAll('aside *, nav *').forEach(el => { if (el.children.length === 0 && /PROQUING/i.test(el.textContent)) el.textContent = 'DASHBOARD'; });
+    document.querySelectorAll('header *, .hb *').forEach(el => { if (el.children.length === 0 && el.textContent.trim() === 'DASHBOARD') el.textContent = DB.cfg.emp || 'PROQUING SAS'; });
+    if(!b.querySelector('.ic'))b.insertAdjacentHTML('afterbegin',svg(I[b.dataset.id]||I.Archivos));
     });
     BT.forEach(([s,k])=>document.querySelectorAll(s).forEach(b=>{
       if(b.tagName==='BUTTON'&&!b.querySelector('.ic'))b.insertAdjacentHTML('afterbegin',svg(I[k]));
