@@ -1654,7 +1654,7 @@ function abrirImportarCotPDF() {
       }
       const textoCompleto = lineas.join('\n');
 
-      // 1. NIT (con o sin espacios alrededor del guion, excluyendo el de PROQUING)
+           // 1. NIT (excluyendo el de PROQUING)
       const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.\s-]{7,18})/gi)].map(m => m[1].replace(/\s+/g, '').trim());
       const nitDetectado = nits.find(n => !n.replace(/\D/g, '').includes('901147490')) || nits[0] || '';
 
@@ -1662,14 +1662,23 @@ function abrirImportarCotPDF() {
       const tels = [...textoCompleto.matchAll(/(?:Tel|Cel)[.:\s]*([0-9\s-]{7,16})/gi)].map(m => m[1].trim());
       const telDetectado = tels.find(t => !t.replace(/\D/g, '').includes('3232803289')) || '';
 
-      // 3. Razón social (busca empresa en texto o la deduce del dominio del correo si el logo es imagen)
-      let lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|INGENIER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l)) || '';
+      // 3. Razón social: primero busca en tu BD por NIT, luego en texto del PDF, y si es un logo lo saca del correo
+      const pvExistente = nitDetectado ? DB.V.find(v => norm(v.nit) === norm(nitDetectado)) : null;
+      let lineaEmpresa = pvExistente ? pvExistente.nom : (lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|INGENIER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l)) || '');
       if (!lineaEmpresa) {
         const mailM = textoCompleto.match(/[a-z0-9._-]+@([a-z0-9-]+)\.[a-z]{2,}/i);
         if (mailM && !/gmail|hotmail|outlook|yahoo|proquing/i.test(mailM[1])) {
           lineaEmpresa = mailM[1].toUpperCase();
         }
       }
+
+      // Función auxiliar para leer moneda colombiana ($ 60.000 o 20.000,00) sin perder los miles
+      const parseMonedaCO = s => {
+        let limpio = String(s || '').replace(/[$\s]/g, '');
+        if (/,\d{1,2}$/.test(limpio)) limpio = limpio.replace(/\./g, '').replace(',', '.');
+        else if (/\.\d{3}(?:\.|$)/.test(limpio)) limpio = limpio.replace(/\./g, '');
+        return parseFloat(limpio) || 0;
+      };
 
       // 4. Detectar ítems (soporta formato Odoo y formato Excel/Alquileres)
       const itemsDetectados = [];
@@ -1688,14 +1697,14 @@ function abrirImportarCotPDF() {
           const desLimpia = mOdoo[1].replace(/^\[[^\]]+\]\s*/, '').trim();
           const cant = nn(mOdoo[2]) || 1;
           const und = mOdoo[3].toUpperCase();
-          const pu = nn(mOdoo[4]);
+          const pu = parseMonedaCO(mOdoo[4]);
           const ivaPct = mOdoo[5] ? (+mOdoo[5] / 100) : 0.19;
           if (desLimpia.length >= 3 && pu > 0) itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: ivaPct });
         } else if (mExcel) {
           const desLimpia = mExcel[1].trim();
           const und = mExcel[2].toUpperCase();
           const cant = nn(mExcel[3]) || 1;
-          const pu = nn(mExcel[4]);
+          const pu = parseMonedaCO(mExcel[4]);
           if (desLimpia.length >= 3 && pu > 0) itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: 0.19 });
         }
       });
