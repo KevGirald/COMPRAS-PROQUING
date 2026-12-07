@@ -692,18 +692,18 @@ y += 8;
 pcell(d, X, y, wDesc + wUnd + wCant, 9, 'PUNTAJE TOTAL OBTENIDO', { b: 1, s: 10, al: 'right', ...GRIS });
 for (let i = 0; i < nCols; i++) {
 const px = X + wDesc + wUnd + wCant + i * wPv;
-pcell(d, px, y, wPv, 9, cols[i] ? ${puntajesTot[i]} / 100 pts : '0 pts', { b: 1, s: 10.5, al: 'center' });
+pcell(d, px, y, wPv, 9, cols[i] ? (puntajesTot[i] + ' / 100 pts') : '0 pts', { b: 1, s: 10.5, al: 'center' });
 }
 y += 12;
 // 3. SELECCIÓN Y CONCLUSIÓN
 const idxGan = puntajesTot.indexOf(Math.max(...puntajesTot));
 const ganador = cols[idxGan] ? cols[idxGan].pvNom : '';
-pcell(d, X, y, wDesc + wUnd + wCant, 20, CONCLUSIÓN / PROVEEDOR SELECCIONADO:\n${ganador ? 'Se selecciona a ' + ganador + ' (' + puntajesTot[idxGan] + ' pts).' : ''}, { b: 1, s: 9.5, top: 1 });
+pcell(d, X, y, wDesc + wUnd + wCant, 20, 'CONCLUSIÓN / PROVEEDOR SELECCIONADO:\n' + (ganador ? 'Se selecciona a ' + ganador + ' (' + puntajesTot[idxGan] + ' pts).' : ''), { b: 1, s: 9.5, top: 1 });
 for (let i = 0; i < nCols; i++) {
 const px = X + wDesc + wUnd + wCant + i * wPv;
 pcell(d, px, y, wPv, 20, 'OBSERVACIONES:\n' + (cols[i]?.obs || ''), { s: 9, top: 1 });
 }
-d.save(Comparativo_${art.cod}_${today()}.pdf);
+d.save('Comparativo_' + art.cod + '_' + today() + '.pdf');
 };
 }
 function abrirSocios(proySel) {
