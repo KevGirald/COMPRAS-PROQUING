@@ -1541,7 +1541,7 @@ const itemsDetectados = [];
 const ignorar = /(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|VALIDEZ|NIT|TEL[EÉ]FONO|COTIZACI[OÓ]N)/i;
 lineas.forEach(l => {
 if (ignorar.test(l)) return;
-const nums = [...l.matchAll(/$?\s*(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)/g)].map(m => nn(m[1])).filter(v => v > 0);
+const nums = [...l.matchAll(new RegExp('\\$?\\s*(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)', 'g'))].map(m => nn(m[1])).filter(v => v > 0);
 if (nums.length >= 2) {
 let cant = 1, pu = 0;
 if (nums.length >= 3 && nums[0] < 10000) { cant = nums[0]; pu = nums[1]; }
