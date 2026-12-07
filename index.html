@@ -1335,7 +1335,7 @@ window.pdfRequisicion = function(idReq) {
   let y = 10;
 
   const box = (x, y, w, h, txt = '', opt = {}) => {
-    d.setDrawColor(opt.bc ? opt.bc[0] : 0, opt.bc ? opt.bc[1] : 0, opt.bc ? opt.bc[2] : 0);
+    d.setDrawColor(opt.bc || 0);
     d.setLineWidth(opt.lw || 0.25);
     d.rect(x, y, w, h);
     if (txt !== '' && txt !== null && txt !== undefined) {
@@ -1373,9 +1373,9 @@ window.pdfRequisicion = function(idReq) {
   box(X, y, 74, 9, 'Solicitud Nº: ' + String(r.id).replace(/^RQ-0*/i, ''), { b: 1, s: 9.5 });
   box(X + 74, y, 48, 9, 'Solicitud de:', { b: 1, s: 9.5 });
   box(X + 122, y, 58, 9, 'Materiales:', { b: 1, s: 9.5, al: 'left' });
-  box(X + 162, y + 1.8, 7, 5.4, esMat ? 'X' : '', { b: 1, s: 8.5, bc:, lw: 0.45 });
+  box(X + 162, y + 1.8, 7, 5.4, esMat ? 'X' : '', { b: 1, s: 8.5, bc: 'rgb(155,187,89)', lw: 0.45 });
   box(X + 180, y, 79.4, 9, 'Servicios:', { b: 1, s: 9.5, al: 'left' });
-  box(X + 218, y + 1.8, 7, 5.4, esSrv ? 'X' : '', { b: 1, s: 8.5, bc:, lw: 0.45 });
+  box(X + 218, y + 1.8, 7, 5.4, esSrv ? 'X' : '', { b: 1, s: 8.5, bc: 'rgb(155,187,89)', lw: 0.45 });
   y += 9;
 
   // 3. DATOS DEL SOLICITANTE, FECHA DIVIDIDA Y CENTRO DE COSTO
