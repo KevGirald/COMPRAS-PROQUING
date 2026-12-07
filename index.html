@@ -1546,7 +1546,7 @@ if (nums.length >= 2) {
 let cant = 1, pu = 0;
 if (nums.length >= 3 && nums[0] < 10000) { cant = nums[0]; pu = nums[1]; }
 else { pu = nums[0]; }
-const des = l.replace(/$?\s*\d[\d.,]*/g, '').replace(/\b(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO)\b/gi, '').replace(/[^\w\sÁÉÍÓÚÑáéíóúñ-/().]/g, '').trim();
+const des = l.replace(new RegExp('\\$?\\s*\\d[\\d.,]*', 'g'), '').replace(/\b(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO)\b/gi, '').replace(/[^\w\sÁÉÍÓÚÑáéíóúñ\-\/().]/g, '').trim();
 if (des.length >= 3 && pu >= 100) {
 const undM = l.match(/\b(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO)\b/i);
 itemsDetectados.push({ des, und: undM ? undM[1].toUpperCase() : 'UND', cant, pu, iva: .19 });
