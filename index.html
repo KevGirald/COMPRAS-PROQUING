@@ -83,7 +83,7 @@ B:{n:'Presupuesto',s:'PresupuestoObra',key:r=>r.p+'|'+r.cod,kc:['p','cod'],rq:['
  x:[['Presupuesto',r=>nn(r.cant)*nn(r.vu),'m'],['Comprometido',(r,c)=>c.bc[r.p+'|'+r.cod]||0,'m'],['% ejec.',(r,c)=>{const a=nn(r.cant)*nn(r.vu);return a?(c.bc[r.p+'|'+r.cod]||0)/a:0},'b']]},
 V:{n:'Proveedores',s:'Proveedores',id:'id',pf:'PRV-',pd:3,kc:['id'],rq:['id','nom'],c:[['id','ID PROVEEDOR','t'],['nit','NIT','t'],['nom','RAZÓN SOCIAL','t'],['tipo','TIPO','s',['Materiales','Equipos y alquiler','Subcontratista','Servicios','Transporte']],['cont','PERSONA DE CONTACTO','t'],['tel','TELÉFONO','t'],['email','EMAIL','t'],['dir','DIRECCIÓN','t'],['ciu','CIUDAD','t'],['plazo','PLAZO PAGO (DÍAS)','n'],['banco','BANCO','t'],['cta','TIPO Y NO. DE CUENTA','t'],['st','STATUS','e',['ACTIVO','INACTIVO']]],x:[['Comprado (OC)',(r,c)=>c.vp[r.id]||0,'m']]},
 A:{n:'Artículos',s:'ArtProv',id:'cod',pf:'MAT-',pd:4,kc:['cod'],rq:['cod','des'],c:[['cod','CÓD. ARTÍCULO','t'],['pv','ID PROVEEDOR','r','V'],['des','DESCRIPCIÓN','t'],['tipo','TIPO','t'],['und','UNIDAD','t'],['pu','PRECIO UNIT. (SIN IVA)','m'],['iva','IVA %','i'],['st','STATUS','e',['ACTIVO','INACTIVO']]],x:[['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Precio con IVA',r=>nn(r.pu)*(1+nn(r.iva)),'m']]},
-OC:{n:'Órdenes de compra',s:'OrdenesCompra',id:'no',pf:'OC-',pd:4,kc:['no'],rq:['no','p','pv'],lines:1,pj:r=>r.p,c:[['no','NO. OC','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['pv','ID PROVEEDOR','r','V'],['sol','SOLICITANTE','t'],['ent','FECHA ENTREGA','d'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Borrador','Emitida','Recibida parcial','Recibida','Cerrada','Anulada']]],
+OC:{n:'Órdenes de compra',s:'OrdenesCompra',id:'no',pf:'OC-',pd:4,kc:['no'],rq:['no','p','pv'],lines:1,pj:r=>r.p,c:[['no','NO. OC','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['pv','ID PROVEEDOR','r','V'],['rq','REQUISICIÓN','t'],['sol','SOLICITANTE','t'],['ent','FECHA ENTREGA','d'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Borrador','Emitida','Recibida parcial','Recibida','Cerrada','Anulada']]],
  x:[['Proyecto',(r,c)=>c.pn[r.p]||'','t'],['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Subtotal',(r,c)=>c.ot[r.no].s,'m'],['IVA',(r,c)=>c.ot[r.no].i,'m'],['Total',(r,c)=>c.ot[r.no].t,'m'],['Facturado',(r,c)=>c.fo[r.no]||0,'q'],['Por facturar',(r,c)=>c.ot[r.no].t-(c.fo[r.no]||0),'q']]},
 L:{n:'Líneas de OC',s:'OCDetalle',key:r=>r.oc+'|'+r.cod+'|'+r.des,c:[['oc','NO. OC','t'],['cod','CÓD. ARTÍCULO','t'],['des','DESCRIPCIÓN','t'],['und','UNIDAD','t'],['part','ID PARTIDA','t'],['cant','CANTIDAD','n'],['pu','PRECIO UNIT.','m'],['iva','IVA %','i'],['rec','CANT. RECIBIDA','n']],x:[['SUBTOTAL',r=>nn(r.cant)*nn(r.pu),'m'],['VR. IVA',r=>nn(r.cant)*nn(r.pu)*nn(r.iva),'m'],['TOTAL',r=>nn(r.cant)*nn(r.pu)*(1+nn(r.iva)),'m'],['PENDIENTE',r=>nn(r.cant)-nn(r.rec),'n']]},
 F:{n:'Facturas',s:'Facturas',id:'id',pf:'FC-',pd:4,kc:['id'],rq:['id','oc'],pj:(r,c)=>(c.oc[r.oc]||{}).p,c:[['id','ID FACTURA','t'],['no','NO. FACTURA PROVEEDOR','t'],['f','FECHA EMISIÓN','d'],['oc','NO. OC','r','OC'],['ven','FECHA VENCE','d'],['sub','SUBTOTAL','m'],['iva','IVA','m'],['ret','RETENCIONES','m']],
@@ -353,7 +353,7 @@ ask(`¿Eliminar ${okI.length} registro(s)?`+(bl?` ${bl} se conservarán porque t
 vac:d=>{if(!DB[d.k].length)return toast('La tabla ya está vacía.');ask(`Se eliminarán TODOS los registros de ${T[d.k].n} (${DB[d.k].length}). No se puede deshacer.`,()=>{DB[d.k]=[];if(d.k==='OC')DB.L=[];S.sel[d.k]=new Set();persist();go();toast('Tabla vaciada.')},'Vaciar tabla')},
 borrar:()=>ask('Se borrarán todos los datos de la aplicación en este navegador. Descargue antes su Excel si desea conservarlos.',()=>{DB=blank();S.log=[];persist();go();toast('Datos borrados.')},'Borrar todo'),
 pdf:d=>pdfOC([d.id]),pdfsel:()=>{const ids=[...(S.sel.OC||[])];if(!ids.length)return toast('Marque las órdenes con la casilla.');pdfOC(ids)},
-rq2oc:d=>{const r=DB.R.find(x=>x.id===d.id),a=DB.A.find(x=>x.cod===r.codArt)||{};form('OC',null,{p:r.p,sol:r.sol,_l:[{cod:a.cod||'',des:a.des||r.mat,und:a.und||'UND',pu:nn(a.pu),iva:a.iva??.19}]},false,r.id)},
+rq2oc:d=>{const r=DB.R.find(x=>x.id===d.id),items=(r.mat||'').split('|').map(s=>s.trim()).filter(Boolean).map(txt=>{const mCant=txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i),base=mCant?mCant[1].trim():txt,cant=mCant?nn(mCant[2]):1,mc=base.match(/^(MAT-\d+)\s*·\s*(.+)$/i),a=mc?DB.A.find(z=>z.cod===mc[1].toUpperCase()):DB.A.find(z=>norm(z.des)===norm(base));return{cod:a?a.cod:'',des:a?a.des:(mc?mc[2].trim():base),und:a?a.und:'UND',cant:cant||1,pu:a?nn(a.pu):0,iva:a?(a.iva??.19):.19}});form('OC',null,{p:r.p,rq:r.id,sol:r.sol,_l:items.length?items:[{des:r.mat,und:'UND',cant:1,pu:0,iva:.19}]},false,r.id)},
 xall:()=>xls(wbook(),'Compras_Obra_completo_'+today()+'.xlsx'),xemp:()=>xls(wbook(true),'Compras_Obra_Plantilla_vacia.xlsx'),xt:d=>xls(wbook(false,d.k),T[d.k].s+'_'+today()+'.xlsx'),xrep,prep};
 document.addEventListener('click',e=>{if(e.target.id==='md')return closeM();const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset,b)});
 document.addEventListener('change',e=>{const t=e.target;
@@ -1227,7 +1227,8 @@ go=function(){_goBusq();
  $('qx').hidden=!S.q;
  const h=document.querySelector('#m h2 small');
  $('qn').textContent=S.q&&h?h.textContent.replace(/[()]/g,''):''};
-const FMT={OC:['ORDEN DE COMPRA','FO-CMP-02'],RQ:['REQUISICIÓN DE COMPRAS','FO-CMP-01'],RP:['REPORTE DE COMPRAS Y PRESUPUESTO','FO-CMP-03'],CC:['CUADRO COMPARATIVO','FO-CMP-04'],SO:['ESTADO DE APORTES · CONSORCIO','FO-CMP-05'],EV:['EVALUACIÓN Y REEVALUACIÓN DE PROVEEDORES','FO-CMP-06']};
+ const FMT={OC:['ORDEN DE COMPRA','FO-CMP-02'],RQ:['REQUISICIÓN DE COMPRAS','FO-CMP-01'],RP:['REPORTE DE COMPRAS Y PRESUPUESTO','FO-CMP-03'],CC:['CUADRO COMPARATIVO','FO-CMP-04'],SO:['ESTADO DE APORTES · CONSORCIO','FO-CMP-05'],EV:['EVALUACIÓN Y REEVALUACIÓN DE PROVEEDORES','FO-CMP-06']};
+ function docHead(d,tp,extra){
  const R=d.internal.pageSize.getWidth()-14,[t,cod]=FMT[tp];
  try{d.addImage(LOGO,'JPEG',14,9,28,15)}catch(e){}
  d.setTextColor(27,35,38).setFont('helvetica','bold').setFontSize(11).text(DB.cfg.emp,46,14);
@@ -1257,14 +1258,16 @@ function pcell(d, x, y, w, h, txt, o = {}) {
 
 function drawOC(d, id, c) {
   const o = c.oc[id], pv = DB.V.find(v => v.id === o.pv) || {}, py = DB.P.find(p => p.id === o.p) || {}, ls = DB.L.filter(l => l.oc === id), t = c.ot[id], X = 14, W = 182;
+  const rqObj = DB.R.find(r => r.id === o.rq || r.oc === id) || {};
+  const rqCod = o.rq || rqObj.id || 'N/A';
   docHead(d, 'OC', 'N.º ' + id);
   d.setFont('helvetica', 'normal').setFontSize(10).setTextColor(0).text(d.splitTextToSize('El siguiente número debe figurar en toda la correspondencia, papeles de envío y facturas relacionadas:', 135), X, 35);
-  d.setFont('helvetica', 'bold').setFontSize(11.5).text('NÚMERO DE O/C: ' + id, X, 46);
+  d.setFont('helvetica', 'bold').setFontSize(11.5).text('NÚMERO DE O/C: ' + id + '     |     REQUISICIÓN ASOCIADA: ' + rqCod, X, 46);
   const bl = (x, h, a) => { d.setFont('helvetica', 'bold').setFontSize(11.5).text(h, x, 55); d.setFont('helvetica', 'normal').setFontSize(10.5); a.filter(Boolean).forEach((s, i) => d.text(String(s), x, 61 + i * 4.8)) };
   bl(X, 'PARA:', [pv.nom || o.pv, pv.nit && 'NIT ' + pv.nit, pv.cont, pv.dir, pv.ciu, pv.tel && 'Tel. ' + pv.tel]);
   bl(112, 'ENVIAR A:', [DB.cfg.emp, py.nom && 'Obra: ' + py.nom, py.ubi, o.sol && 'Recibe: ' + o.sol]);
-  let y = 92; const cw = new Array(30, 38, 34, 44, 36), hd = ['FECHA DE O/C', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, o.sol, o.ent || 'Por definir', py.nom || o.p, o.fp || ''];
-  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, HD_GRIS); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 11, al: 'center' }); x += cw[i] });
+  let y = 92; const cw = new Array(27, 25, 34, 30, 36, 30), hd = ['FECHA DE O/C', 'REQUISICIÓN', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, rqCod, o.sol, o.ent || 'Por definir', py.nom || o.p, o.fp || ''];
+  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, { ...HD_GRIS, s: 9.5 }); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 10.5, al: 'center' }); x += cw[i] });
   y += 23;
   const cols = new Array(25, 14, 67, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
   const head = () => { let x = X; ch.forEach((h, i) => { pcell(d, x, y, cols[i], 8.5, h, HD_GRIS); x += cols[i] }); y += 8.5 };
@@ -1304,8 +1307,8 @@ window.pdfRequisicion = function(idReq) {
     let x = X; row.forEach(([a, b], k) => { pcell(d, x, y, c1[k * 2], 11, a, { ...HD_GRIS, al: 'left', s: 10 }); x += c1[k * 2]; pcell(d, x, y, c1[k * 2 + 1], 11, b, { s: 11 }); x += c1[k * 2 + 1] }); y += 11;
   });
   pcell(d, X, y, 38, 9.5, 'ORDEN DE COMPRA:', { ...HD_GRIS, al: 'left', s: 10 }); pcell(d, X + 38, y, 144, 9.5, ocNo, { s: 11 }); y += 14;
-  const cw = new Array(30, 86, 36, 30); let x = X;
-  ['CANTIDAD SOLICITADA', 'DESCRIPCIÓN', 'PROVEEDOR SUGERIDO', 'IMPORTE APROX.'].forEach((h, i) => { pcell(d, x, y, cw[i], 12, h, HD_GRIS); x += cw[i] }); y += 12;
+ const cw = new Array(102, 22, 28, 30); let x = X;
+['CANTIDAD SOLICITADA', 'DESCRIPCIÓN', 'PROVEEDOR SUGERIDO', 'IMPORTE APROX.'].forEach((h, i) => { pcell(d, x, y, cw[i], 12, h, HD_GRIS); x += cw[i] }); y += 12;
   const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
     const m = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i), full = m ? m[1].trim() : txt, cant = m ? m[2].trim() : '1', mc = full.match(/^(MAT-\d+)\s*·\s*(.+)$/i), a = DB.A.find(z => mc && z.cod === mc[1].toUpperCase()) || {};
     const imp = nn(a.pu) > 0 ? mon(nn(cant) * nn(a.pu) * (1 + nn(a.iva))) : '';
