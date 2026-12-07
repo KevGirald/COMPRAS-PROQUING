@@ -51,9 +51,12 @@ ul.lg{margin:6px 0;padding-left:20px;color:var(--mut)}
     const _origAT = window.jspdf.jsPDF.API.autoTable;
     window.jspdf.jsPDF.API.autoTable = function(opts, ...rest) {
       opts = opts || {};
-      opts.styles = Object.assign({}, opts.styles, { fontSize: 11, cellPadding: 3 });
-      opts.headStyles = Object.assign({}, opts.headStyles, { fontSize: 11, fontStyle: 'bold' });
-      opts.bodyStyles = Object.assign({}, opts.bodyStyles, { fontSize: 11 });
+      if (Array.isArray(opts.head)) {
+        opts.head = opts.head.map(row => row.map(c => typeof c === 'string' ? c.toUpperCase() : c));
+      }
+      opts.styles = Object.assign({}, opts.styles, { fontSize: 11.5, cellPadding: 3 });
+      opts.headStyles = Object.assign({}, opts.headStyles, { fontSize: 11.5, fontStyle: 'bold', fillColor:, textColor: [255, 255, 255] });
+      opts.bodyStyles = Object.assign({}, opts.bodyStyles, { fontSize: 11.5 });
       return _origAT.call(this, opts, ...rest);
     };
   }
@@ -484,16 +487,19 @@ go = function() {
     }
   }
 };
-
+window.delCot = (id, cod) => {
+  DB.COT = DB.COT.filter(c => c.id !== id);
+  persist();
+  abrirComparativo(cod);
+};
 function abrirComparativo(codSel) {
   if (!DB.COT) DB.COT = [];
   if (!DB.A.length) return toast('Primero cree al menos un artículo.');
   const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
   const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
 
-  // Sincronizar automáticamente el proveedor base del artículo si aún no está en cotizaciones
   if (art.pv && nn(art.pu) > 0 && !DB.COT.some(c => c.cod === art.cod && c.pv === art.pv)) {
-    DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv: art.pv, pu: nn(art.pu), iva: art.iva ?? .19, obs: 'Precio base catálogo' });
+    DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv: art.pv, pu: nn(art.pu), iva: art.iva ?? .19, ent: 'Inmediata', fp: 'Crédito', obs: 'Precio base catálogo' });
   }
 
   const cots = DB.COT.filter(c => c.cod === art.cod).map(c => {
@@ -516,39 +522,44 @@ function abrirComparativo(codSel) {
       <td class="n">${fmtCOP(c.sub)}</td>
       <td class="n">${(nn(c.iva) * 100).toFixed(0)}%</td>
       <td class="n"><b>${fmtCOP(c.tot)}</b></td>
+      <td>${E(c.ent || 'Inmediata')} / ${E(c.fp || 'Contado')}</td>
       <td>${badge}</td>
       <td>${E(c.obs || '')}</td>
       <td><button class="b dg" style="padding:2px 7px" onclick="delCot('${c.id}','${art.cod}')">✕</button></td>
     </tr>`;
-  }).join('') : `<tr><td colspan="8" class="em">Aún no hay cotizaciones registradas para este artículo. Agregue 2 o más proveedores arriba.</td></tr>`;
+  }).join('') : `<tr><td colspan="9" class="em">Aún no hay cotizaciones registradas para este artículo. Agregue 2 o más proveedores arriba.</td></tr>`;
 
-  modal(`<h2>📊 Cuadro Comparativo de Proveedores</h2>
+  modal(`<h2>📊 Cuadro Comparativo de Cotizaciones</h2>
     <div class="fg" style="margin-bottom:12px">
       <div class="fl">Seleccionar Artículo<select id="cp-art">${optsArt}</select></div>
-      <div class="fl">Agregar Proveedor<select id="cp-pv">${optsPv}</select></div>
+      <div class="fl">Cantidad a Cotizar<input id="cp-cant" type="number" min="1" value="1"></div>
+      <div class="fl">Proveedor<select id="cp-pv">${optsPv}</select></div>
       <div class="fl">Precio Unit. (sin IVA)<input id="cp-pu" type="number" min="0" placeholder="Ej. 23000"></div>
       <div class="fl">IVA %<select id="cp-iva"><option value="0.19">19%</option><option value="0.05">5%</option><option value="0">0%</option></select></div>
-      <div class="fl">Notas / Entrega<input id="cp-obs" placeholder="Ej. Entrega inmediata"></div>
+      <div class="fl">Plazo Entrega<select id="cp-ent"><option value="Inmediata">Inmediata (40 pts)</option><option value="1 a 3 días">1 a 3 días (30 pts)</option><option value="4 a 8 días">4 a 8 días (20 pts)</option><option value="+8 días">+8 días (10 pts)</option></select></div>
+      <div class="fl">Forma de Pago<select id="cp-fp"><option value="Crédito 30d">Crédito 30d (10 pts)</option><option value="Crédito 15d">Crédito 15d (8 pts)</option><option value="Contado">Contado (5 pts)</option></select></div>
+      <div class="fl">Observaciones<input id="cp-obs" placeholder="Ej. Incluye transporte"></div>
     </div>
     <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="b pri" id="cp-add">+ Agregar cotización</button>
-      <button class="b" id="cp-xls">📥 Descargar Reporte Excel</button>
-      <button class="b" id="cp-pdf">📄 Descargar Reporte PDF</button>
+      <button class="b" id="cp-xls">📥 Descargar Excel</button>
+      <button class="b" id="cp-pdf">📄 Descargar Formato PDF</button>
       <button class="b" data-a="x">Cerrar</button>
     </div>
     <div class="w"><table>
-      <thead><tr><th>#</th><th>Proveedor</th><th class="n">Precio sin IVA</th><th class="n">IVA</th><th class="n">Precio con IVA</th><th>Comparación</th><th>Notas</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>Proveedor</th><th class="n">Vr. sin IVA</th><th class="n">IVA</th><th class="n">Vr. con IVA</th><th>Entrega / Pago</th><th>Comparación</th><th>Observaciones</th><th></th></tr></thead>
       <tbody>${filasHtml}</tbody>
     </table></div>`);
 
   $('cp-art').onchange = e => abrirComparativo(e.target.value);
 
   $('cp-add').onclick = () => {
-    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), iva = +$('cp-iva').value, obs = $('cp-obs').value.trim();
+    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), iva = +$('cp-iva').value;
+    const ent = $('cp-ent').value, fp = $('cp-fp').value, obs = $('cp-obs').value.trim();
     if (!pv || pu <= 0) return toast('Seleccione un proveedor e ingrese un precio mayor a 0.');
     const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pv);
-    if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = obs; }
-    else DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv, pu, iva, obs });
+    if (ex) { ex.pu = pu; ex.iva = iva; ex.ent = ent; ex.fp = fp; ex.obs = obs; }
+    else DB.COT.push({ id: 'COT-' + Date.now(), cod: art.cod, pv, pu, iva, ent, fp, obs });
     persist();
     abrirComparativo(art.cod);
     toast('Cotización guardada y sincronizada');
@@ -557,10 +568,9 @@ function abrirComparativo(codSel) {
   $('cp-xls').onclick = () => {
     if (!cots.length) return toast('No hay datos para exportar.');
     const rows = cots.map((c, i) => ({
-      Puesto: i + 1, Codigo_Articulo: art.cod, Descripcion: art.des, Unidad: art.und,
-      Id_Proveedor: c.pv, Proveedor: c.pvNom, Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
-      Precio_Con_IVA: Math.round(c.tot), Diferencia_Pct: i === 0 ? '0% (Mejor)' : '+' + (((c.tot - mejorTot) / mejorTot) * 100).toFixed(1) + '%',
-      Observaciones: c.obs || ''
+      Puesto: i + 1, Codigo: art.cod, Descripcion: art.des, Unidad: art.und,
+      Proveedor: c.pvNom, Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
+      Precio_Con_IVA: Math.round(c.tot), Entrega: c.ent || '', Forma_Pago: c.fp || '', Observaciones: c.obs || ''
     }));
     const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Comparativo');
@@ -569,29 +579,94 @@ function abrirComparativo(codSel) {
 
   $('cp-pdf').onclick = () => {
     if (!cots.length) return toast('No hay datos para exportar.');
+    const cant = Math.max(1, nn($('cp-cant').value));
+    const cols = cots.slice(0, 4); // Hasta 4 proveedores lado a lado en hoja horizontal
     const { jsPDF } = window.jspdf;
-    const d = new jsPDF();
-    docHead(d, 'CC');
-    d.setFont('helvetica', 'normal'); d.setFontSize(10);
-    d.text(`Artículo: ${art.cod} · ${art.des} (Und: ${art.und})`, 14, 35);
-    d.text(`Fecha de emisión: ${today()}`, 14, 40);
-    d.autoTable({
-      startY: 46,
-      head: [['#', 'Proveedor', 'Vr. sin IVA', 'IVA', 'Vr. con IVA', 'Diferencia', 'Notas']],
-      body: cots.map((c, i) => [
-        i + 1, `${c.pv} · ${c.pvNom}`, fmtCOP(c.sub), `${(nn(c.iva) * 100).toFixed(0)}%`, fmtCOP(c.tot),
-        i === 0 ? 'MEJOR PRECIO' : `+${(((c.tot - mejorTot) / mejorTot) * 100).toFixed(1)}%`, c.obs || ''
-      ])
-    });
-    d.save(`Comparativo_${art.cod}_${today()}.pdf`);
-  };
-}
+    const d = new jsPDF({ orientation: 'landscape' });
+    const X = 14, W = 269, GRIS = { fill:, txt: [255, 255, 255] };
 
-window.delCot = (id, cod) => {
-  DB.COT = DB.COT.filter(c => c.id !== id);
-  persist();
-  abrirComparativo(cod);
-};
+    docHead(d, 'CC');
+    // Fila Elaboró y Fecha
+    pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
+    pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
+
+    // 1. COMPARATIVO DE COTIZACIONES
+    let y = 41;
+    const wDesc = 73, wUnd = 16, wCant = 20, wPv = (W - wDesc - wUnd - wCant) / Math.max(cols.length, 3);
+    pcell(d, X, y, wDesc, 14, 'DESCRIPCIÓN DETALLADA DEL ARTÍCULO / SERVICIO', { b: 1, s: 10, al: 'center', ...GRIS });
+    pcell(d, X + wDesc, y, wUnd, 14, 'UND', { b: 1, s: 10, al: 'center', ...GRIS });
+    pcell(d, X + wDesc + wUnd, y, wCant, 14, 'CANT', { b: 1, s: 10, al: 'center', ...GRIS });
+
+    const nCols = Math.max(cols.length, 3);
+    for (let i = 0; i < nCols; i++) {
+      const px = X + wDesc + wUnd + wCant + i * wPv;
+      const nomPv = cols[i] ? cols[i].pvNom.toUpperCase() : `PROVEEDOR ${i + 1}`;
+      pcell(d, px, y, wPv, 7, nomPv, { b: 1, s: 9.5, al: 'center', ...GRIS });
+      pcell(d, px, y + 7, wPv / 2, 7, 'VALOR UNITARIO', { b: 1, s: 8.5, al: 'center', ...GRIS });
+      pcell(d, px + wPv / 2, y + 7, wPv / 2, 7, 'VALOR TOTAL', { b: 1, s: 8.5, al: 'center', ...GRIS });
+    }
+    y += 14;
+
+    // Fila del artículo cotizado
+    pcell(d, X, y, wDesc, 12, `${art.cod} · ${art.des}`, { s: 10.5 });
+    pcell(d, X + wDesc, y, wUnd, 12, art.und || 'UND', { s: 10.5, al: 'center' });
+    pcell(d, X + wDesc + wUnd, y, wCant, 12, String(cant), { s: 10.5, al: 'center' });
+    for (let i = 0; i < nCols; i++) {
+      const px = X + wDesc + wUnd + wCant + i * wPv;
+      const c = cols[i];
+      pcell(d, px, y, wPv / 2, 12, c ? fmtCOP(c.sub) : '—', { s: 10, al: 'right' });
+      pcell(d, px + wPv / 2, y, wPv / 2, 12, c ? fmtCOP(c.sub * cant) : '—', { s: 10, al: 'right' });
+    }
+    y += 12;
+
+    // Subtotales, IVA y Total
+    [['SUBTOTAL', c => fmtCOP(c.sub * cant), 0],
+     ['IVA', c => fmtCOP(c.sub * cant * nn(c.iva)), 0],
+     ['TOTAL', c => fmtCOP(c.tot * cant), 1]].forEach(([lbl, fn, negrita]) => {
+      pcell(d, X + wDesc, y, wUnd + wCant, 8, lbl, { b: 1, s: 10, al: 'right', ...GRIS });
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        pcell(d, px, y, wPv, 8, cols[i] ? fn(cols[i]) : '$ 0', { b: negrita, s: 10.5, al: 'right' });
+      }
+      y += 8;
+    });
+
+    // Firmas VoBo debajo de descripción
+    pcell(d, X, y - 24, wDesc / 2, 24, 'VoBo Coord. Compras', { b: 1, s: 9.5, al: 'center', top: 1 });
+    pcell(d, X + wDesc / 2, y - 24, wDesc / 2, 24, 'VoBo Gerente Administrativo', { b: 1, s: 9.5, al: 'center', top: 1 });
+
+    // 2. EVALUACIÓN POR PUNTAJE
+    y += 5;
+    pcell(d, X, y, wDesc, 9, 'CRITERIO DE EVALUACIÓN', { b: 1, s: 10, al: 'center', ...GRIS });
+    pcell(d, X + wDesc, y, wUnd + wCant, 9, 'PUNTAJE MÁX.', { b: 1, s: 9.5, al: 'center', ...GRIS });
+    for (let i = 0; i < nCols; i++) {
+      const px = X + wDesc + wUnd + wCant + i * wPv;
+      pcell(d, px, y, wPv * 0.65, 9, 'PROPUESTA', { b: 1, s: 9.5, al: 'center', ...GRIS });
+      pcell(d, px + wPv * 0.65, y, wPv * 0.35, 9, 'PUNTAJE', { b: 1, s: 9.5, al: 'center', ...GRIS });
+    }
+    y += 9;
+
+    const ptEnt = e => /inmediata/i.test(e) ? 40 : /1 a 3/i.test(e) ? 30 : /4 a 8/i.test(e) ? 20 : 10;
+    const ptFp = f => /30/i.test(f) ? 10 : /15/i.test(f) ? 8 : 5;
+    const puntajesTot = cols.map(c => {
+      const pPre = c.tot > 0 ? Math.round((mejorTot / c.tot) * 50) : 0;
+      return pPre + ptEnt(c.ent || '') + ptFp(c.fp || '');
+    });
+
+    const criterios = [
+      ['PRECIO', '0 - 50 pts', c => fmtCOP(c.tot), c => c.tot > 0 ? Math.round((mejorTot / c.tot) * 50) : 0],
+      ['PLAZO DE ENTREGA', '0 - 40 pts', c => c.ent || 'Inmediata', c => ptEnt(c.ent || '')],
+      ['FORMA DE PAGO', '0 - 10 pts', c => c.fp || 'Contado', c => ptFp(c.fp || '')]
+    ];
+
+    criterios.forEach(([nomC, maxC, fnVal, fnPt]) => {
+      pcell(d, X, y, wDesc, 8, nomC, { b: 1, s: 10 });
+      pcell(d, X + wDesc, y, wUnd + wCant, 8, maxC, { s: 10, al: 'center' });
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        const c = cols[i];
+        pcell(d, px, y, wPv * 0.65, 8, c ? fnVal(c) : '—', { s: 9.5, al: 'center' });
+ 
 // --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
 const _origGoSoc = go;
 go = function() {
@@ -609,7 +684,28 @@ go = function() {
     }
   }
 };
-
+pcell(d, px + wPv * 0.65, y, wPv * 0.35, 8, c ? String(fnPt(c)) : '0', { b: 1, s: 10, al: 'center' });
+}
+y += 8;
+});
+// Puntaje Total
+pcell(d, X, y, wDesc + wUnd + wCant, 9, 'PUNTAJE TOTAL OBTENIDO', { b: 1, s: 10, al: 'right', ...GRIS });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+pcell(d, px, y, wPv, 9, cols[i] ? ${puntajesTot[i]} / 100 pts : '0 pts', { b: 1, s: 10.5, al: 'center' });
+}
+y += 12;
+// 3. SELECCIÓN Y CONCLUSIÓN
+const idxGan = puntajesTot.indexOf(Math.max(...puntajesTot));
+const ganador = cols[idxGan] ? cols[idxGan].pvNom : '';
+pcell(d, X, y, wDesc + wUnd + wCant, 20, CONCLUSIÓN / PROVEEDOR SELECCIONADO:\n${ganador ? 'Se selecciona a ' + ganador + ' (' + puntajesTot[idxGan] + ' pts).' : ''}, { b: 1, s: 9.5, top: 1 });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+pcell(d, px, y, wPv, 20, 'OBSERVACIONES:\n' + (cols[i]?.obs || ''), { s: 9, top: 1 });
+}
+d.save(Comparativo_${art.cod}_${today()}.pdf);
+};
+}
 function abrirSocios(proySel) {
   if (!DB.SOC) DB.SOC = [];
   if (!DB.P.length) return toast('Primero cree un proyecto.');
@@ -1143,76 +1239,93 @@ function docHead(d,tp,extra){
 
 /* ---- Formularios PDF con la estructura de los formatos de muestra ---- */
 const mon=n=>'$ '+Math.round(+n||0).toLocaleString('es-CO');
-function pcell(d,x,y,w,h,txt,o={}){
- d.setDrawColor(0).setLineWidth(.25);
- o.fill?(d.setFillColor(...o.fill),d.rect(x,y,w,h,'FD')):d.rect(x,y,w,h);
- if(txt===''||txt==null)return;
- const fs=o.s||8,lh=fs*.4056,L=d.splitTextToSize(String(txt),w-3),al=o.al||'left';
- const tx=al==='center'?x+w/2:al==='right'?x+w-1.5:x+1.5;
- const y0=o.top?y+1.6+fs*.3:y+h/2+fs*.127-(L.length-1)*lh/2;
- d.setFont('helvetica',o.b?'bold':'normal').setFontSize(fs).setTextColor(0).text(L,tx,y0,{align:al});
+const gris = new Array(75, 85, 99);
+const blanco = new Array(255, 255, 255);
+const HD_GRIS = { b: 1, s: 11, al: 'center', fill: gris, txt: blanco };
+
+function pcell(d, x, y, w, h, txt, o = {}) {
+  d.setDrawColor(0).setLineWidth(.25);
+  o.fill ? (d.setFillColor(...o.fill), d.rect(x, y, w, h, 'FD')) : d.rect(x, y, w, h);
+  if (txt === '' || txt == null) return;
+  const fs = o.s || 11.5, lh = fs * .4056, L = d.splitTextToSize(String(txt), w - 3), al = o.al || 'left';
+  const tx = al === 'center' ? x + w / 2 : al === 'right' ? x + w - 1.5 : x + 1.5;
+  const y0 = o.top ? y + 1.8 + fs * .3 : y + h / 2 + fs * .127 - (L.length - 1) * lh / 2;
+  const tc = o.txt || new Array(0, 0, 0);
+  d.setFont('helvetica', o.b ? 'bold' : 'normal').setFontSize(fs).setTextColor(...tc).text(L, tx, y0, { align: al });
 }
-function drawOC(d,id,c){
- const o=c.oc[id],pv=DB.V.find(v=>v.id===o.pv)||{},py=DB.P.find(p=>p.id===o.p)||{},ls=DB.L.filter(l=>l.oc===id),t=c.ot[id],X=14,W=182;
- docHead(d,'OC','N.º '+id);
- d.setFont('helvetica','normal').setFontSize(8).setTextColor(0).text(d.splitTextToSize('El siguiente número debe figurar en toda la correspondencia, papeles de envío y facturas relacionadas:',130),X,35);
- d.setFont('helvetica','bold').setFontSize(10).text('NÚMERO DE O/C: '+id,X,45);
- const bl=(x,h,a)=>{d.setFont('helvetica','bold').setFontSize(10).text(h,x,55);d.setFont('helvetica','normal').setFontSize(8.5);a.filter(Boolean).forEach((s,i)=>d.text(String(s),x,60+i*4.3))};
- bl(X,'Para:',[pv.nom||o.pv,pv.nit&&'NIT '+pv.nit,pv.cont,pv.dir,pv.ciu,pv.tel&&'Tel. '+pv.tel]);
- bl(112,'Enviar a:',[DB.cfg.emp,py.nom&&'Obra: '+py.nom,py.ubi,o.sol&&'Recibe: '+o.sol]);
- let y=88;const cw=[30,38,34,44,36],hd=['FECHA DE O/C','SOLICITANTE','FECHA DE ENTREGA','PROYECTO','FORMA DE PAGO'],vl=[o.f,o.sol,o.ent||'Por definir',py.nom||o.p,o.fp||''];
- let x=X;hd.forEach((h,i)=>{pcell(d,x,y,cw[i],7,h,{b:1,s:7.5,al:'center'});pcell(d,x,y+7,cw[i],8,vl[i],{s:8,al:'center'});x+=cw[i]});
- y+=21;
- const cols=[20,14,74,30,14,30],ch=['CANTIDAD','UND','DESCRIPCIÓN','PRECIO UNITARIO','IVA','VALOR TOTAL'];
- const head=()=>{let x=X;ch.forEach((h,i)=>{pcell(d,x,y,cols[i],7,h,{b:1,s:7.5,al:'center'});x+=cols[i]});y+=7};
- head();
- const n=Math.max(12,ls.length);
- for(let i=0;i<n;i++){const l=ls[i]||{},des=l.des||'',L=d.splitTextToSize(des,cols[2]-3),h=Math.max(6.5,L.length*3.4+3);
-  if(y+h>240){d.addPage();y=20;head()}
-  const v=[l.cant!=null?String(l.cant):'',l.und||'',des,l.pu!=null?mon(l.pu):'',l.iva!=null?Math.round(nn(l.iva)*100)+'%':'',l.cant!=null?mon(nn(l.cant)*nn(l.pu)):''],al=['center','center','left','right','center','right'];
-  let x=X;v.forEach((s,k)=>{pcell(d,x,y,cols[k],h,s,{s:8,al:al[k]});x+=cols[k]});y+=h}
- if(y>228){d.addPage();y=20}
- [['SUBTOTAL',t.s,0],['IVA',t.i,0],['TOTAL',t.t,1]].forEach(([a,b,bo],i)=>{pcell(d,X+W-78,y+i*6.5,46,6.5,a,{b:1,s:8,al:'right'});pcell(d,X+W-32,y+i*6.5,32,6.5,mon(b),{b:bo,s:8,al:'right'})});
- y+=26;
- d.setFont('helvetica','normal').setFontSize(7).setTextColor(0);
- const nt=['1. Envíe dos copias de su factura.','2. Ingrese este pedido de acuerdo con los precios, condiciones, método de entrega y especificaciones mencionadas.','3. Notifíquenos inmediatamente si no puede enviarlo como se especificó.','4. Enviar correspondencia a:'];
- let yy=y+4;nt.forEach(s=>{const L=d.splitTextToSize(s,96);d.text(L,X,yy);yy+=L.length*3.1+1.2});
- d.setFont('helvetica','bold').text(DB.cfg.emp,X+8,yy);d.setFont('helvetica','normal').text([DB.cfg.dir,DB.cfg.tel&&'Tel. '+DB.cfg.tel].filter(Boolean),X+8,yy+3.2);
- pcell(d,X+W-76,y,76,30,'AUTORIZACIÓN',{b:1,s:8,top:1});
- d.setLineWidth(.25).line(X+W-72,y+23,X+W-30,y+23).line(X+W-26,y+23,X+W-4,y+23);
- d.setFont('helvetica','normal').setFontSize(7.5).text('Autorizado por',X+W-51,y+27,{align:'center'}).text('Fecha',X+W-15,y+27,{align:'center'});
+
+function drawOC(d, id, c) {
+  const o = c.oc[id], pv = DB.V.find(v => v.id === o.pv) || {}, py = DB.P.find(p => p.id === o.p) || {}, ls = DB.L.filter(l => l.oc === id), t = c.ot[id], X = 14, W = 182;
+  docHead(d, 'OC', 'N.º ' + id);
+  d.setFont('helvetica', 'normal').setFontSize(10).setTextColor(0).text(d.splitTextToSize('El siguiente número debe figurar en toda la correspondencia, papeles de envío y facturas relacionadas:', 135), X, 35);
+  d.setFont('helvetica', 'bold').setFontSize(11.5).text('NÚMERO DE O/C: ' + id, X, 46);
+  const bl = (x, h, a) => { d.setFont('helvetica', 'bold').setFontSize(11.5).text(h, x, 55); d.setFont('helvetica', 'normal').setFontSize(10.5); a.filter(Boolean).forEach((s, i) => d.text(String(s), x, 61 + i * 4.8)) };
+  bl(X, 'PARA:', [pv.nom || o.pv, pv.nit && 'NIT ' + pv.nit, pv.cont, pv.dir, pv.ciu, pv.tel && 'Tel. ' + pv.tel]);
+  bl(112, 'ENVIAR A:', [DB.cfg.emp, py.nom && 'Obra: ' + py.nom, py.ubi, o.sol && 'Recibe: ' + o.sol]);
+  let y = 92; const cw = new Array(30, 38, 34, 44, 36), hd = ['FECHA DE O/C', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, o.sol, o.ent || 'Por definir', py.nom || o.p, o.fp || ''];
+  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, HD_GRIS); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 11, al: 'center' }); x += cw[i] });
+  y += 23;
+  const cols = new Array(20, 14, 72, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
+  const head = () => { let x = X; ch.forEach((h, i) => { pcell(d, x, y, cols[i], 8.5, h, HD_GRIS); x += cols[i] }); y += 8.5 };
+  head();
+  const n = Math.max(10, ls.length);
+  for (let i = 0; i < n; i++) {
+    const l = ls[i] || {}, des = l.des || '', L = d.splitTextToSize(des, cols[2] - 3), h = Math.max(8, L.length * 4 + 3.6);
+    if (y + h > 232) { d.addPage(); y = 20; head() }
+    const v = [l.cant != null ? String(l.cant) : '', l.und || '', des, l.pu != null ? mon(l.pu) : '', l.iva != null ? Math.round(nn(l.iva) * 100) + '%' : '', l.cant != null ? mon(nn(l.cant) * nn(l.pu)) : ''], al = ['center', 'center', 'left', 'right', 'center', 'right'];
+    let x = X; v.forEach((s, k) => { pcell(d, x, y, cols[k], h, s, { s: 11, al: al[k] }); x += cols[k] }); y += h;
+  }
+  if (y > 222) { d.addPage(); y = 20 }
+  [['SUBTOTAL', t.s, 0], ['IVA', t.i, 0], ['TOTAL', t.t, 1]].forEach(([a, b, bo], i) => { pcell(d, X + W - 78, y + i * 8, 46, 8, a, { ...HD_GRIS, al: 'right' }); pcell(d, X + W - 32, y + i * 8, 32, 8, mon(b), { b: bo, s: 11.5, al: 'right' }) });
+  y += 29;
+  d.setFont('helvetica', 'normal').setFontSize(9).setTextColor(0);
+  const nt = ['1. Envíe dos copias de su factura.', '2. Ingrese este pedido de acuerdo con los precios, condiciones y especificaciones mencionadas.', '3. Notifíquenos inmediatamente si no puede enviarlo como se especificó.', '4. Enviar correspondencia a:'];
+  let yy = y + 4; nt.forEach(s => { const L = d.splitTextToSize(s, 96); d.text(L, X, yy); yy += L.length * 3.6 + 1.2 });
+  d.setFont('helvetica', 'bold').text(DB.cfg.emp, X + 8, yy); d.setFont('helvetica', 'normal').text([DB.cfg.dir, DB.cfg.tel && 'Tel. ' + DB.cfg.tel].filter(Boolean), X + 8, yy + 4);
+  pcell(d, X + W - 76, y, 76, 32, 'AUTORIZACIÓN', { ...HD_GRIS, top: 1 });
+  d.setLineWidth(.25).line(X + W - 72, y + 25, X + W - 30, y + 25).line(X + W - 26, y + 25, X + W - 4, y + 25);
+  d.setFont('helvetica', 'normal').setFontSize(9.5).text('Autorizado por', X + W - 51, y + 29, { align: 'center' }).text('Fecha', X + W - 15, y + 29, { align: 'center' });
 }
-async function pdfOC(ids){const d=new window.jspdf.jsPDF(),c=cx();let first=1;
- ids.forEach(id=>{if(!c.oc[id])return;if(!first)d.addPage();first=0;drawOC(d,id,c)});
- await dl(ids.length===1?ids[0]+'.pdf':'Ordenes_de_compra_'+today()+'.pdf',d.output('arraybuffer'),'application/pdf')}
-window.pdfRequisicion=function(idReq){
- const r=DB.R.find(x=>x.id===idReq);if(!r)return toast('No se encontró la requisición.');
- const c=cx(),py=DB.P.find(p=>p.id===r.p)||{id:r.p,nom:r.p},d=new window.jspdf.jsPDF(),X=14,W=182;
- docHead(d,'RQ','N.º '+r.id);
- const ocNo=r.oc||(DB.OC.find(o=>o.rq===r.id)||{}).no||'';
- let y=34;const c1=[34,66,44,38];
- [[['SOLICITANTE:',r.sol],['No. DE REQUISICIÓN:',r.id]],[['PROYECTO:',(py.id||'')+' · '+(py.nom||'')],['FECHA DE ELABORACIÓN:',r.f]]].forEach(row=>{let x=X;row.forEach(([a,b],k)=>{pcell(d,x,y,c1[k*2],11,a,{b:1,s:8});x+=c1[k*2];pcell(d,x,y,c1[k*2+1],11,b,{s:8.5});x+=c1[k*2+1]});y+=11});
- pcell(d,X,y,34,9,'ORDEN DE COMPRA:',{b:1,s:8});pcell(d,X+34,y,148,9,ocNo,{s:8.5});y+=15;
- const cw=[28,90,36,28];let x=X;
- ['CANTIDAD SOLICITADA UNIDADES','DESCRIPCIÓN','PROVEEDOR SUGERIDO','IMPORTE APROXIMADO'].forEach((h,i)=>{pcell(d,x,y,cw[i],13,h,{b:1,s:8,al:'center'});x+=cw[i]});y+=13;
- const it=(r.mat||'').split('|').map(s=>s.trim()).filter(Boolean).map(txt=>{
-  const m=txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i),full=m?m[1].trim():txt,cant=m?m[2].trim():'1',mc=full.match(/^(MAT-\d+)\s*·\s*(.+)$/i),a=DB.A.find(z=>mc&&z.cod===mc[1].toUpperCase())||{};
-  const imp=nn(a.pu)>0?mon(nn(cant)*nn(a.pu)*(1+nn(a.iva))):'';
-  return[cant+' '+(a.und||'UND'),mc?mc[2].trim():full,c.vn[a.pv]||'',imp]});
- for(let i=0;i<Math.max(12,it.length);i++){const v=it[i]||['','','',''],L=d.splitTextToSize(v[1],cw[1]-3),L2=d.splitTextToSize(v[2],cw[2]-3),h=Math.max(7.2,L.length*3.4+3.4,L2.length*3.4+3.4);
-  if(y+h>200){d.addPage();y=20}
-  let x=X;v.forEach((s,k)=>{pcell(d,x,y,cw[k],h,s,{s:8,al:k===1||k===2?'left':k===3?'right':'center'});x+=cw[k]});y+=h}
- y+=8;if(y>205){d.addPage();y=20}
- pcell(d,X,y,91,22,'Vo.Bo. JEFE DE ÁREA',{b:1,s:9,al:'center',top:1});pcell(d,X+91,y,91,22,'AUTORIZACIÓN DE DIRECTOR DE OPERACIONES',{b:1,s:9,al:'center',top:1});y+=22;
- pcell(d,X,y,42,40,'FECHA Y FIRMA DE RECEPCIÓN DE REQUISICIÓN',{b:1,s:7,al:'center',top:1});
- pcell(d,X+42,y,70,40,'FIRMA Y FECHA DE CONFORMIDAD DE RECIBIDO DE SOLICITANTE',{b:1,s:7,al:'center',top:1});
- const ex=X+112;pcell(d,ex,y,46,10,'EVALUACIÓN SOLICITANTE',{b:1,s:7});pcell(d,ex+46,y,12,10,'SI',{b:1,s:7,al:'center'});pcell(d,ex+58,y,12,10,'NO',{b:1,s:7,al:'center'});
- ['ESPECIFICACIONES CUMPLIDAS','ENTREGA A TIEMPO','ENTREGA COMPLETA','SERVICIO SATISFACTORIO'].forEach((s,i)=>{const yy=y+10+i*7.5;pcell(d,ex,yy,46,7.5,s,{s:6.5});pcell(d,ex+46,yy,12,7.5,'');pcell(d,ex+58,yy,12,7.5,'')});
- y+=40;pcell(d,X,y,W,24,'',{});
- d.setFont('helvetica','bold').setFontSize(7.5).text('OBSERVACIONES:',X+1.5,y+4);
- d.setFont('helvetica','normal').setFontSize(8).text(d.splitTextToSize(['Prioridad: '+(r.pri||'Normal'),r.rq&&'Fecha requerida: '+r.rq,r.obs].filter(Boolean).join('  ·  '),W-4),X+1.5,y+9);
- const N=d.getNumberOfPages();for(let i=1;i<=N;i++){d.setPage(i);d.setFont('helvetica','normal').setFontSize(8).setTextColor(0).text(i+' de '+N,X+W,288,{align:'right'})}
- d.save(`Requisicion_${r.id}_${py.id}.pdf`);
+
+async function pdfOC(ids) {
+  const d = new window.jspdf.jsPDF(), c = cx(); let first = 1;
+  ids.forEach(id => { if (!c.oc[id]) return; if (!first) d.addPage(); first = 0; drawOC(d, id, c) });
+  await dl(ids.length === 1 ? ids[0] + '.pdf' : 'Ordenes_de_compra_' + today() + '.pdf', d.output('arraybuffer'), 'application/pdf');
+}
+
+window.pdfRequisicion = function(idReq) {
+  const r = DB.R.find(x => x.id === idReq); if (!r) return toast('No se encontró la requisición.');
+  const c = cx(), py = DB.P.find(p => p.id === r.p) || { id: r.p, nom: r.p }, d = new window.jspdf.jsPDF(), X = 14, W = 182;
+  docHead(d, 'RQ', 'N.º ' + r.id);
+  const ocNo = r.oc || (DB.OC.find(o => o.rq === r.id) || {}).no || '';
+  let y = 34; const c1 = new Array(36, 64, 46, 36);
+  [[['SOLICITANTE:', r.sol], ['No. REQUISICIÓN:', r.id]], [['PROYECTO:', (py.id || '') + ' · ' + (py.nom || '')], ['FECHA ELABORACIÓN:', r.f]]].forEach(row => {
+    let x = X; row.forEach(([a, b], k) => { pcell(d, x, y, c1[k * 2], 11, a, { ...HD_GRIS, al: 'left', s: 10 }); x += c1[k * 2]; pcell(d, x, y, c1[k * 2 + 1], 11, b, { s: 11 }); x += c1[k * 2 + 1] }); y += 11;
+  });
+  pcell(d, X, y, 38, 9.5, 'ORDEN DE COMPRA:', { ...HD_GRIS, al: 'left', s: 10 }); pcell(d, X + 38, y, 144, 9.5, ocNo, { s: 11 }); y += 14;
+  const cw = new Array(30, 86, 36, 30); let x = X;
+  ['CANTIDAD SOLICITADA', 'DESCRIPCIÓN', 'PROVEEDOR SUGERIDO', 'IMPORTE APROX.'].forEach((h, i) => { pcell(d, x, y, cw[i], 12, h, HD_GRIS); x += cw[i] }); y += 12;
+  const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
+    const m = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i), full = m ? m[1].trim() : txt, cant = m ? m[2].trim() : '1', mc = full.match(/^(MAT-\d+)\s*·\s*(.+)$/i), a = DB.A.find(z => mc && z.cod === mc[1].toUpperCase()) || {};
+    const imp = nn(a.pu) > 0 ? mon(nn(cant) * nn(a.pu) * (1 + nn(a.iva))) : '';
+    return [cant + ' ' + (a.und || 'UND'), mc ? mc[2].trim() : full, c.vn[a.pv] || '', imp];
+  });
+  for (let i = 0; i < Math.max(10, it.length); i++) {
+    const v = it[i] || ['', '', '', ''], L = d.splitTextToSize(v[1], cw[1] - 3), L2 = d.splitTextToSize(v[2], cw[2] - 3), h = Math.max(8.5, L.length * 4 + 3.8, L2.length * 4 + 3.8);
+    if (y + h > 196) { d.addPage(); y = 20 }
+    let x = X; v.forEach((s, k) => { pcell(d, x, y, cw[k], h, s, { s: 11, al: k === 1 || k === 2 ? 'left' : k === 3 ? 'right' : 'center' }); x += cw[k] }); y += h;
+  }
+  y += 6; if (y > 198) { d.addPage(); y = 20 }
+  pcell(d, X, y, 91, 22, 'Vo.Bo. JEFE DE ÁREA', { ...HD_GRIS, top: 1 }); pcell(d, X + 91, y, 91, 22, 'AUTORIZACIÓN DIRECTOR DE OPERACIONES', { ...HD_GRIS, top: 1 }); y += 22;
+  pcell(d, X, y, 42, 40, 'FECHA Y FIRMA DE RECEPCIÓN', { ...HD_GRIS, s: 9, top: 1 });
+  pcell(d, X + 42, y, 70, 40, 'FIRMA Y FECHA DE RECIBIDO SOLICITANTE', { ...HD_GRIS, s: 9, top: 1 });
+  const ex = X + 112; pcell(d, ex, y, 46, 10, 'EVALUACIÓN SOLICITANTE', { ...HD_GRIS, s: 9 }); pcell(d, ex + 46, y, 12, 10, 'SI', HD_GRIS); pcell(d, ex + 58, y, 12, 10, 'NO', HD_GRIS);
+  ['ESPECIFICACIONES CUMPLIDAS', 'ENTREGA A TIEMPO', 'ENTREGA COMPLETA', 'SERVICIO SATISFACTORIO'].forEach((s, i) => { const yy = y + 10 + i * 7.5; pcell(d, ex, yy, 46, 7.5, s, { s: 8.5 }); pcell(d, ex + 46, yy, 12, 7.5, ''); pcell(d, ex + 58, yy, 12, 7.5, '') });
+  y += 40; pcell(d, X, y, W, 24, '', {});
+  d.setFont('helvetica', 'bold').setFontSize(10).text('OBSERVACIONES:', X + 1.5, y + 5.5);
+  d.setFont('helvetica', 'normal').setFontSize(10.5).text(d.splitTextToSize(['Prioridad: ' + (r.pri || 'Normal'), r.rq && 'Fecha requerida: ' + r.rq, r.obs].filter(Boolean).join('  ·  '), W - 4), X + 1.5, y + 11.5);
+  const N = d.getNumberOfPages(); for (let i = 1; i <= N; i++) { d.setPage(i); d.setFont('helvetica', 'normal').setFontSize(10).setTextColor(0).text(i + ' de ' + N, X + W, 288, { align: 'right' }) }
+  d.save(`Requisicion_${r.id}_${py.id}.pdf`);
 };
 
 const _origPersist = persist;
@@ -1442,7 +1555,7 @@ tfoot td{background:var(--bg)!important;font-weight:600}
     [/^de ese saldo/i,'alert','bad'],[/^saldo caja/i,'Caja menor',''],[/^requisiciones/i,'inbox',''],
     [/^pendientes/i,'clock','warn'],[/^atendidas/i,'check','ok'],[/^tiempo/i,'clock','']];
   const BT=[['[data-a="pick"]','up'],['[data-a="xall"]','down'],['#btn-logout','out'],['[data-a="xrep"]','xls'],
-    ['[data-a="prep"]','Facturas'],['[data-a="nuevo"]','plus'],['[data-a="xt"]','down']];
+    ['[data-a="prep"]','Facturas'],['[data-a="xt"]','down']];
 
   function mejorar(){
     document.querySelectorAll('nav button').forEach(b=>{
