@@ -1530,12 +1530,12 @@ go = function() {
 
 function abrirImportarCotPDF() {
   modal(`<h2>📄 Importar Cotización (PDF o Foto de Talonario)</h2>
-    <p style="color:var(--mut);font-size:13.5px">Seleccione el PDF de la cotización para lectura automática, o suba una foto (JPG/PNG) para verla aquí mismo mientras llena los datos.</p>
+    <p style="color:var(--mut);font-size:13.5px">Seleccione un PDF (lectura automática + vista previa) o una foto (JPG/PNG) para ver el documento aquí mismo mientras verifica o transcribe los datos.</p>
     <div class="ac">
       <input type="file" id="cot-pdf-file" accept=".pdf,image/*">
     </div>
-    <div id="cot-img-box" style="display:none;margin-top:10px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--bg)">
-      <img id="cot-img-prev" style="max-width:100%;height:auto;border-radius:4px">
+       <div id="cot-doc-box" style="display:none;margin-top:10px;max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center;background:var(--bg)">
+      <div id="cot-doc-render" style="display:flex;flex-direction:column;align-items:center;gap:10px"></div>
     </div>
     <div id="cot-pdf-preview" style="margin-top:12px"></div>
     <div class="ac"><button class="b" data-a="x">Cerrar</button></div>`);
@@ -1615,31 +1615,49 @@ function abrirImportarCotPDF() {
     };
   };
 
-  $('cot-pdf-file').onchange = async e => {
+    $('cot-pdf-file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
+    const docBox = $('cot-doc-box');
+    const docRender = $('cot-doc-render');
+    docRender.innerHTML = '';
 
-    // Mostrar imagen cargada usando FileReader para que siempre sea visible
+    // 1. Si es imagen (JPG/PNG/WEBP), la muestra arriba
     if (file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name)) {
       const reader = new FileReader();
       reader.onload = ev => {
-        $('cot-img-prev').src = ev.target.result;
-        $('cot-img-box').style.display = 'block';
+        docRender.innerHTML = `<img src="${ev.target.result}" style="max-width:100%;height:auto;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.15)">`;
+        docBox.style.display = 'block';
       };
       reader.readAsDataURL(file);
       mostrarFormulario();
       return toast('Foto cargada. Transcriba los datos viendo la imagen arriba.');
     }
 
-    $('cot-img-box').style.display = 'none';
+    // 2. Si es PDF, dibuja sus páginas visualmente arriba Y extrae el texto
     if (!window.pdfjsLib) return toast('Librería PDF.js aún cargando, intente en 2 segundos.');
-    $('cot-pdf-preview').innerHTML = '<p>Analizando documento PDF...</p>';
+    docBox.style.display = 'none';
+    $('cot-pdf-preview').innerHTML = '<p>Analizando y renderizando documento PDF...</p>';
 
     try {
-            const buf = await file.arrayBuffer();
+      const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       let lineas = [];
+
+      docBox.style.display = 'block';
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
+
+        // Renderizar página visualmente en un canvas para ver el PDF arriba
+        const viewport = page.getViewport({ scale: 1.4 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        canvas.style.maxWidth = '100%';
+        canvas.style.height = 'auto';
+        canvas.style.borderRadius = '4px';
+        canvas.style.boxShadow = '0 2px 6px rgba(0,0,0,.15)';
+        docRender.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
         const content = await page.getTextContent();
         const mapY = {};
         content.items.forEach(it => {
