@@ -1455,7 +1455,7 @@ window.pdfEvalProveedor = function(evId) {
     ['postventa', '4. Servicio postventa, garantías y atención a reclamos', 15],
     ['doc', '5. Documentación legal, certificados y facturación correcta', 10]
   ];
-  const cw = new Array(102, 22, 28, 30);
+  const cw = new Array(102, 22, 28, 30); let x = X;
   ['CRITERIO DE EVALUACIÓN', 'PESO', 'CALIF. (1-5)', 'PUNTAJE'].forEach((h, i) => { pcell(d, x, y, cw[i], 10, h, HD_GRIS); x += cw[i]; }); y += 10;
 
   let totPts = 0;
