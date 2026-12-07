@@ -1324,24 +1324,153 @@ async function pdfOC(ids) {
   ids.forEach(id => { if (!c.oc[id]) return; if (!first) d.addPage(); first = 0; drawOC(d, id, c) });
   await dl(ids.length === 1 ? ids[0] + '.pdf' : 'Ordenes_de_compra_' + today() + '.pdf', d.output('arraybuffer'), 'application/pdf');
 }
-
 window.pdfRequisicion = function(idReq) {
-  const r = DB.R.find(x => x.id === idReq); if (!r) return toast('No se encontró la requisición.');
-  const c = cx(), py = DB.P.find(p => p.id === r.p) || { id: r.p, nom: r.p }, d = new window.jspdf.jsPDF(), X = 14, W = 182;
-  docHead(d, 'RQ', 'N.º ' + r.id);
-  const ocNo = r.oc || (DB.OC.find(o => o.rq === r.id) || {}).no || '';
-  let y = 34; const c1 = new Array(36, 64, 46, 36);
-  [[['SOLICITANTE:', r.sol], ['No. REQUISICIÓN:', r.id]], [['PROYECTO:', (py.id || '') + ' · ' + (py.nom || '')], ['FECHA ELABORACIÓN:', r.f]]].forEach(row => {
-    let x = X; row.forEach(([a, b], k) => { pcell(d, x, y, c1[k * 2], 11, a, { ...HD_GRIS, al: 'left', s: 10 }); x += c1[k * 2]; pcell(d, x, y, c1[k * 2 + 1], 11, b, { s: 11 }); x += c1[k * 2 + 1] }); y += 11;
-  });
-  pcell(d, X, y, 38, 9.5, 'ORDEN DE COMPRA:', { ...HD_GRIS, al: 'left', s: 10 }); pcell(d, X + 38, y, 144, 9.5, ocNo, { s: 11 }); y += 14;
- const cw = new Array(28, 86, 38, 30); let x = X;
-['CANTIDAD SOLICITADA', 'DESCRIPCIÓN', 'PROVEEDOR SUGERIDO', 'IMPORTE APROX.'].forEach((h, i) => { pcell(d, x, y, cw[i], 12, h, HD_GRIS); x += cw[i] }); y += 12;
+  const r = DB.R.find(x => x.id === idReq);
+  if (!r) return toast('No se encontró la requisición.');
+  const c = cx(), py = DB.P.find(p => p.id === r.p) || { id: r.p, nom: r.p };
+  const d = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: 'letter' });
+
+  // Medidas base Carta Horizontal (279.4 x 215.9 mm)
+  const X = 10, W = 259.4;
+  let y = 10;
+
+  const box = (x, y, w, h, txt = '', opt = {}) => {
+    d.setDrawColor(opt.bc ? opt.bc[0] : 0, opt.bc ? opt.bc[1] : 0, opt.bc ? opt.bc[2] : 0);
+    d.setLineWidth(opt.lw || 0.25);
+    d.rect(x, y, w, h);
+    if (txt !== '' && txt !== null && txt !== undefined) {
+      d.setFont('helvetica', opt.b ? 'bold' : 'normal');
+      d.setFontSize(opt.s || 8.5);
+      d.setTextColor(0);
+      const lines = d.splitTextToSize(String(txt), w - 3);
+      const lh = (opt.s || 8.5) * 0.38;
+      const totalH = lines.length * lh;
+      let ty = opt.va === 'top' ? y + lh + 1 : y + (h - totalH) / 2 + lh * 0.82;
+      lines.forEach(ln => {
+        let tx = opt.al === 'left' ? x + 2 : opt.al === 'right' ? x + w - 2 : x + w / 2;
+        d.text(ln, tx, ty, { align: opt.al || 'center' });
+        ty += lh;
+      });
+    }
+  };
+
+  // 1. ENCABEZADO (Logo | Título | Código y Versión)
+  box(X, y, 52, 20);
+  if (c.logo) {
+    try { d.addImage(c.logo, 'JPEG', X + 4, y + 2, 44, 16); }
+    catch (e) { try { d.addImage(c.logo, 'PNG', X + 4, y + 2, 44, 16); } catch (_) {} }
+  }
+  box(X + 52, y, 128, 20, 'SOLICITUD DE MATERIALES Y/O SERVICIOS', { s: 12 });
+  box(X + 180, y, 44, 10, 'CODIGO', { al: 'left', va: 'top', s: 8.5 });
+  box(X + 224, y, 35.4, 10, r.cod || r.id || '', { al: 'left', va: 'top', s: 8.5 });
+  box(X + 180, y + 10, 44, 10, 'VERSION', { al: 'left', s: 8.5 });
+  box(X + 224, y + 10, 35.4, 10, r.ver || '1', { al: 'left', s: 8.5 });
+  y += 20;
+
+  // 2. FILA SOLICITUD Nº Y CASILLAS MATERIALES / SERVICIOS
+  const esSrv = /serv|mano de obra|alquiler|transporte/i.test(r.mat || '');
+  const esMat = !esSrv;
+  box(X, y, 74, 9, 'Solicitud Nº: ' + String(r.id).replace(/^RQ-0*/i, ''), { b: 1, s: 9.5 });
+  box(X + 74, y, 48, 9, 'Solicitud de:', { b: 1, s: 9.5 });
+  box(X + 122, y, 58, 9, 'Materiales:', { b: 1, s: 9.5, al: 'left' });
+  box(X + 162, y + 1.8, 7, 5.4, esMat ? 'X' : '', { b: 1, s: 8.5, bc:, lw: 0.45 });
+  box(X + 180, y, 79.4, 9, 'Servicios:', { b: 1, s: 9.5, al: 'left' });
+  box(X + 218, y + 1.8, 7, 5.4, esSrv ? 'X' : '', { b: 1, s: 8.5, bc:, lw: 0.45 });
+  y += 9;
+
+  // 3. DATOS DEL SOLICITANTE, FECHA DIVIDIDA Y CENTRO DE COSTO
+  const fp = (r.f || '').split('-');
+  const anio = fp[0] || '', mes = fp[1] ? Number(fp[1]) : '', dia = fp[2] ? Number(fp[2]) : '';
+
+  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN REALIZA', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, 70, 7.5, (r.sol || '').toUpperCase(), { s: 9 });
+  box(X + 122, y, 42, 15, 'FECHA DE PEDIDO', { b: 1, s: 8.5 });
+  box(X + 164, y, 31.8, 7.5, 'DIA', { b: 1, s: 8.5 });
+  box(X + 195.8, y, 31.8, 7.5, 'MES', { b: 1, s: 8.5 });
+  box(X + 227.6, y, 31.8, 7.5, 'AÑO', { b: 1, s: 8.5 });
+  y += 7.5;
+
+  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN COMPRA', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, 70, 7.5, (r.comp || c.rep || 'COMPRAS PROQUING').toUpperCase(), { s: 9 });
+  box(X + 164, y, 31.8, 7.5, dia, { s: 9 });
+  box(X + 195.8, y, 31.8, 7.5, mes, { s: 9 });
+  box(X + 227.6, y, 31.8, 7.5, anio, { s: 9 });
+  y += 7.5;
+
+  box(X, y, 52, 7.5, 'CONSORCIO / EMPRESA', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, 70, 7.5, (c.nom || 'PROQUING SAS').toUpperCase(), { s: 9 });
+  box(X + 122, y, 42, 7.5, 'CENTRO DE COSTO', { b: 1, s: 8.5 });
+  box(X + 164, y, 95.4, 7.5, (py.nom || py.id || '').toUpperCase(), { s: 9 });
+  y += 7.5;
+
+  // 4. ENCABEZADOS DE LA TABLA DE MATERIALES
+  const cw = [84, 20, 22, 18, 18, 18, 44, 35.4];
+  box(X, y, cw[0], 12, 'MATERIAL/EQUIPO/ACTIVIDAD', { b: 1, s: 8.5 });
+  box(X + 84, y, cw[1], 12, 'UNIDAD', { b: 1, s: 8.5 });
+  box(X + 104, y, cw[2], 12, 'CANTIDAD', { b: 1, s: 8.5 });
+  box(X + 126, y, 54, 5.5, 'DISPONIBILIDAD EN OBRA', { b: 1, s: 8 });
+  box(X + 126, y + 5.5, cw[3], 6.5, 'INMEDIATA', { b: 1, s: 7 });
+  box(X + 144, y + 5.5, cw[4], 6.5, 'EN UNA SEMANA', { b: 1, s: 6.5 });
+  box(X + 162, y + 5.5, cw[5], 6.5, 'EN 15 DIAS', { b: 1, s: 7 });
+  box(X + 180, y, cw[6], 12, 'OBSERVACIONES', { b: 1, s: 8.5 });
+  box(X + 224, y, cw[7], 12, 'AREA QUE SOLICITA/OBSERVACIONES', { b: 1, s: 7.5 });
+  y += 12;
+
+  // 5. PROCESAMIENTO DE ÍTEMS Y 15 FILAS DE CUERPO
+  const provSet = new Set();
   const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
-    const m = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i), full = m ? m[1].trim() : txt, cant = m ? m[2].trim() : '1', mc = full.match(/^(MAT-\d+)\s*·\s*(.+)$/i), a = DB.A.find(z => mc && z.cod === mc[1].toUpperCase()) || {};
-    const imp = nn(a.pu) > 0 ? mon(nn(cant) * nn(a.pu) * (1 + nn(a.iva))) : '';
-    return [cant + ' ' + (a.und || 'UND'), mc ? mc[2].trim() : full, c.vn[a.pv] || '', imp];
+    const m = txt.match(/^(.*?)\s*(?:-|\()\s*Cant:\s*([^)\]]+)\)?$/i);
+    const full = m ? m[1].trim() : txt;
+    const cant = m ? m[2].trim() : '1';
+    const mc = full.match(/^(MAT-\d+)\s*-\s*(.+)$/i);
+    const a = (mc ? DB.MAT.find(x => x.id === mc[1].toUpperCase()) : DB.MAT.find(x => x.nom.toLowerCase() === full.toLowerCase())) || {};
+    if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
+    return { desc: mc ? mc[2].trim() : full, und: a.und || 'und', cant, obs: a.esp || '' };
   });
+
+  const pri = (r.pri || '').toLowerCase();
+  const colDisp = /urg|alta|inmed/.test(pri) ? 0 : /med|sem/.test(pri) ? 1 : 2;
+
+  const totalFilas = Math.max(15, it.length);
+  const rowH = 5.4;
+  const yTablaInicio = y;
+
+  for (let i = 0; i < totalFilas; i++) {
+    const v = it[i];
+    let cx_ = X;
+    box(cx_, y, cw[0], rowH, v ? v.desc : '', { al: 'left', s: 8 }); cx_ += cw[0];
+    box(cx_, y, cw[1], rowH, v ? v.und : '', { s: 8 }); cx_ += cw[1];
+    box(cx_, y, cw[2], rowH, v ? v.cant : '', { s: 8 }); cx_ += cw[2];
+    box(cx_, y, cw[3], rowH, v && colDisp === 0 ? 'X' : '', { b: 1, s: 8 }); cx_ += cw[3];
+    box(cx_, y, cw[4], rowH, v && colDisp === 1 ? 'X' : '', { b: 1, s: 8 }); cx_ += cw[4];
+    box(cx_, y, cw[5], rowH, v && colDisp === 2 ? 'X' : '', { b: 1, s: 8 }); cx_ += cw[5];
+    box(cx_, y, cw[6], rowH, v ? v.obs : '', { s: 7.5 });
+    y += rowH;
+  }
+  // Celda derecha combinada (Área que solicita / Observaciones)
+  const areaTxt = [r.area, py.nom, r.obs].filter(Boolean).join(' - ').toUpperCase();
+  box(X + 224, yTablaInicio, cw[7], totalFilas * rowH, areaTxt, { s: 8 });
+
+  // 6. BLOQUE INFERIOR (Generalidades, Proveedores, Anexos, Contactos)
+  const provsTxt = Array.from(provSet).join(', ');
+  box(X, y, 52, 7.5, 'GENERALIDADES', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, W - 52, 7.5, r.obs || '', { al: 'left', s: 8 });
+  y += 7.5;
+
+  box(X, y, 52, 8.5, 'PROVEEDORES RECOMENDADOS', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, W - 52, 8.5, provsTxt, { al: 'left', s: 8 });
+  y += 8.5;
+
+  box(X, y, 52, 7.5, 'ANEXOS TECNICOS', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, W - 52, 7.5, r.anex || '', { al: 'left', s: 8 });
+  y += 7.5;
+
+  box(X, y, 52, 8.5, 'CONTACTOS', { b: 1, al: 'left', s: 8 });
+  box(X + 52, y, 70, 8.5, 'TECNICOS: ' + (r.ctec || ''), { b: 1, al: 'left', s: 8 });
+  box(X + 122, y, W - 122, 8.5, 'COMERCIALES: ' + (r.ccom || ''), { b: 1, al: 'left', s: 8 });
+
+  d.save(`Solicitud_${r.id}_${py.id}.pdf`);
+};
   for (let i = 0; i < Math.max(10, it.length); i++) {
     const v = it[i] || ['', '', '', ''], L = d.splitTextToSize(v[1], cw[1] - 3), L2 = d.splitTextToSize(v[2], cw[2] - 3), h = Math.max(8.5, L.length * 4 + 3.8, L2.length * 4 + 3.8);
     if (y + h > 196) { d.addPage(); y = 20 }
