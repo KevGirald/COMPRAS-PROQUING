@@ -1559,28 +1559,38 @@ if (txt) lineas.push(txt);
 });
 }
 const textoCompleto = lineas.join('\n');
-const nitMatch = textoCompleto.match(/NIT[:.\s]*([0-9.-]{7,15})/i);
-const nitDetectado = nitMatch ? nitMatch[1].trim() : '';
-// Buscar nombre del proveedor (encabezado o línea con SAS/LTDA/S.A.)
-const lineaEmpresa = lineas.slice(0, 12).find(l => /(S.?A.?S|LTDA|S.?A\b|FERRETER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l))
-|| lineas.find(l => !/PROQUING|COTIZACI|FECHA|NIT|TEL|DIRECCI/i.test(l) && l.length > 4) || '';
-// Detectar ítems con valores monetarios
+      
+// 1. Buscar NIT y Razón Social del proveedor (excluyendo el NIT de PROQUING)
+const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.-]{7,15})/gi)].map(m => m[1].trim());
+const nitDetectado = nits.find(n => !n.includes('901147490')) || nits[0] || '';
+
+const lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l))
+  || lineas.find(l => !/PROQUING|COTIZACI|FECHA|NIT|TEL|DIRECCI/i.test(l) && l.length > 4) || '';
+
+// 2. Detectar ítems leyendo las columnas desde la derecha (Cantidad + Unidad + Precio Unit. + IVA + Importe)
 const itemsDetectados = [];
-const ignorar = /(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|VALIDEZ|NIT|TEL[EÉ]FONO|COTIZACI[OÓ]N)/i;
+const ignorar = /^(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|PLAZO\s+DE\s+PAGO|VALIDEZ|NIT|TEL|COTIZACI|CUENTA\s+CORRIENTE|P[ÁA]GINA|DIRECCI|VENDEDOR|FECHA|VENCIMIENTO|DESCRIPCI[ÓO]N)/i;
+
 lineas.forEach(l => {
-if (ignorar.test(l)) return;
-const nums = [...l.matchAll(new RegExp('\\$?\\s*(\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)', 'g'))].map(m => nn(m[1])).filter(v => v > 0);
-if (nums.length >= 2) {
-let cant = 1, pu = 0;
-if (nums.length >= 3 && nums[0] < 10000) { cant = nums[0]; pu = nums[1]; }
-else { pu = nums[0]; }
-const des = l.replace(new RegExp('\\$?\\s*\\d[\\d.,]*', 'g'), '').replace(/\b(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO)\b/gi, '').replace(/[^\w\sÁÉÍÓÚÑáéíóúñ\-\/().]/g, '').trim();
-if (des.length >= 3 && pu >= 100) {
-const undM = l.match(/\b(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO)\b/i);
-itemsDetectados.push({ des, und: undM ? undM[1].toUpperCase() : 'UND', cant, pu, iva: .19 });
-}
-}
+  if (ignorar.test(l.trim()) || /bancolombia|gmail\.com|hotmail\.com|p[áa]gina\s+\d/i.test(l)) return;
+
+  // Patrón exacto para tablas tipo Odoo/ERP: [Descripción] [Cant] [Und] [PrecioUnit] [IVA %] [$ Importe]
+  const mTabla = l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+(?:IVA\s*(\d+)%\s+)?\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
+
+  if (mTabla) {
+    const desLimpia = mTabla[1].replace(/^\[[^\]]+\]\s*/, '').trim();
+    const cant = nn(mTabla[2]) || 1;
+    const und = mTabla[3].toUpperCase();
+    const pu = nn(mTabla[4]);
+    const ivaPct = mTabla[5] ? (+mTabla[5] / 100) : 0.19;
+
+    if (desLimpia.length >= 3 && pu > 0) {
+      itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: ivaPct });
+    }
+  }
 });
+
+if (!itemsDetectados.length) itemsDetectados.push({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 });
 if (!itemsDetectados.length) itemsDetectados.push({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 });
       const renderFila = (it, idx) => `<div class="ln cot-it-row">
         <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}">
