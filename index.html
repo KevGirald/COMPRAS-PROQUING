@@ -1635,7 +1635,7 @@ function abrirImportarCotPDF() {
     $('cot-pdf-preview').innerHTML = '<p>Analizando documento PDF...</p>';
 
     try {
-      const buf = await file.arrayBuffer();
+            const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       let lineas = [];
       for (let p = 1; p <= pdf.numPages; p++) {
@@ -1643,7 +1643,8 @@ function abrirImportarCotPDF() {
         const content = await page.getTextContent();
         const mapY = {};
         content.items.forEach(it => {
-          const y = Math.round(it.transform[5] / 4) * 4;
+          // Agrupación de 10px para unir celdas combinadas de Excel con sus valores
+          const y = Math.round(it.transform[5] / 10) * 10;
           (mapY[y] = mapY[y] || []).push({ x: it.transform[4], str: it.str });
         });
         Object.keys(mapY).sort((a, b) => b - a).forEach(y => {
@@ -1652,26 +1653,54 @@ function abrirImportarCotPDF() {
         });
       }
       const textoCompleto = lineas.join('\n');
-      const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.-]{7,15})/gi)].map(m => m[1].trim());
-      const nitDetectado = nits.find(n => !n.includes('901147490')) || nits[0] || '';
-      const lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l))
-        || lineas.find(l => !/PROQUING|COTIZACI|FECHA|NIT|TEL|DIRECCI/i.test(l) && l.length > 4) || '';
 
+      // 1. NIT (con o sin espacios alrededor del guion, excluyendo el de PROQUING)
+      const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.\s-]{7,18})/gi)].map(m => m[1].replace(/\s+/g, '').trim());
+      const nitDetectado = nits.find(n => !n.replace(/\D/g, '').includes('901147490')) || nits[0] || '';
+
+      // 2. Teléfono del proveedor (excluyendo el celular de Proquing 3232803289)
+      const tels = [...textoCompleto.matchAll(/(?:Tel|Cel)[.:\s]*([0-9\s-]{7,16})/gi)].map(m => m[1].trim());
+      const telDetectado = tels.find(t => !t.replace(/\D/g, '').includes('3232803289')) || '';
+
+      // 3. Razón social (busca empresa en texto o la deduce del dominio del correo si el logo es imagen)
+      let lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|INGENIER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l)) || '';
+      if (!lineaEmpresa) {
+        const mailM = textoCompleto.match(/[a-z0-9._-]+@([a-z0-9-]+)\.[a-z]{2,}/i);
+        if (mailM && !/gmail|hotmail|outlook|yahoo|proquing/i.test(mailM[1])) {
+          lineaEmpresa = mailM[1].toUpperCase();
+        }
+      }
+
+      // 4. Detectar ítems (soporta formato Odoo y formato Excel/Alquileres)
       const itemsDetectados = [];
-      const ignorar = /^(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|PLAZO\s+DE\s+PAGO|VALIDEZ|NIT|TEL|COTIZACI|CUENTA\s+CORRIENTE|P[ÁA]GINA|DIRECCI|VENDEDOR|FECHA|VENCIMIENTO|DESCRIPCI[ÓO]N)/i;
+      const ignorar = /^(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|PLAZO\s+DE\s+PAGO|VALIDEZ|NIT|TEL|COTIZACI|CUENTA\s+CORRIENTE|P[ÁA]GINA|DIRECCI|VENDEDOR|FECHA|VENCIMIENTO|DESCRIPCI[ÓO]N|CLIENTE\s+INFORMA|GARANTIZAMOS|DEP[ÓO]SITO|TRANSPORTES\s+\$)/i;
 
       lineas.forEach(l => {
         if (ignorar.test(l.trim()) || /bancolombia|gmail\.com|hotmail\.com|p[áa]gina\s+\d/i.test(l)) return;
-        const mTabla = l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+(?:IVA\s*(\d+)%\s+)?\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
-        if (mTabla) {
-          const desLimpia = mTabla[1].replace(/^\[[^\]]+\]\s*/, '').trim();
-          const cant = nn(mTabla[2]) || 1;
-          const und = mTabla[3].toUpperCase();
-          const pu = nn(mTabla[4]);
-          const ivaPct = mTabla[5] ? (+mTabla[5] / 100) : 0.19;
+
+        // Patrón A (Odoo/ERP): [Descripción] [Cant] [Und] [PrecioUnit] [IVA %] [$ Importe]
+        const mOdoo = l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA|DIA|D[ÍI]A|VJ)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+(?:IVA\s*(\d+)%\s+)?\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
+
+        // Patrón B (Excel/Alquileres): [Descripción] [Und] [Cant] [Día opcional] [$ ValorUnit] [$ ValorTotal]
+        const mExcel = l.match(/^(.*?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA|DIA|D[ÍI]A|VJ)\s+(\d+(?:[.,]\d+)?)(?:\s+\d+(?:[.,]\d+)?)?\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
+
+        if (mOdoo) {
+          const desLimpia = mOdoo[1].replace(/^\[[^\]]+\]\s*/, '').trim();
+          const cant = nn(mOdoo[2]) || 1;
+          const und = mOdoo[3].toUpperCase();
+          const pu = nn(mOdoo[4]);
+          const ivaPct = mOdoo[5] ? (+mOdoo[5] / 100) : 0.19;
           if (desLimpia.length >= 3 && pu > 0) itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: ivaPct });
+        } else if (mExcel) {
+          const desLimpia = mExcel[1].trim();
+          const und = mExcel[2].toUpperCase();
+          const cant = nn(mExcel[3]) || 1;
+          const pu = nn(mExcel[4]);
+          if (desLimpia.length >= 3 && pu > 0) itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: 0.19 });
         }
       });
+
+      mostrarFormulario(lineaEmpresa, nitDetectado, telDetectado, itemsDetectados.length ? itemsDetectados : [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]);
 
       mostrarFormulario(lineaEmpresa, nitDetectado, '', itemsDetectados.length ? itemsDetectados : [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]);
     } catch (err) {
