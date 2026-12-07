@@ -1658,19 +1658,20 @@ function abrirImportarCotPDF() {
       const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.\s-]{7,18})/gi)].map(m => m[1].replace(/\s+/g, '').trim());
       const nitDetectado = nits.find(n => !n.replace(/\D/g, '').includes('901147490')) || nits[0] || '';
 
-      // 2. Teléfono del proveedor (excluyendo el celular de Proquing 3232803289)
-      const tels = [...textoCompleto.matchAll(/(?:Tel|Cel)[.:\s]*([0-9\s-]{7,16})/gi)].map(m => m[1].trim());
+          // 2. Teléfono del proveedor (excluyendo el celular de Proquing 3232803289)
+      const tels = [...textoCompleto.matchAll(/(?:Tel|Cel)\.?\s*:?\s*([0-9\s-]{7,18})/gi)].map(m => m[1].trim());
       const telDetectado = tels.find(t => !t.replace(/\D/g, '').includes('3232803289')) || '';
 
-      // 3. Razón social: primero busca en tu BD por NIT, luego en texto del PDF, y si es un logo lo saca del correo
+          // 3. Razón social: busca en BD por NIT, luego en texto válido del PDF, y si es logo lo saca del correo
       const pvExistente = nitDetectado ? DB.V.find(v => norm(v.nit) === norm(nitDetectado)) : null;
-      let lineaEmpresa = pvExistente ? pvExistente.nom : (lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|INGENIER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l)) || '');
+      let lineaEmpresa = pvExistente ? pvExistente.nom : (lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|INGENIER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS)/i.test(l) && !/PROQUING|CLIENTE|GARANTIZAMOS|OBSERVACION|INFORMA|OBRA/i.test(l)) || '');
       if (!lineaEmpresa) {
         const mailM = textoCompleto.match(/[a-z0-9._-]+@([a-z0-9-]+)\.[a-z]{2,}/i);
         if (mailM && !/gmail|hotmail|outlook|yahoo|proquing/i.test(mailM[1])) {
           lineaEmpresa = mailM[1].toUpperCase();
         }
       }
+
 
       // Función auxiliar para leer moneda colombiana ($ 60.000 o 20.000,00) sin perder los miles
       const parseMonedaCO = s => {
@@ -1710,8 +1711,6 @@ function abrirImportarCotPDF() {
       });
 
       mostrarFormulario(lineaEmpresa, nitDetectado, telDetectado, itemsDetectados.length ? itemsDetectados : [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]);
-
-      mostrarFormulario(lineaEmpresa, nitDetectado, '', itemsDetectados.length ? itemsDetectados : [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]);
     } catch (err) {
       mostrarFormulario();
       toast('Este PDF parece ser una imagen escaneada. Llene los datos manualmente.');
