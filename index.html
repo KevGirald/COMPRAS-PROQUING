@@ -1865,8 +1865,9 @@ tfoot td{background:var(--bg)!important;font-weight:600}
     ['[data-a="prep"]','Facturas'],['[data-a="xt"]','down']];
 
   function mejorar(){
-    document.querySelectorAll('aside *, nav *').forEach(el => { if (el.children.length === 0 && /PROQUING/i.test(el.textContent)) el.textContent = 'DASHBOARD'; });
-    document.querySelectorAll('header *, .hb *').forEach(el => { if (el.children.length === 0 && el.textContent.trim() === 'DASHBOARD') el.textContent = DB.cfg.emp || 'PROQUING SAS'; });
+  document.querySelectorAll('aside *, nav *').forEach(el => { if (el.children.length === 0 && /PROQUING/i.test(el.textContent)) el.textContent = 'DASHBOARD'; });
+  document.querySelectorAll('header *, .hb *').forEach(el => { if (el.children.length === 0 && el.textContent.trim() === 'DASHBOARD') el.textContent = DB.cfg.emp || 'PROQUING SAS'; });
+  document.querySelectorAll('nav button').forEach(b=>{
     if(!b.querySelector('.ic'))b.insertAdjacentHTML('afterbegin',svg(I[b.dataset.id]||I.Archivos));
     });
     BT.forEach(([s,k])=>document.querySelectorAll(s).forEach(b=>{
