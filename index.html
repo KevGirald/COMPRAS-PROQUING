@@ -1554,8 +1554,26 @@ itemsDetectados.push({ des, und: undM ? undM[1].toUpperCase() : 'UND', cant, pu,
 }
 });
 if (!itemsDetectados.length) itemsDetectados.push({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 });
-const renderFila = (it, idx) => <div class="ln cot-it-row"> <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}"> <input placeholder="Und" value="${E(it.und)}" style="max-width:70px"> <input type="number" placeholder="Precio Unit. sin IVA *" value="${it.pu || ''}" style="max-width:130px"> <select style="max-width:80px"><option value="0.19" ${it.iva===.19?'selected':''}>19%</option><option value="0.05" ${it.iva===.05?'selected':''}>5%</option><option value="0" ${!it.iva?'selected':''}>0%</option></select> <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button> </div>;
-$('cot-pdf-preview').innerHTML =  <h3>1. Datos del Proveedor Detectado</h3> <div class="fg" style="margin-bottom:10px"> <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(lineaEmpresa)}"></div> <div class="fl">NIT<input id="cpdf-nit" value="${E(nitDetectado)}"></div> <div class="fl">Teléfono<input id="cpdf-tel" placeholder="Opcional"></div> <div class="fl">Ciudad<input id="cpdf-ciu" value="Cali"></div> </div> <h3>2. Artículos y Precios Extraídos (${itemsDetectados.length})</h3> <div id="cpdf-items">${itemsDetectados.map(renderFila).join('')}</div> <button type="button" class="b" id="cpdf-add-row">+ Agregar otro ítem</button> <div class="ac"><button type="button" class="b pri" id="cpdf-confirm">✅ Crear Proveedor, Artículos y Cotización</button></div>;
+      const renderFila = (it, idx) => `<div class="ln cot-it-row">
+        <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}">
+        <input placeholder="Und" value="${E(it.und)}" style="max-width:70px">
+        <input type="number" placeholder="Precio Unit. sin IVA *" value="${it.pu || ''}" style="max-width:130px">
+        <select style="max-width:80px"><option value="0.19" ${it.iva===.19?'selected':''}>19%</option><option value="0.05" ${it.iva===.05?'selected':''}>5%</option><option value="0" ${!it.iva?'selected':''}>0%</option></select>
+        <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
+      </div>`;
+
+      $('cot-pdf-preview').innerHTML = `
+        <h3>1. Datos del Proveedor Detectado</h3>
+        <div class="fg" style="margin-bottom:10px">
+          <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(lineaEmpresa)}"></div>
+          <div class="fl">NIT<input id="cpdf-nit" value="${E(nitDetectado)}"></div>
+          <div class="fl">Teléfono<input id="cpdf-tel" placeholder="Opcional"></div>
+          <div class="fl">Ciudad<input id="cpdf-ciu" value="Cali"></div>
+        </div>
+        <h3>2. Artículos y Precios Extraídos (${itemsDetectados.length})</h3>
+        <div id="cpdf-items">${itemsDetectados.map(renderFila).join('')}</div>
+        <button type="button" class="b" id="cpdf-add-row">+ Agregar otro ítem</button>
+        <div class="ac"><button type="button" class="b pri" id="cpdf-confirm">✅ Crear Proveedor, Artículos y Cotización</button></div>`;
 $('cpdf-add-row').onclick = () => $('cpdf-items').insertAdjacentHTML('beforeend', renderFila({ des: '', und: 'UND', pu: 0, iva: .19 }));
 $('cpdf-confirm').onclick = () => {
 const nomPv = $('cpdf-nom').value.trim(), nitPv = $('cpdf-nit').value.trim();
