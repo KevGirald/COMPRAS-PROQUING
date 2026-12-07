@@ -1335,7 +1335,7 @@ window.pdfRequisicion = function(idReq) {
     let x = X; row.forEach(([a, b], k) => { pcell(d, x, y, c1[k * 2], 11, a, { ...HD_GRIS, al: 'left', s: 10 }); x += c1[k * 2]; pcell(d, x, y, c1[k * 2 + 1], 11, b, { s: 11 }); x += c1[k * 2 + 1] }); y += 11;
   });
   pcell(d, X, y, 38, 9.5, 'ORDEN DE COMPRA:', { ...HD_GRIS, al: 'left', s: 10 }); pcell(d, X + 38, y, 144, 9.5, ocNo, { s: 11 }); y += 14;
- const cw = new Array(102, 22, 28, 30); let x = X;
+ const cw = new Array(28, 86, 38, 30); let x = X;
 ['CANTIDAD SOLICITADA', 'DESCRIPCIÓN', 'PROVEEDOR SUGERIDO', 'IMPORTE APROX.'].forEach((h, i) => { pcell(d, x, y, cw[i], 12, h, HD_GRIS); x += cw[i] }); y += 12;
   const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
     const m = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i), full = m ? m[1].trim() : txt, cant = m ? m[2].trim() : '1', mc = full.match(/^(MAT-\d+)\s*·\s*(.+)$/i), a = DB.A.find(z => mc && z.cod === mc[1].toUpperCase()) || {};
