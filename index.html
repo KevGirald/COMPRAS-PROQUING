@@ -1530,12 +1530,11 @@ go = function() {
 
 function abrirImportarCotPDF() {
   modal(`<h2>📄 Importar Cotización (PDF o Foto de Talonario)</h2>
-    <p style="color:var(--mut);font-size:13.5px">Suba un PDF digital para lectura automática, o seleccione una foto (JPG/PNG) o use el formulario manual para transcribir cotizaciones de talonario.</p>
-    <div class="ac" style="gap:8px;flex-wrap:wrap">
+    <p style="color:var(--mut);font-size:13.5px">Seleccione el PDF de la cotización para lectura automática, o suba una foto (JPG/PNG) para verla aquí mismo mientras llena los datos.</p>
+    <div class="ac">
       <input type="file" id="cot-pdf-file" accept=".pdf,image/*">
-      <button type="button" class="b" id="btn-cot-manual">✍️ Llenar manual sin archivo</button>
     </div>
-    <div id="cot-img-box" style="display:none;margin-top:10px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;background:var(--bg)">
+    <div id="cot-img-box" style="display:none;margin-top:10px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;background:var(--bg)">
       <img id="cot-img-prev" style="max-width:100%;height:auto;border-radius:4px">
     </div>
     <div id="cot-pdf-preview" style="margin-top:12px"></div>
@@ -1616,18 +1615,17 @@ function abrirImportarCotPDF() {
     };
   };
 
-  $('btn-cot-manual').onclick = () => {
-    $('cot-img-box').style.display = 'none';
-    mostrarFormulario();
-  };
-
   $('cot-pdf-file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
 
-    // Si es una imagen/foto de talonario, mostrarla arriba para transcribir fácilmente
-    if (file.type.startsWith('image/')) {
-      $('cot-img-prev').src = URL.createObjectURL(file);
-      $('cot-img-box').style.display = 'block';
+    // Mostrar imagen cargada usando FileReader para que siempre sea visible
+    if (file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name)) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        $('cot-img-prev').src = ev.target.result;
+        $('cot-img-box').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
       mostrarFormulario();
       return toast('Foto cargada. Transcriba los datos viendo la imagen arriba.');
     }
