@@ -1529,14 +1529,110 @@ go = function() {
 };
 
 function abrirImportarCotPDF() {
-  modal(`<h2>📄 Importar Cotización desde PDF</h2>
-    <p style="color:var(--mut);font-size:13.5px">Seleccione el PDF de la cotización del proveedor. El sistema extraerá automáticamente los datos del proveedor y los ítems cotizados para que los confirme antes de guardar.</p>
-    <div class="ac"><input type="file" id="cot-pdf-file" accept=".pdf"></div>
+  modal(`<h2>📄 Importar Cotización (PDF o Foto de Talonario)</h2>
+    <p style="color:var(--mut);font-size:13.5px">Suba un PDF digital para lectura automática, o seleccione una foto (JPG/PNG) o use el formulario manual para transcribir cotizaciones de talonario.</p>
+    <div class="ac" style="gap:8px;flex-wrap:wrap">
+      <input type="file" id="cot-pdf-file" accept=".pdf,image/*">
+      <button type="button" class="b" id="btn-cot-manual">✍️ Llenar manual sin archivo</button>
+    </div>
+    <div id="cot-img-box" style="display:none;margin-top:10px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px;text-align:center;background:var(--bg)">
+      <img id="cot-img-prev" style="max-width:100%;height:auto;border-radius:4px">
+    </div>
     <div id="cot-pdf-preview" style="margin-top:12px"></div>
     <div class="ac"><button class="b" data-a="x">Cerrar</button></div>`);
 
+  const mostrarFormulario = (nom = '', nit = '', tel = '', items = [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]) => {
+    const renderFila = it => `<div class="ln cot-it-row">
+      <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}">
+      <input class="c-und" placeholder="Und" value="${E(it.und || 'UND')}" style="max-width:65px">
+      <input class="c-cant" type="number" min="0" step="any" placeholder="Cant." value="${it.cant || 1}" style="max-width:75px">
+      <input class="c-pu" type="number" min="0" step="any" placeholder="Vr. Unit. *" value="${it.pu || ''}" style="max-width:125px">
+      <input class="c-tot" type="number" min="0" step="any" placeholder="O Vr. Total" value="${it.cant && it.pu ? Math.round(it.cant * it.pu) : ''}" style="max-width:125px" title="Si escribe el Total, calcula el Unitario">
+      <select class="c-iva" style="max-width:75px"><option value="0.19" ${it.iva===.19?'selected':''}>19%</option><option value="0.05" ${it.iva===.05?'selected':''}>5%</option><option value="0" ${!it.iva?'selected':''}>0%</option></select>
+      <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
+    </div>`;
+
+    $('cot-pdf-preview').innerHTML = `
+      <h3>1. Datos del Proveedor</h3>
+      <div class="fg" style="margin-bottom:10px">
+        <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(nom)}" placeholder="Ej. FERROMATERIALES GALLEGOS SAS"></div>
+        <div class="fl">NIT<input id="cpdf-nit" value="${E(nit)}" placeholder="Ej. 901401966-9"></div>
+        <div class="fl">Teléfono<input id="cpdf-tel" value="${E(tel)}" placeholder="Opcional"></div>
+        <div class="fl">Ciudad<input id="cpdf-ciu" value="Cali"></div>
+      </div>
+      <h3>2. Artículos y Precios <small style="font-weight:400;color:var(--mut)">(Si el talonario solo trae Total, escríbalo y se calcula el Unitario)</small></h3>
+      <div id="cpdf-items">${items.map(renderFila).join('')}</div>
+      <button type="button" class="b" id="cpdf-add-row">+ Agregar otro ítem</button>
+      <div class="ac"><button type="button" class="b pri" id="cpdf-confirm">✅ Crear Proveedor, Artículos y Cotización</button></div>`;
+
+    const enlazarCalculos = row => {
+      const cant = row.querySelector('.c-cant'), pu = row.querySelector('.c-pu'), tot = row.querySelector('.c-tot');
+      tot.oninput = () => { const c = nn(cant.value) || 1, t = nn(tot.value); if (t > 0) pu.value = Math.round(t / c); };
+      pu.oninput = () => { const c = nn(cant.value) || 1, p = nn(pu.value); if (p > 0) tot.value = Math.round(p * c); };
+      cant.oninput = () => { const c = nn(cant.value) || 1, p = nn(pu.value), t = nn(tot.value); if (p > 0) tot.value = Math.round(p * c); else if (t > 0) pu.value = Math.round(t / c); };
+    };
+    document.querySelectorAll('.cot-it-row').forEach(enlazarCalculos);
+
+    $('cpdf-add-row').onclick = () => {
+      $('cpdf-items').insertAdjacentHTML('beforeend', renderFila({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }));
+      enlazarCalculos($('cpdf-items').lastElementChild);
+    };
+
+    $('cpdf-confirm').onclick = () => {
+      const nomPv = $('cpdf-nom').value.trim(), nitPv = $('cpdf-nit').value.trim();
+      if (!nomPv) return toast('Ingrese el nombre del proveedor.');
+      let pvObj = DB.V.find(v => (nitPv && norm(v.nit) === norm(nitPv)) || norm(v.nom) === norm(nomPv));
+      let pvCreado = false;
+      if (!pvObj) {
+        pvObj = { id: nid('V'), nit: nitPv, nom: nomPv, tipo: 'Materiales', cont: '', tel: $('cpdf-tel').value.trim(), email: '', dir: '', ciu: $('cpdf-ciu').value.trim(), plazo: 30, banco: '', cta: '', st: 'ACTIVO' };
+        DB.V.push(pvObj);
+        pvCreado = true;
+      }
+      if (!DB.COT) DB.COT = [];
+      let artsCreados = 0, cotsGuardadas = 0;
+      document.querySelectorAll('.cot-it-row').forEach(row => {
+        const des = row.querySelector('.d').value.trim();
+        const und = row.querySelector('.c-und').value.trim() || 'UND';
+        const pu = nn(row.querySelector('.c-pu').value);
+        const iva = +row.querySelector('.c-iva').value;
+        if (!des) return;
+        let art = DB.A.find(a => norm(a.des) === norm(des));
+        if (!art) {
+          art = { cod: nid('A'), pv: pvObj.id, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
+          DB.A.push(art);
+          artsCreados++;
+        } else if (pu > 0 && !nn(art.pu)) {
+          art.pu = pu; art.pv = pvObj.id;
+        }
+        if (pu > 0) {
+          const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
+          if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = 'Cotización ' + today(); }
+          else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'Cotización ' + today() });
+          cotsGuardadas++;
+        }
+      });
+      persist(); closeM(); go();
+      toast((pvCreado ? 'Proveedor creado (' + pvObj.id + ') · ' : '') + artsCreados + ' artículo(s) nuevo(s) · ' + cotsGuardadas + ' cotización(es) cargada(s)');
+    };
+  };
+
+  $('btn-cot-manual').onclick = () => {
+    $('cot-img-box').style.display = 'none';
+    mostrarFormulario();
+  };
+
   $('cot-pdf-file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return;
+
+    // Si es una imagen/foto de talonario, mostrarla arriba para transcribir fácilmente
+    if (file.type.startsWith('image/')) {
+      $('cot-img-prev').src = URL.createObjectURL(file);
+      $('cot-img-box').style.display = 'block';
+      mostrarFormulario();
+      return toast('Foto cargada. Transcriba los datos viendo la imagen arriba.');
+    }
+
+    $('cot-img-box').style.display = 'none';
     if (!window.pdfjsLib) return toast('Librería PDF.js aún cargando, intente en 2 segundos.');
     $('cot-pdf-preview').innerHTML = '<p>Analizando documento PDF...</p>';
 
@@ -1544,7 +1640,6 @@ function abrirImportarCotPDF() {
       const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
       let lineas = [];
-
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
@@ -1554,106 +1649,40 @@ function abrirImportarCotPDF() {
           (mapY[y] = mapY[y] || []).push({ x: it.transform[4], str: it.str });
         });
         Object.keys(mapY).sort((a, b) => b - a).forEach(y => {
-const txt = mapY[y].sort((a, b) => a.x - b.x).map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
-if (txt) lineas.push(txt);
-});
-}
-const textoCompleto = lineas.join('\n');
-      
-// 1. Buscar NIT y Razón Social del proveedor (excluyendo el NIT de PROQUING)
-const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.-]{7,15})/gi)].map(m => m[1].trim());
-const nitDetectado = nits.find(n => !n.includes('901147490')) || nits[0] || '';
+          const txt = mapY[y].sort((a, b) => a.x - b.x).map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+          if (txt) lineas.push(txt);
+        });
+      }
+      const textoCompleto = lineas.join('\n');
+      const nits = [...textoCompleto.matchAll(/NIT[:.\s]*([0-9.-]{7,15})/gi)].map(m => m[1].trim());
+      const nitDetectado = nits.find(n => !n.includes('901147490')) || nits[0] || '';
+      const lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l))
+        || lineas.find(l => !/PROQUING|COTIZACI|FECHA|NIT|TEL|DIRECCI/i.test(l) && l.length > 4) || '';
 
-const lineaEmpresa = lineas.find(l => /(S\.?A\.?S|LTDA|S\.?A\b|FERRETER|DISTRIBUIDOR|COMERCIALIZADOR|SUMINISTROS|CONSTRU)/i.test(l) && !/PROQUING/i.test(l))
-  || lineas.find(l => !/PROQUING|COTIZACI|FECHA|NIT|TEL|DIRECCI/i.test(l) && l.length > 4) || '';
+      const itemsDetectados = [];
+      const ignorar = /^(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|PLAZO\s+DE\s+PAGO|VALIDEZ|NIT|TEL|COTIZACI|CUENTA\s+CORRIENTE|P[ÁA]GINA|DIRECCI|VENDEDOR|FECHA|VENCIMIENTO|DESCRIPCI[ÓO]N)/i;
 
-// 2. Detectar ítems leyendo las columnas desde la derecha (Cantidad + Unidad + Precio Unit. + IVA + Importe)
-const itemsDetectados = [];
-const ignorar = /^(SUBTOTAL|TOTAL|IVA\b|DESCUENTO|RETEFUENTE|VALOR\s+TOTAL|OBSERVACION|FORMA\s+DE\s+PAGO|PLAZO\s+DE\s+PAGO|VALIDEZ|NIT|TEL|COTIZACI|CUENTA\s+CORRIENTE|P[ÁA]GINA|DIRECCI|VENDEDOR|FECHA|VENCIMIENTO|DESCRIPCI[ÓO]N)/i;
+      lineas.forEach(l => {
+        if (ignorar.test(l.trim()) || /bancolombia|gmail\.com|hotmail\.com|p[áa]gina\s+\d/i.test(l)) return;
+        const mTabla = l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+(?:IVA\s*(\d+)%\s+)?\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
+        if (mTabla) {
+          const desLimpia = mTabla[1].replace(/^\[[^\]]+\]\s*/, '').trim();
+          const cant = nn(mTabla[2]) || 1;
+          const und = mTabla[3].toUpperCase();
+          const pu = nn(mTabla[4]);
+          const ivaPct = mTabla[5] ? (+mTabla[5] / 100) : 0.19;
+          if (desLimpia.length >= 3 && pu > 0) itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: ivaPct });
+        }
+      });
 
-lineas.forEach(l => {
-  if (ignorar.test(l.trim()) || /bancolombia|gmail\.com|hotmail\.com|p[áa]gina\s+\d/i.test(l)) return;
-
-  // Patrón exacto para tablas tipo Odoo/ERP: [Descripción] [Cant] [Und] [PrecioUnit] [IVA %] [$ Importe]
-  const mTabla = l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s+(UND|UN|KG|M3|M2|ML|GL|BOLSA|CAJA|ROLLO|PZA)\s+\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s+(?:IVA\s*(\d+)%\s+)?\$?\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?)\s*$/i);
-
-  if (mTabla) {
-    const desLimpia = mTabla[1].replace(/^\[[^\]]+\]\s*/, '').trim();
-    const cant = nn(mTabla[2]) || 1;
-    const und = mTabla[3].toUpperCase();
-    const pu = nn(mTabla[4]);
-    const ivaPct = mTabla[5] ? (+mTabla[5] / 100) : 0.19;
-
-    if (desLimpia.length >= 3 && pu > 0) {
-      itemsDetectados.push({ des: desLimpia, und, cant, pu, iva: ivaPct });
+      mostrarFormulario(lineaEmpresa, nitDetectado, '', itemsDetectados.length ? itemsDetectados : [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]);
+    } catch (err) {
+      mostrarFormulario();
+      toast('Este PDF parece ser una imagen escaneada. Llene los datos manualmente.');
     }
-  }
-});
-
-if (!itemsDetectados.length) itemsDetectados.push({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 });
-if (!itemsDetectados.length) itemsDetectados.push({ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 });
-      const renderFila = (it, idx) => `<div class="ln cot-it-row">
-        <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}">
-        <input placeholder="Und" value="${E(it.und)}" style="max-width:70px">
-        <input type="number" placeholder="Precio Unit. sin IVA *" value="${it.pu || ''}" style="max-width:130px">
-        <select style="max-width:80px"><option value="0.19" ${it.iva===.19?'selected':''}>19%</option><option value="0.05" ${it.iva===.05?'selected':''}>5%</option><option value="0" ${!it.iva?'selected':''}>0%</option></select>
-        <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
-      </div>`;
-
-      $('cot-pdf-preview').innerHTML = `
-        <h3>1. Datos del Proveedor Detectado</h3>
-        <div class="fg" style="margin-bottom:10px">
-          <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(lineaEmpresa)}"></div>
-          <div class="fl">NIT<input id="cpdf-nit" value="${E(nitDetectado)}"></div>
-          <div class="fl">Teléfono<input id="cpdf-tel" placeholder="Opcional"></div>
-          <div class="fl">Ciudad<input id="cpdf-ciu" value="Cali"></div>
-        </div>
-        <h3>2. Artículos y Precios Extraídos (${itemsDetectados.length})</h3>
-        <div id="cpdf-items">${itemsDetectados.map(renderFila).join('')}</div>
-        <button type="button" class="b" id="cpdf-add-row">+ Agregar otro ítem</button>
-        <div class="ac"><button type="button" class="b pri" id="cpdf-confirm">✅ Crear Proveedor, Artículos y Cotización</button></div>`;
-$('cpdf-add-row').onclick = () => $('cpdf-items').insertAdjacentHTML('beforeend', renderFila({ des: '', und: 'UND', pu: 0, iva: .19 }));
-$('cpdf-confirm').onclick = () => {
-const nomPv = $('cpdf-nom').value.trim(), nitPv = $('cpdf-nit').value.trim();
-if (!nomPv) return toast('Ingrese el nombre del proveedor.');
-// 1. Buscar o crear Proveedor
-let pvObj = DB.V.find(v => (nitPv && norm(v.nit) === norm(nitPv)) || norm(v.nom) === norm(nomPv));
-let pvCreado = false;
-if (!pvObj) {
-pvObj = { id: nid('V'), nit: nitPv, nom: nomPv, tipo: 'Materiales', cont: '', tel: $('cpdf-tel').value.trim(), email: '', dir: '', ciu: $('cpdf-ciu').value.trim(), plazo: 30, banco: '', cta: '', st: 'ACTIVO' };
-DB.V.push(pvObj);
-pvCreado = true;
+  };
 }
-// 2. Buscar o crear Artículos y registrar Cotización en Cuadro Comparativo
-if (!DB.COT) DB.COT = [];
-let artsCreados = 0, cotsGuardadas = 0;
-document.querySelectorAll('.cot-it-row').forEach(row => {
-const ins = row.querySelectorAll('input'), iva = +row.querySelector('select').value;
-const des = ins[0].value.trim(), und = ins[1].value.trim() || 'UND', pu = nn(ins[2].value);
-if (!des) return;
-let art = DB.A.find(a => norm(a.des) === norm(des));
-if (!art) {
-art = { cod: nid('A'), pv: pvObj.id, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
-DB.A.push(art);
-artsCreados++;
-} else if (pu > 0 && !nn(art.pu)) {
-art.pu = pu; art.pv = pvObj.id;
-}
-if (pu > 0) {
-const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
-if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = 'Cotización PDF ' + today(); }
-else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'Cotización PDF ' + today() });
-cotsGuardadas++;
-}
-});
-persist(); closeM(); go();
-toast((pvCreado ? 'Proveedor creado (' + pvObj.id + ') · ' : '') + artsCreados + ' artículo(s) nuevo(s) · ' + cotsGuardadas + ' cotización(es) cargada(s)');
-};
-} catch (err) {
-$('cot-pdf-preview').innerHTML = 'No se pudo leer el PDF. Verifique que el archivo tenga texto seleccionable (no escaneado como imagen).';
-}
-};
-}
+  
 const _origPersist = persist;
 persist = function() {
   _origPersist();
