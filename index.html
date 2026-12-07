@@ -1423,7 +1423,8 @@ window.pdfRequisicion = function(idReq) {
     const full = m ? m[1].trim() : txt;
     const cant = m ? m[2].trim() : '1';
     const mc = full.match(/^(MAT-\d+)\s*-\s*(.+)$/i);
-    const a = (mc ? DB.MAT.find(x => x.id === mc[1].toUpperCase()) : DB.MAT.find(x => x.nom.toLowerCase() === full.toLowerCase())) || {};
+    const cat = DB.M || DB.A || DB.MAT || [];
+    const a = (mc ? cat.find(x => x.id === mc[1].toUpperCase()) : cat.find(x => (x.nom || '').toLowerCase() === full.toLowerCase())) || {};
     if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
     return { desc: mc ? mc[2].trim() : full, und: a.und || 'und', cant, obs: a.esp || '' };
   });
