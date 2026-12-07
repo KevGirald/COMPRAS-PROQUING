@@ -1648,11 +1648,11 @@ document.head.appendChild(ico);
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
 <div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
-  <h2 style="margin:0 0 8px;font-family:'Montserrat',sans-serif;font-size:36px;font-weight:900;letter-spacing:3px;color:var(--acc);text-transform:uppercase">PROQUING</h2>
+  <div class="fm" style="max-width:360px;width:100%;display:flex;flex-direction:column;text-align:center;box-shadow:0 4px 20px #0002;padding:24px;border-radius:10px">
     <h2 style="margin:0 0 8px;font-family:'Montserrat',sans-serif;font-size:36px;font-weight:900;letter-spacing:3px;color:var(--acc);text-transform:uppercase">PROQUING</h2>
-    <p style="color:var(--mut);font-size:14px">Ingrese sus credenciales para acceder al sistema.</p>
+    <p style="color:var(--mut);font-size:14px;margin:0 0 16px">Ingrese sus credenciales para acceder al sistema.</p>
     <div class="fl" style="text-align:left;margin-bottom:10px">Correo <input id="l-mail" type="email" placeholder="usuario@proquing.com"></div>
-    <button id="l-btn" class="b pri" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px">Ingresar</button>
+    <div class="fl" style="text-align:left;margin-bottom:16px">Contraseña <input id="l-pass" type="password" placeholder="••••••••"></div>
     <button id="l-btn" class="b pri" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px">Ingresar</button>
     <p id="l-err" style="color:var(--bad);font-size:13px;margin:10px 0 0"></p>
   </div>
