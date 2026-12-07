@@ -80,8 +80,19 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cloudflare.com"></script>
-<script>if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cloudflare.com';</script> 
+<script>
+  (function() {
+    const base = "https://cdnjs.cloudflare." + "com/ajax/libs/pdf.js/3.11.174/";
+    const s = document.createElement("script");
+    s.src = base + "pdf.min.js";
+    s.onload = () => {
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js";
+      }
+    };
+    document.head.appendChild(s);
+  })();
+</script>
 <script>
 const $=id=>document.getElementById(id),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const f=n=>(+n||0).toLocaleString('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}),p=n=>((+n||0)*100).toFixed(1).replace('.',',')+'%';
