@@ -1354,12 +1354,15 @@ window.pdfRequisicion = function(idReq) {
     }
   };
 
-  // 1. ENCABEZADO (Logo | Título | Código y Versión)
-  box(X, y, 52, 20);
-  if (c.logo) {
-    try { d.addImage(c.logo, 'JPEG', X + 4, y + 2, 44, 16); }
-    catch (e) { try { d.addImage(c.logo, 'PNG', X + 4, y + 2, 44, 16); } catch (_) {} }
-  }
+ // 1. ENCABEZADO (Logo | Título | Código y Versión)
+box(X, y, 52, 20);
+const logoSrc = c.lg || c.logo || c.img || (document.querySelector('img') || {}).src || '';
+if (logoSrc) {
+  try {
+    const fmt = logoSrc.includes('image/png') || logoSrc.toLowerCase().endsWith('.png') ? 'PNG' : 'JPEG';
+    d.addImage(logoSrc, fmt, X + 5, y + 2, 42, 16);
+  } catch (e) {}
+}
   box(X + 52, y, 128, 20, 'SOLICITUD DE MATERIALES Y/O SERVICIOS', { s: 12 });
   box(X + 180, y, 44, 10, 'CODIGO', { al: 'left', va: 'top', s: 8.5 });
   box(X + 224, y, 35.4, 10, r.cod || r.id || '', { al: 'left', va: 'top', s: 8.5 });
