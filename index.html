@@ -473,25 +473,19 @@ function abrirLote(k) {
       if (!p || !sol) return msg('Seleccione Proyecto y escriba el Solicitante.');
       const itemsTxt = [];
       let nuevosArt = 0;
-      filas.forEach(f => {
-        const ins = f.querySelectorAll('input');
-        const raw = ins[0].value.trim(), cant = ins[1].value.trim(), und = ins[2].value.trim() || 'UND';
-        if (raw) {
-          const m = raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
-          let art = m ? DB.A.find(a => a.cod.toUpperCase() === m[1].toUpperCase()) : DB.A.find(a => norm(a.des) === norm(raw));
-          if (!art) {
-            const desNueva = m ? m[2].trim() : raw;
-            art = { cod: nid('A'), pv: '', des: desNueva, tipo: 'Materiales', und, pu: 0, iva: .19, st: 'ACTIVO' };
-            DB.A.push(art);
-            nuevosArt++;
+              filas.forEach(f => {
+          const ins = f.querySelectorAll('input');
+          const raw = ins[0].value.trim(), cant = ins[1].value.trim(), und = ins[2].value.trim() || 'UND';
+          if (raw) {
+            const m = raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+            const art = m ? DB.A.find(a => a.cod.toUpperCase() === m[1].toUpperCase()) : DB.A.find(a => norm(a.des) === norm(raw));
+            const desc = art ? art.des : (m ? m[2].trim() : raw);
+            itemsTxt.push(`${desc} (${und}) · Cant: ${cant}`);
+            guardados++;
           }
-          itemsTxt.push(`* ${art.cod} ${art.des}: ${cant || 1} ${und}`);
-          guardados++;
-        }
-      });
+        });
       if (guardados > 0) {
         DB.R.push({ id: nid('R'), f: today(), p, sol, freq: $('lt-freq').value, pri: $('lt-pri').value, est: 'Pendiente', mat: itemsTxt.join(' | '), obs: $('lt-obs').value.trim() });
-        if (nuevosArt) toast(`Se crearon ${nuevosArt} artículo(s) nuevo(s) automáticamente`);
       }
     }
 
