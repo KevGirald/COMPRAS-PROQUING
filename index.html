@@ -636,14 +636,15 @@ window.delCot = (id, cod) => {
   $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds);
   $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, []);
 
-  $('cp-add').onclick = () => {
+    $('cp-add').onclick = () => {
     const cod = $('cp-art').value;
-    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), iva = +$('cp-iva').value;
+    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), cant = Math.max(1, nn($('cp-cant').value)), iva = +$('cp-iva').value;
     const ent = $('cp-ent').value, fp = $('cp-fp').value, obs = $('cp-obs').value.trim();
     if (!pv || pu <= 0) return toast('Seleccione un proveedor e ingrese un precio mayor a 0.');
     const ex = DB.COT.find(c => c.cod === cod && c.pv === pv);
-    if (ex) { ex.pu = pu; ex.iva = iva; ex.ent = ent; ex.fp = fp; ex.obs = obs; }
-    else DB.COT.push({ id: 'COT-' + Date.now(), cod, pv, pu, iva, ent, fp, obs });
+    if (ex) { ex.pu = pu; ex.cant = cant; ex.iva = iva; ex.ent = ent; ex.fp = fp; ex.obs = obs; }
+    else DB.COT.push({ id: 'COT-' + Date.now(), cod, pv, pu, cant, iva, ent, fp, obs });
+
     persist();
     const selActual = leerSeleccionados();
     if (!selActual.includes(pv)) selActual.push(pv);
@@ -708,14 +709,15 @@ window.delCot = (id, cod) => {
     let { y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41);
     const cantDef = Math.max(1, nn($('cp-cant').value));
 
-    const totalesPv = cols.map(g => {
+        const totalesPv = cols.map(g => {
       let sub = 0, iva = 0, tot = 0;
       listaArts.forEach(a => {
         const c = a.cotsPorPv[g.pv];
         if (c) {
-          sub += c.sub * cantDef;
-          iva += c.sub * cantDef * nn(c.iva);
-          tot += c.tot * cantDef;
+          const q = Math.max(1, nn(c.cant) || cantDef);
+          sub += c.sub * q;
+          iva += c.sub * q * nn(c.iva);
+          tot += c.tot * q;
         }
       });
       const ref = g.items[0] || {};
@@ -727,6 +729,35 @@ window.delCot = (id, cod) => {
         fp: ref.fp || 'Crédito 30d',
         obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
       };
+    });
+
+    listaArts.forEach(a => {
+      const descTxt = `${a.cod} · ${a.des}`;
+      const lineCount = Math.max(1, Math.ceil(descTxt.length / 40));
+      const rowH = Math.max(8, lineCount * 4.5 + 2);
+
+      if (y + rowH > 188) {
+        d.addPage();
+        ({ y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41));
+      }
+
+      // Tomar la cantidad real guardada en la cotización de ese artículo
+      const cotRef = cols.map(g => a.cotsPorPv[g.pv]).find(Boolean);
+      const cantReal = cotRef && nn(cotRef.cant) > 0 ? nn(cotRef.cant) : cantDef;
+
+      pcell(d, X, y, wDesc, rowH, descTxt, { s: 7.5 });
+      pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 8.5, al: 'center' });
+      pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantReal), { s: 8.5, al: 'center' });
+
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        const g = cols[i];
+        const c = g ? a.cotsPorPv[g.pv] : null;
+        const qPv = c && nn(c.cant) > 0 ? nn(c.cant) : cantReal;
+        pcell(d, px, y, wPv / 2, rowH, c ? fmtCOP(c.sub) : '—', { s: 8.5, al: 'right' });
+        pcell(d, px + wPv / 2, y, wPv / 2, rowH, c ? fmtCOP(c.sub * qPv) : '—', { s: 8.5, al: 'right' });
+      }
+      y += rowH;
     });
 
     listaArts.forEach(a => {
@@ -1851,13 +1882,14 @@ function abrirImportarCotPDF() {
         if (!art.des && des) art.des = des;
         if (pu > 0 && !nn(art.pu)) art.pu = pu;
       }
-      if (pu > 0) {
-     const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
-     const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
-     if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = 'Cotización ' + today() + notaDto; }
-     else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'PDF cargado ' + today() + notaDto });
-     cotsGuardadas++;
-   }
+            if (pu > 0) {
+        const cant = Math.max(1, nn(row.querySelector('.c-cant').value));
+        const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
+        const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
+        if (ex) { ex.pu = pu; ex.cant = cant; ex.iva = iva; ex.obs = 'Cotización ' + today() + notaDto; }
+        else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, cant, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'PDF cargado ' + today() + notaDto });
+        cotsGuardadas++;
+      }
       });
       persist(); closeM(); go();
       toast((pvCreado ? 'Proveedor creado (' + pvObj.id + ') · ' : '') + artsCreados + ' artículo(s) nuevo(s) · ' + cotsGuardadas + ' cotización(es) cargada(s)');
