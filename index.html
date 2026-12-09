@@ -1698,6 +1698,7 @@ function abrirImportarCotPDF() {
       const puBruto = nn(row.querySelector('.c-pu').value);
       const dto = Math.min(100, Math.max(0, nn(row.querySelector('.c-dto').value)));
       const pu = dto > 0 ? Math.round(puBruto * (1 - dto / 100)) : puBruto;
+      const iva = +row.querySelector('.c-iva').value;
       const m = rawDes.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
       const des = m ? m[2].trim() : rawDes;
       let art = m
