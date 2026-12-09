@@ -1755,7 +1755,6 @@ function abrirImportarCotPDF() {
         if (!art.des && des) art.des = des;
         if (pu > 0 && !nn(art.pu)) art.pu = pu;
       }
-      }
       if (pu > 0) {
      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
      const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
