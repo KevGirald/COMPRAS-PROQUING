@@ -510,8 +510,6 @@ window.delCot = (id, cod) => {
   persist();
   abrirComparativo(cod);
 };
-
-  $('cp-pdf').onclick = () => {
     function abrirComparativo(codSel, pvsSel = null) {
   if (!DB.COT) DB.COT = [];
   if (!DB.A.length) return toast('Primero cree al menos un artículo.');
@@ -664,7 +662,7 @@ window.delCot = (id, cod) => {
     XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
     XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
   };
-
+    $('cp-pdf').onclick = () => {
     if (!cots.length) return toast('No hay datos para exportar.');
     const cant = Math.max(1, nn($('cp-cant').value));
     const cols = cots.slice(0, 4); // Hasta 4 proveedores lado a lado en hoja horizontal
