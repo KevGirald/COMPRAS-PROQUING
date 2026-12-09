@@ -1426,15 +1426,16 @@ window.pdfRequisicion = function(idReq) {
   // 5. PROCESAMIENTO DE ÍTEMS Y 15 FILAS DE CUERPO
   const provSet = new Set();
   const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
-    const m = txt.match(/^(.*?)\s*(?:[·\-–—(]\s*)?Cant:\s*([^)\]]+)\)?$/i);
-    const full = m ? m[1].trim() : txt;
-    const cant = m ? m[2].trim() : '1';
-    const mc = full.match(/^(MAT-\d+)\s*[·\-]\s*(.+)$/i);
-    const cat = DB.M || DB.A || DB.MAT || [];
-    const a = (mc ? cat.find(x => x.id === mc[1].toUpperCase()) : cat.find(x => (x.nom || '').toLowerCase() === full.toLowerCase())) || {};
-    if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
-    return { desc: mc ? mc[2].trim() : full, und: a.und || 'und', cant, obs: a.esp || '' };
-  });
+  const m = txt.match(/^(.*?)\s*(?:[·\-–—(]\s*)?Cant:\s*([^)\]]+)\)?$/i);
+  const full = m ? m[1].trim() : txt;
+  const cant = m ? m[2].trim() : '1';
+  const mc = full.match(/^(MAT-\d+)\s*[·\-]\s*(.+)$/i);
+  const descLimpia = mc ? mc[2].trim() : full;
+  const cat = DB.M || DB.A || DB.MAT || [];
+  const a = (mc ? cat.find(x => x.id === mc[1].toUpperCase()) : cat.find(x => (x.nom || '').toLowerCase() === descLimpia.toLowerCase())) || {};
+  if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
+  return { desc: descLimpia, und: a.und || 'und', cant, obs: a.esp || '' };
+});
 
   const pri = (r.pri || '').toLowerCase();
   const colDisp = /urg|alta|inmed/.test(pri) ? 0 : /med|sem/.test(pri) ? 1 : 2;
