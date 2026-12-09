@@ -2059,9 +2059,7 @@ window.unificarArticulos = function() {
   go();
   toast(`✓ Listo: se unificaron ${duplicados} artículo(s) repetido(s) en un solo código.`);
 };
-
-// Inyectar el botón "🔄 " automáticamente cuando estés en la pestaña Artículos
-// Inyectar el botón "🔄 " junto a "Subir Cotización PDF" en la pestaña Artículos
+  
 const _origGoUnif = window.go;
 window.go = function() {
   if (_origGoUnif) _origGoUnif.apply(this, arguments);
@@ -2071,7 +2069,7 @@ window.go = function() {
     btn.id = 'btn-unif-art';
     btn.type = 'button';
     btn.className = 'b';
-    btn.innerHTML = '🔄 ;
+    btn.innerHTML = '&#8635;';
     btn.title = 'Combina artículos con el mismo nombre en un solo código';
     btn.onclick = () => window.unificarArticulos();
     btnCot.parentElement.appendChild(btn);
