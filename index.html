@@ -1624,18 +1624,18 @@ function abrirImportarCotPDF() {
     <div class="ac"><button class="b" data-a="x">Cerrar</button></div>`);
 
   const mostrarFormulario = (nom = '', nit = '', tel = '', items = [{ des: '', und: 'UND', cant: 1, pu: 0, iva: .19 }]) => {
-    const renderFila = it => `<div class="ln cot-it-row">
-      <input class="d" placeholder="Descripción artículo *" value="${E(it.des)}">
+        const renderFila = it => `<div class="ln cot-it-row">
+      <input class="d" list="dl-art-cpdf" placeholder="Descripción artículo *" value="${E(it.des)}">
       <input class="c-und" placeholder="Und" value="${E(it.und || 'UND')}" style="max-width:65px">
       <input class="c-cant" type="number" min="0" step="any" placeholder="Cant." value="${it.cant || 1}" style="max-width:75px">
       <input class="c-pu" type="number" min="0" step="any" placeholder="Vr. Unit. *" value="${it.pu || ''}" style="max-width:125px">
-      <input class="c-tot" type="number" min="0" step="any" placeholder="O Vr. Total" value="${it.cant && it.pu ? Math.round(it.cant * it.pu) : ''}" style="max-width:125px" title="Si escribe el Total, calcula el Unitario">
+      <input class="c-tot" type="number" min="0" step="any" placeholder="0 Vr. Total" value="${it.cant && it.pu ? Math.round(it.cant * it.pu) : ''}" style="max-width:125px">
       <select class="c-iva" style="max-width:75px"><option value="0.19" ${it.iva===.19?'selected':''}>19%</option><option value="0.05" ${it.iva===.05?'selected':''}>5%</option><option value="0" ${!it.iva?'selected':''}>0%</option></select>
       <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
     </div>`;
 
     $('cot-pdf-preview').innerHTML = `
-      <h3>1. Datos del Proveedor</h3>
+      <datalist id="dl-art-cpdf">${DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('')}</datalist>
       <div class="fg" style="margin-bottom:10px">
         <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(nom)}" placeholder="Ej. FERROMATERIALES GALLEGOS SAS"></div>
         <div class="fl">NIT<input id="cpdf-nit" value="${E(nit)}" placeholder="Ej. 901401966-9"></div>
@@ -1673,19 +1673,23 @@ function abrirImportarCotPDF() {
       if (!DB.COT) DB.COT = [];
       let artsCreados = 0, cotsGuardadas = 0;
       document.querySelectorAll('.cot-it-row').forEach(row => {
-        const des = row.querySelector('.d').value.trim();
-        const und = row.querySelector('.c-und').value.trim() || 'UND';
-        const pu = nn(row.querySelector('.c-pu').value);
-        const iva = +row.querySelector('.c-iva').value;
-        if (!des) return;
-        let art = DB.A.find(a => norm(a.des) === norm(des));
-        if (!art) {
-          art = { cod: nid('A'), pv: pvObj.id, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
-          DB.A.push(art);
-          artsCreados++;
-        } else if (pu > 0 && !nn(art.pu)) {
-          art.pu = pu; art.pv = pvObj.id;
-        }
+      const rawDes = row.querySelector('.d').value.trim();
+      const und = row.querySelector('.c-und').value.trim() || 'UND';
+      const pu = nn(row.querySelector('.c-pu').value);
+      const iva = +row.querySelector('.c-iva').value;
+      if (!rawDes) return;
+      const m = rawDes.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+      const des = m ? m[2].trim() : rawDes;
+      let art = m
+        ? DB.A.find(a => a.cod.toUpperCase() === m[1].toUpperCase())
+        : DB.A.find(a => norm(a.des) === norm(des));
+      if (!art) {
+        art = { cod: nid('A'), pv: pvObj.id, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
+        DB.A.push(art);
+        artsCreados++;
+      } else if (pu > 0 && !nn(art.pu)) {
+        art.pu = pu; art.pv = pvObj.id;
+      }
         if (pu > 0) {
           const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
           if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = 'Cotización ' + today(); }
