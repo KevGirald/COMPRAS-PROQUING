@@ -1711,7 +1711,7 @@ function abrirImportarCotPDF() {
         art.pu = pu; art.pv = pvObj.id;
       }
       if (pu > 0) {
-     const notaDto = dto > 0 ? ` (Dto ${dto}% sobre ${fmt(puBruto)})` : '';
+     const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
      const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
      if (ex) { ex.pu = pu; ex.iva = iva; ex.obs = 'Cotización ' + today() + notaDto; }
      else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'PDF cargado ' + today() + notaDto });
