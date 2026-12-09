@@ -512,6 +512,159 @@ window.delCot = (id, cod) => {
 };
 
   $('cp-pdf').onclick = () => {
+    function abrirComparativo(codSel, pvsSel = null) {
+  if (!DB.COT) DB.COT = [];
+  if (!DB.A.length) return toast('Primero cree al menos un artículo.');
+  const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
+  const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
+
+  // Proveedores que tienen cotizaciones registradas (o todos los proveedores)
+  const todosPvsIds = [...new Set([...DB.V.map(v => v.id), ...DB.COT.map(c => c.pv)])];
+  const activosSet = new Set(Array.isArray(pvsSel) ? pvsSel : todosPvsIds);
+
+  // Filtrar cotizaciones únicamente de los proveedores marcados
+  const todasCots = DB.COT.filter(c => activosSet.has(c.pv)).map(c => {
+    const pvObj = DB.V.find(v => v.id === c.pv) || { id: c.pv, nom: c.pv };
+    const artObj = DB.A.find(a => a.cod === c.cod) || { cod: c.cod, des: c.cod, und: 'UND' };
+    const sub = nn(c.pu);
+    const tot = sub * (1 + nn(c.iva));
+    return { ...c, pvNom: pvObj.nom, artDes: artObj.des, artUnd: artObj.und || 'UND', sub, tot };
+  });
+
+  // Agrupar las cotizaciones por Proveedor
+  const gruposMap = {};
+  todasCots.forEach(c => {
+    if (!gruposMap[c.pv]) gruposMap[c.pv] = { pv: c.pv, pvNom: c.pvNom, items: [], sumaSub: 0, sumaTot: 0 };
+    gruposMap[c.pv].items.push(c);
+    gruposMap[c.pv].sumaSub += c.sub;
+    gruposMap[c.pv].sumaTot += c.tot;
+  });
+  const grupos = Object.values(gruposMap).sort((a, b) => a.pvNom.localeCompare(b.pvNom));
+
+  // Calcular mejor precio entre los proveedores seleccionados para cada artículo
+  const mejorPorArt = {};
+  todasCots.forEach(c => {
+    if (c.tot > 0 && (!mejorPorArt[c.cod] || c.tot < mejorPorArt[c.cod])) mejorPorArt[c.cod] = c.tot;
+  });
+
+  // Variable cots mantenida para compatibilidad con el botón Descargar Formato PDF
+  const cots = DB.COT.filter(c => c.cod === art.cod && activosSet.has(c.pv)).map(c => {
+    const pvObj = DB.V.find(v => v.id === c.pv) || { nom: c.pv };
+    const sub = nn(c.pu);
+    return { ...c, pvNom: pvObj.nom, sub, tot: sub * (1 + nn(c.iva)) };
+  }).sort((a, b) => a.tot - b.tot);
+
+  const optsArt = DB.A.map(a => `<option value="${E(a.cod)}" ${a.cod === art.cod ? 'selected' : ''}>${E(a.cod + ' · ' + a.des)}</option>`).join('');
+  const optsPv = DB.V.map(v => `<option value="${E(v.id)}">${E(v.id + ' · ' + v.nom)}</option>`).join('');
+
+  // Casillas de selección múltiple de proveedores
+  const checksPvsHtml = todosPvsIds.map(id => {
+    const pvObj = DB.V.find(v => v.id === id) || { id, nom: id };
+    const checked = activosSet.has(id) ? 'checked' : '';
+    const cnt = DB.COT.filter(c => c.pv === id).length;
+    return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #cbd5e1;border-radius:16px;background:${checked ? '#e0f2fe' : '#f8fafc'};cursor:pointer;font-size:12px;font-weight:${checked ? '600' : '400'}">
+      <input type="checkbox" class="cp-chk-pv" value="${E(id)}" ${checked}>
+      <span>${E(id)} · ${E(pvObj.nom)} <small style="color:#64748b">(${cnt})</small></span>
+    </label>`;
+  }).join('');
+
+  const filasHtml = grupos.length ? grupos.map(g => {
+    const headerPv = `<tr style="background:#eef3f8">
+      <td colspan="6" style="font-weight:700;color:#1b365d;padding:7px 8px">
+        🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''} cotizado${g.items.length > 1 ? 's' : ''})</span>
+      </td>
+      <td class="n" style="font-weight:700;color:#1b365d">Total paquete: ${fmtCOP(g.sumaTot)}</td>
+      <td colspan="2"></td>
+    </tr>`;
+    const rowsIt = g.items.map(c => {
+      const mArt = mejorPorArt[c.cod] || c.tot;
+      const dif = mArt > 0 ? ((c.tot - mArt) / mArt) * 100 : 0;
+      const badge = dif <= 0.1
+        ? `<span class="tag OK">Mejor Precio</span>`
+        : `<span class="tag ALERTA">+${dif.toFixed(1)}%</span>`;
+      return `<tr>
+        <td><b>${E(c.cod)}</b></td>
+        <td>${E(c.artDes)} <small style="color:#666">(${E(c.artUnd)})</small></td>
+        <td class="n">${fmtCOP(c.sub)}</td>
+        <td class="n">${((nn(c.iva)) * 100).toFixed(0)}%</td>
+        <td class="n"><b>${fmtCOP(c.tot)}</b></td>
+        <td>${E(c.ent || 'Inmediata')} / ${E(c.fp || 'Contado')}</td>
+        <td>${badge}</td>
+        <td>${E(c.obs || '')}</td>
+        <td><button class="b dg" style="padding:2px 7px" onclick="delCot('${c.id}','${c.cod}')">✕</button></td>
+      </tr>`;
+    }).join('');
+    return headerPv + rowsIt;
+  }).join('') : `<tr><td colspan="9" class="em">Marque al menos un proveedor con cotizaciones arriba para comparar.</td></tr>`;
+
+  modal(`<h2>📊 Cuadro Comparativo por Proveedor</h2>
+    <div class="fg" style="margin-bottom:10px">
+      <div class="f1">Artículo a Cotizar<select id="cp-art">${optsArt}</select></div>
+      <div class="f1">Cantidad (para PDF)<input id="cp-cant" type="number" min="1" value="1"></div>
+      <div class="f1">Proveedor<select id="cp-pv">${optsPv}</select></div>
+      <div class="f1">Precio Unit. (sin IVA)<input id="cp-pu" type="number" min="0" placeholder="Ej. 23000"></div>
+      <div class="f1">IVA %<select id="cp-iva"><option value="0.19">19%</option><option value="0.05">5%</option><option value="0">0%</option></select></div>
+      <div class="f1">Plazo Entrega<select id="cp-ent"><option value="Inmediata">Inmediata (40 pts)</option><option value="1 a 3 días">1 a 3 días (30 pts)</option><option value="4 a 7 días">4 a 7 días (20 pts)</option><option value="Más de 7 días">Más de 7 días (10 pts)</option></select></div>
+      <div class="f1">Forma de Pago<select id="cp-fp"><option value="Crédito 30d">Crédito 30d (10 pts)</option><option value="Crédito 15d">Crédito 15d (8 pts)</option><option value="Contado">Contado (5 pts)</option></select></div>
+      <div class="f1">Observaciones<input id="cp-obs" placeholder="Ej. Incluye transporte"></div>
+    </div>
+
+    <div style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:12px;font-weight:700;color:#334155">🔍 Seleccionar proveedores a comparar (${activosSet.size} de ${todosPvsIds.length}):</span>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-all">Marcar todos</button>
+          <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-none">Desmarcar todos</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${checksPvsHtml}</div>
+    </div>
+
+    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="b pri" id="cp-add">+ Agregar cotización</button>
+      <button class="b" id="cp-xls">📥 Descargar Excel</button>
+      <button class="b" id="cp-pdf">📄 Descargar Formato PDF</button>
+      <button class="b" data-a="x">Cerrar</button>
+    </div>
+    <div class="w"><table>
+      <thead><tr><th>Código</th><th>Artículo Cotizado</th><th class="n">Vr. sin IVA</th><th class="n">IVA</th><th class="n">Vr. con IVA</th><th>Entrega / Pago</th><th>Comparación</th><th>Observaciones</th><th></th></tr></thead>
+      <tbody>${filasHtml}</tbody>
+    </table></div>`);
+
+  const leerSeleccionados = () => [...document.querySelectorAll('.cp-chk-pv:checked')].map(el => el.value);
+  document.querySelectorAll('.cp-chk-pv').forEach(chk => {
+    chk.onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados());
+  });
+  $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds);
+  $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, []);
+
+  $('cp-add').onclick = () => {
+    const cod = $('cp-art').value;
+    const pv = $('cp-pv').value, pu = nn($('cp-pu').value), iva = +$('cp-iva').value;
+    const ent = $('cp-ent').value, fp = $('cp-fp').value, obs = $('cp-obs').value.trim();
+    if (!pv || pu <= 0) return toast('Seleccione un proveedor e ingrese un precio mayor a 0.');
+    const ex = DB.COT.find(c => c.cod === cod && c.pv === pv);
+    if (ex) { ex.pu = pu; ex.iva = iva; ex.ent = ent; ex.fp = fp; ex.obs = obs; }
+    else DB.COT.push({ id: 'COT-' + Date.now(), cod, pv, pu, iva, ent, fp, obs });
+    persist();
+    const selActual = leerSeleccionados();
+    if (!selActual.includes(pv)) selActual.push(pv);
+    abrirComparativo(cod, selActual);
+    toast('Cotización guardada y sincronizada');
+  };
+
+  $('cp-xls').onclick = () => {
+    if (!todasCots.length) return toast('No hay datos de los proveedores seleccionados para exportar.');
+    const rows = todasCots.map(c => ({
+      ID_Proveedor: c.pv, Proveedor: c.pvNom, Codigo_Art: c.cod, Descripcion: c.artDes, Unidad: c.artUnd,
+      Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
+      Precio_Con_IVA: Math.round(c.tot), Entrega: c.ent || '', Forma_Pago: c.fp || '', Observaciones: c.obs || ''
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
+    XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
+  };
+
     if (!cots.length) return toast('No hay datos para exportar.');
     const cant = Math.max(1, nn($('cp-cant').value));
     const cols = cots.slice(0, 4); // Hasta 4 proveedores lado a lado en hoja horizontal
