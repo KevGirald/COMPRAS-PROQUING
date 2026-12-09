@@ -567,9 +567,10 @@ window.delCot = (id, cod) => {
   }).join('');
 
   const filasHtml = grupos.length ? grupos.map(g => {
-    const headerPv = `<tr style="background:#eef3f8">
+        const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
       <td colspan="6" style="font-weight:700;color:#1b365d;padding:7px 8px">
         🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''} cotizado${g.items.length > 1 ? 's' : ''})</span>
+        <span style="margin-left:8px;font-size:11px;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:10px;font-weight:600">✎ Editar cotización</span>
       </td>
       <td class="n" style="font-weight:700;color:#1b365d">Total paquete: ${fmtCOP(g.sumaTot)}</td>
       <td colspan="2"></td>
@@ -2072,7 +2073,116 @@ const ico = document.createElement('link');
 ico.rel = 'icon';
 ico.href = LOGO;
 document.head.appendChild(ico);
-/* ---------- UNIFICAR ARTÍCULOS DUPLICADOS POR NOMBRE ---------- */
+/* ---------- EDITAR COTIZACIÓN COMPLETA DE UN PROVEEDOR DESDE EL COMPARATIVO ---------- */
+window.editarCotizacionProveedor = function(pvId) {
+  const pvObj = DB.V.find(v => v.id === pvId) || { id: pvId, nom: pvId };
+  const cotsPv = (DB.COT || []).filter(c => c.pv === pvId);
+  if (!cotsPv.length) return toast('Este proveedor aún no tiene ítems cotizados.');
+
+  const renderFilaEd = it => {
+    const art = DB.A.find(a => a.cod === it.cod) || { cod: it.cod, des: it.cod, und: 'UND' };
+    const mDto = (it.obs || '').match(/Dto\s+(\d+(?:[.,]\d+)?)%\s+sobre\s+\$?([\d.,]+)/i);
+    const dto = mDto ? parseFloat(mDto[1].replace(',', '.')) : 0;
+    const puBruto = mDto ? nn(mDto[2]) : nn(it.pu);
+    const cant = Math.max(1, nn(it.cant) || 1);
+    const totNeto = Math.round(cant * puBruto * (1 - dto / 100));
+
+    return `<div class="ln cot-ed-row" data-cot-id="${E(it.id)}">
+      <input class="d" list="dl-art-edpv" placeholder="Descripción artículo *" value="${E(art.cod + ' · ' + art.des)}">
+      <input class="c-und" placeholder="Und" value="${E(art.und || 'UND')}" style="max-width:60px">
+      <input class="c-cant" type="number" min="0" step="any" placeholder="Cant." value="${cant}" style="max-width:65px">
+      <input class="c-pu" type="number" min="0" step="any" placeholder="Vr. Unit. *" value="${puBruto}" style="max-width:110px">
+      <input class="c-dto" type="number" min="0" max="100" step="any" placeholder="% Dto" value="${dto || ''}" style="max-width:65px" title="% Descuento">
+      <input class="c-tot" type="number" min="0" step="any" placeholder="0 Vr. Total" value="${totNeto}" style="max-width:115px">
+      <select class="c-iva" style="max-width:70px">
+        <option value="0.19" ${nn(it.iva)===.19?'selected':''}>19%</option>
+        <option value="0.05" ${nn(it.iva)===.05?'selected':''}>5%</option>
+        <option value="0" ${!nn(it.iva)?'selected':''}>0%</option>
+      </select>
+      <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
+    </div>`;
+  };
+
+  modal(`<h2>✏️ Editar Cotización: ${E(pvObj.id)} · ${E(pvObj.nom)}</h2>
+    <p style="font-size:12px;color:#64748b;margin-bottom:8px">Modifica cantidades, precios unitarios, descuentos (% Dto) o agrega nuevos ítems para este proveedor:</p>
+    <datalist id="dl-art-edpv">${DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('')}</datalist>
+    <div id="ed-pv-rows" style="max-height:55vh;overflow:auto;padding-right:4px">
+      ${cotsPv.map(renderFilaEd).join('')}
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="b" id="ed-pv-add">+ Agregar otro ítem</button>
+      <button type="button" class="b pri" id="ed-pv-save">💾 Guardar cambios y volver al Comparativo</button>
+      <button type="button" class="b" onclick="abrirComparativo()">← Volver sin guardar</button>
+    </div>`);
+
+  const enlazarEd = row => {
+    const cant = row.querySelector('.c-cant'), pu = row.querySelector('.c-pu'), dto = row.querySelector('.c-dto'), tot = row.querySelector('.c-tot');
+    const recalcTot = () => {
+      const c = nn(cant.value) || 1, p = nn(pu.value), d = Math.min(100, Math.max(0, nn(dto.value)));
+      if (p > 0) tot.value = Math.round(p * c * (1 - d / 100));
+    };
+    tot.oninput = () => {
+      const c = nn(cant.value) || 1, t = nn(tot.value), d = Math.min(100, Math.max(0, nn(dto.value)));
+      const factor = (1 - d / 100) || 1;
+      if (t > 0) pu.value = Math.round(t / (c * factor));
+    };
+    pu.oninput = recalcTot;
+    dto.oninput = recalcTot;
+    cant.oninput = recalcTot;
+  };
+
+  document.querySelectorAll('#ed-pv-rows .cot-ed-row').forEach(enlazarEd);
+
+  $('ed-pv-add').onclick = () => {
+    const wrap = $('ed-pv-rows');
+    wrap.insertAdjacentHTML('beforeend', renderFilaEd({ id: '', cod: '', pu: 0, cant: 1, iva: 0.19, obs: '' }));
+    enlazarEd(wrap.lastElementChild);
+  };
+
+  $('ed-pv-save').onclick = () => {
+    const nuevasCots = [];
+    document.querySelectorAll('#ed-pv-rows .cot-ed-row').forEach(row => {
+      const rawDes = row.querySelector('.d').value.trim();
+      const und = row.querySelector('.c-und').value.trim() || 'UND';
+      const cant = Math.max(1, nn(row.querySelector('.c-cant').value));
+      const puBruto = nn(row.querySelector('.c-pu').value);
+      const dto = Math.min(100, Math.max(0, nn(row.querySelector('.c-dto').value)));
+      const pu = dto > 0 ? Math.round(puBruto * (1 - dto / 100)) : puBruto;
+      const iva = +row.querySelector('.c-iva').value;
+
+      const m = rawDes.match(/^(MAT-\d+)\s*·\s*(.*)$/i);
+      const des = (m ? m[2] : rawDes).trim();
+      if ((!des && !m) || pu <= 0) return;
+
+      let art = m ? DB.A.find(a => a.cod.toUpperCase() === m[1].toUpperCase()) : DB.A.find(a => norm(a.des) === norm(des));
+      if (!art) {
+        if (!des || des.length < 2) return;
+        art = { cod: nid('A'), pv: pvId, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
+        DB.A.push(art);
+      }
+
+      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
+      nuevasCots.push({
+        id: row.dataset.cotId || ('COT-' + Date.now() + Math.floor(Math.random() * 999)),
+        cod: art.cod,
+        pv: pvId,
+        pu,
+        cant,
+        iva,
+        ent: 'Inmediata',
+        fp: 'Crédito 30d',
+        obs: 'Editado ' + today() + notaDto
+      });
+    });
+
+    // Reemplazar cotizaciones de este proveedor conservando las de los demás
+    DB.COT = (DB.COT || []).filter(c => c.pv !== pvId).concat(nuevasCots);
+    persist();
+    toast(`✓ Cotización de ${pvObj.nom} actualizada (${nuevasCots.length} ítems).`);
+    abrirComparativo();
+  };
+};
+
 window.unificarArticulos = function() {
   if (!DB.A || !DB.A.length) return toast('No hay artículos para revisar.');
   const maestros = {};
