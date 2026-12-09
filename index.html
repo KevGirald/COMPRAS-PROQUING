@@ -2070,54 +2070,51 @@ window.unificarArticulos = function() {
   const mapaReemplazo = {};
   let duplicados = 0;
 
-  // Ordenar por código ascendente para conservar siempre el código más antiguo (ej. MAT-0029)
+  const limpiarNombre = s => (s || '')
+    .replace(/\b\d+\s*COP(?:\s+COP)?\b/gi, '')
+    .replace(/\bDISPONIBLE\s+EN\s+PLANTA(?:\s+SALVO)?(?:\s+VENTA\s+PREVIA)?\b/gi, '')
+    .replace(/\bSALVO\s+VENTA\s+PREVIA\b/gi, '')
+    .replace(/\bVENTA\s+PREVIA\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   const ordenados = [...DB.A].sort((a, b) => (a.cod || '').localeCompare(b.cod || ''));
 
   ordenados.forEach(art => {
-    const clave = norm(art.des || '');
+    art.des = limpiarNombre(art.des);
+    const clave = norm(art.des);
     if (!clave) return;
     if (!maestros[clave]) {
       maestros[clave] = art;
     } else {
       const principal = maestros[clave];
       mapaReemplazo[art.cod] = principal.cod;
-      // Si el principal no tenía precio o unidad, hereda los del duplicado
       if (!nn(principal.pu) && nn(art.pu) > 0) principal.pu = art.pu;
       if (!principal.und && art.und) principal.und = art.und;
       duplicados++;
     }
   });
 
-  if (!duplicados) return toast('✓ No se encontraron artículos con nombres duplicados.');
-
-  if (!confirm(`Se encontraron ${duplicados} artículo(s) repetido(s) con el mismo nombre.\n\n¿Deseas unificarlos bajo un solo código maestro y reasignar sus cotizaciones y órdenes?`)) return;
-
-  // 1. Reasignar códigos en Cotizaciones (DB.COT) evitando duplicar proveedor + artículo
   if (Array.isArray(DB.COT)) {
     const cotsLimpias = [];
     DB.COT.forEach(c => {
       const nuevoCod = mapaReemplazo[c.cod] || c.cod;
       const yaExiste = cotsLimpias.find(x => x.cod === nuevoCod && x.pv === c.pv);
-      if (!yaExiste) {
-        cotsLimpias.push({ ...c, cod: nuevoCod });
-      }
+      if (!yaExiste) cotsLimpias.push({ ...c, cod: nuevoCod });
     });
     DB.COT = cotsLimpias;
   }
 
-  // 2. Reasignar códigos en Líneas de Órdenes de Compra (DB.L)
   if (Array.isArray(DB.L)) {
     DB.L.forEach(l => {
       if (l.ar && mapaReemplazo[l.ar]) l.ar = mapaReemplazo[l.ar];
     });
   }
 
-  // 3. Conservar únicamente los artículos maestros en DB.A
   DB.A = DB.A.filter(a => !mapaReemplazo[a.cod]);
-
   persist();
   go();
-  toast(`✓ Listo: se unificaron ${duplicados} artículo(s) repetido(s) en un solo código.`);
+  toast(`✓ Catálogo limpiado: se unificaron ${duplicados} artículo(s) repetido(s).`);
 };
   
 const _origGoUnif = window.go;
