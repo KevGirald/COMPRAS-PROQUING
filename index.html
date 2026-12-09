@@ -730,7 +730,7 @@ window.delCot = (id, cod) => {
       pcell(d, px + wPv * 0.65, y, wPv * 0.35, 9, 'PUNTAJE', { b: 1, s: 9.5, al: 'center', ...GRIS });
     }
     y += 9;
-
+    const mejorTot = Math.min(...cols.filter(x => x.tot > 0).map(x => x.tot)) || 0;
     const ptEnt = e => /inmediata/i.test(e) ? 40 : /1 a 3/i.test(e) ? 30 : /4 a 8/i.test(e) ? 20 : 10;
     const ptFp = f => /30/i.test(f) ? 10 : /15/i.test(f) ? 8 : 5;
     const puntajesTot = cols.map(c => {
