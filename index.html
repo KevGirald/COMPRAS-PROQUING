@@ -1201,32 +1201,23 @@ form = function(k, id, pre, blank, rq) {
 // Guardar TODAS las filas de materiales (tanto en "+ Nuevo" como en "Editar") sin borrar ninguna
 const _origSvReqMulti = sv;
 sv = function(again) {
-  if (S.ed && S.ed.k === 'R') {
-    const todasLasFilas = [];
-    let nuevosCreados = 0;
-    document.querySelectorAll('#req-rows-wrap > div').forEach(row => {
-      const sel = row.querySelector('.rq-sel').value;
-      const nuevo = row.querySelector('.rq-new').value.trim();
-      const cant = row.querySelector('.rq-cant').value.trim() || '1';
-      let base = sel === '__NUEVO__' ? nuevo : sel;
-      if (base) {
-        const esCod = /^MAT-\d+\s*·/i.test(base);
-        if (!esCod) {
-          let art = DB.A.find(a => norm(a.des) === norm(base));
-          if (!art) {
-            art = { cod: nid('A'), pv: '', des: base, tipo: 'Materiales', und: 'UND', pu: 0, iva: .19, st: 'ACTIVO' };
-            DB.A.push(art);
-            nuevosCreados++;
-          }
-          base = `${art.cod} · ${art.des}`;
+      if (S.ed && S.ed.k === 'R') {
+      const todasLasFilas = [];
+      document.querySelectorAll('#req-rows-wrap > div').forEach(row => {
+        const sel = row.querySelector('.rq-sel').value;
+        const nuevo = row.querySelector('.rq-new').value.trim();
+        const cant = row.querySelector('.rq-cant').value.trim() || '1';
+        let base = sel === '__NUEVO__' ? nuevo : sel;
+        if (base) {
+          const m = base.match(/^MAT-\d+\s*·\s*(.+)$/i);
+          if (m) base = m[1].trim();
+          todasLasFilas.push(`${base} · Cant: ${cant}`);
         }
-        todasLasFilas.push(`${base} · Cant: ${cant}`);
-      }
-    });
-    const matEl = $('f_mat');
-    if (matEl) matEl.value = todasLasFilas.join(' | ');
-    if (nuevosCreados) toast(`Se crearon ${nuevosCreados} artículo(s) nuevo(s) en catálogo`);
-  }
+      });
+      const matEl = $('f_mat');
+      if (matEl) matEl.value = todasLasFilas.join(' | ');
+    }
+
   _origSvReqMulti(again);
 };
 
