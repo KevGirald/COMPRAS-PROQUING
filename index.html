@@ -2060,23 +2060,21 @@ window.unificarArticulos = function() {
   toast(`✓ Listo: se unificaron ${duplicados} artículo(s) repetido(s) en un solo código.`);
 };
 
-// Inyectar el botón "🔄 Unificar duplicados" automáticamente cuando estés en la pestaña Artículos
+// Inyectar el botón "🔄 " automáticamente cuando estés en la pestaña Artículos
+// Inyectar el botón "🔄 " junto a "Subir Cotización PDF" en la pestaña Artículos
 const _origGoUnif = window.go;
 window.go = function() {
   if (_origGoUnif) _origGoUnif.apply(this, arguments);
-  const vistaActiva = document.querySelector('nav button.on')?.dataset?.id;
-  if (vistaActiva === 'A' && !document.getElementById('btn-unif-art')) {
-    const barra = document.querySelector('#v .hd .ac, main .hd .ac, .hd div');
-    if (barra) {
-      const btn = document.createElement('button');
-      btn.id = 'btn-unif-art';
-      btn.type = 'button';
-      btn.className = 'b';
-      btn.innerHTML = '🔄 Unificar duplicados';
-      btn.title = 'Combina artículos con el mismo nombre en un solo código';
-      btn.onclick = () => window.unificarArticulos();
-      barra.prepend(btn);
-    }
+  const btnCot = [...document.querySelectorAll('button')].find(b => b.textContent.includes('Subir Cotización PDF'));
+  if (btnCot && !document.getElementById('btn-unif-art')) {
+    const btn = document.createElement('button');
+    btn.id = 'btn-unif-art';
+    btn.type = 'button';
+    btn.className = 'b';
+    btn.innerHTML = '🔄 ;
+    btn.title = 'Combina artículos con el mismo nombre en un solo código';
+    btn.onclick = () => window.unificarArticulos();
+    btnCot.parentElement.appendChild(btn);
   }
 };
   
