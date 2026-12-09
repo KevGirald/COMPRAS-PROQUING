@@ -1334,7 +1334,11 @@ window.pdfRequisicion = function(idReq) {
   const X = 10, W = 259.4;
   let y = 10;
 
-  const box = (x, y, w, h, txt = '', opt = {}) => {
+    const box = (x, y, w, h, txt = '', opt = {}) => {
+    if (opt.bg) {
+      d.setFillColor(opt.bg, opt.bg, opt.bg);
+      d.rect(x, y, w, h, 'F');
+    }
     d.setDrawColor(opt.bc || 0);
     d.setLineWidth(opt.lw || 0.25);
     d.rect(x, y, w, h);
@@ -1354,19 +1358,19 @@ window.pdfRequisicion = function(idReq) {
     }
   };
 
- // 1. ENCABEZADO (Logo | Título | Código y Versión)
-box(X, y, 52, 20);
-const logoSrc = c.lg || c.logo || c.img || (document.querySelector('img') || {}).src || '';
-if (logoSrc) {
-  try {
-    const fmt = logoSrc.includes('image/png') || logoSrc.toLowerCase().endsWith('.png') ? 'PNG' : 'JPEG';
-    d.addImage(logoSrc, fmt, X + 5, y + 2, 42, 16);
-  } catch (e) {}
-}
-  box(X + 52, y, 128, 20, 'SOLICITUD DE MATERIALES Y/O SERVICIOS', { s: 12 });
-  box(X + 180, y, 44, 10, 'CODIGO', { al: 'left', va: 'top', s: 8.5 });
+    // 1. ENCABEZADO (Logo | Título | Código y Versión)
+  box(X, y, 52, 20);
+  const logoSrc = c.lg || c.logo || c.img || (document.querySelector('img') || {}).src || '';
+  if (logoSrc) {
+    try {
+      const fmt = logoSrc.includes('image/png') || logoSrc.toLowerCase().endsWith('.png') ? 'PNG' : 'JPEG';
+      d.addImage(logoSrc, fmt, X + 5, y + 2, 42, 16);
+    } catch (e) {}
+  }
+  box(X + 52, y, 128, 20, 'SOLICITUD DE MATERIALES Y/O SERVICIOS', { b: 1, s: 12, bg: 235 });
+  box(X + 180, y, 44, 10, 'CODIGO', { b: 1, al: 'left', va: 'top', s: 8.5, bg: 235 });
   box(X + 224, y, 35.4, 10, r.cod || r.id || '', { al: 'left', va: 'top', s: 8.5 });
-  box(X + 180, y + 10, 44, 10, 'VERSION', { al: 'left', s: 8.5 });
+  box(X + 180, y + 10, 44, 10, 'VERSION', { b: 1, al: 'left', s: 8.5, bg: 235 });
   box(X + 224, y + 10, 35.4, 10, r.ver || '1', { al: 'left', s: 8.5 });
   y += 20;
 
@@ -1381,42 +1385,42 @@ if (logoSrc) {
   box(X + 218, y + 1.8, 7, 5.4, esSrv ? 'X' : '', { b: 1, s: 8.5, bc: 'rgb(155,187,89)', lw: 0.45 });
   y += 9;
 
-  // 3. DATOS DEL SOLICITANTE, FECHA DIVIDIDA Y CENTRO DE COSTO
+    // 3. DATOS DEL SOLICITANTE, FECHA DIVIDIDA Y CENTRO DE COSTO
   const fp = (r.f || '').split('-');
   const anio = fp[0] || '', mes = fp[1] ? Number(fp[1]) : '', dia = fp[2] ? Number(fp[2]) : '';
 
-  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN REALIZA', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN REALIZA', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, 70, 7.5, (r.sol || '').toUpperCase(), { s: 9 });
-  box(X + 122, y, 42, 15, 'FECHA DE PEDIDO', { b: 1, s: 8.5 });
-  box(X + 164, y, 31.8, 7.5, 'DIA', { b: 1, s: 8.5 });
-  box(X + 195.8, y, 31.8, 7.5, 'MES', { b: 1, s: 8.5 });
-  box(X + 227.6, y, 31.8, 7.5, 'AÑO', { b: 1, s: 8.5 });
+  box(X + 122, y, 42, 15, 'FECHA DE PEDIDO', { b: 1, s: 8.5, bg: 235 });
+  box(X + 164, y, 31.8, 7.5, 'DIA', { b: 1, s: 8.5, bg: 235 });
+  box(X + 195.8, y, 31.8, 7.5, 'MES', { b: 1, s: 8.5, bg: 235 });
+  box(X + 227.6, y, 31.8, 7.5, 'AÑO', { b: 1, s: 8.5, bg: 235 });
   y += 7.5;
 
-  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN COMPRA', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 7.5, 'NOMBRE DE QUIEN COMPRA', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, 70, 7.5, (r.comp || c.rep || 'COMPRAS PROQUING').toUpperCase(), { s: 9 });
   box(X + 164, y, 31.8, 7.5, dia, { s: 9 });
   box(X + 195.8, y, 31.8, 7.5, mes, { s: 9 });
   box(X + 227.6, y, 31.8, 7.5, anio, { s: 9 });
   y += 7.5;
 
-  box(X, y, 52, 7.5, 'CONSORCIO / EMPRESA', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 7.5, 'CONSORCIO / EMPRESA', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, 70, 7.5, (c.nom || 'PROQUING SAS').toUpperCase(), { s: 9 });
-  box(X + 122, y, 42, 7.5, 'CENTRO DE COSTO', { b: 1, s: 8.5 });
+  box(X + 122, y, 42, 7.5, 'CENTRO DE COSTO', { b: 1, s: 8.5, bg: 235 });
   box(X + 164, y, 95.4, 7.5, (py.nom || py.id || '').toUpperCase(), { s: 9 });
   y += 7.5;
 
   // 4. ENCABEZADOS DE LA TABLA DE MATERIALES
   const cw = [84, 20, 22, 18, 18, 18, 44, 35.4];
-  box(X, y, cw[0], 12, 'MATERIAL/EQUIPO/ACTIVIDAD', { b: 1, s: 8.5 });
-  box(X + 84, y, cw[1], 12, 'UNIDAD', { b: 1, s: 8.5 });
-  box(X + 104, y, cw[2], 12, 'CANTIDAD', { b: 1, s: 8.5 });
-  box(X + 126, y, 54, 5.5, 'DISPONIBILIDAD EN OBRA', { b: 1, s: 8 });
-  box(X + 126, y + 5.5, cw[3], 6.5, 'INMEDIATA', { b: 1, s: 7 });
-  box(X + 144, y + 5.5, cw[4], 6.5, 'EN UNA SEMANA', { b: 1, s: 6.5 });
-  box(X + 162, y + 5.5, cw[5], 6.5, 'EN 15 DIAS', { b: 1, s: 7 });
-  box(X + 180, y, cw[6], 12, 'OBSERVACIONES', { b: 1, s: 8.5 });
-  box(X + 224, y, cw[7], 12, 'AREA QUE SOLICITA/OBSERVACIONES', { b: 1, s: 7.5 });
+  box(X, y, cw[0], 12, 'MATERIAL/EQUIPO/ACTIVIDAD', { b: 1, s: 8.5, bg: 235 });
+  box(X + 84, y, cw[1], 12, 'UNIDAD', { b: 1, s: 8.5, bg: 235 });
+  box(X + 104, y, cw[2], 12, 'CANTIDAD', { b: 1, s: 8.5, bg: 235 });
+  box(X + 126, y, 54, 5.5, 'DISPONIBILIDAD EN OBRA', { b: 1, s: 8, bg: 235 });
+  box(X + 126, y + 5.5, cw[3], 6.5, 'INMEDIATA', { b: 1, s: 7, bg: 235 });
+  box(X + 144, y + 5.5, cw[4], 6.5, 'EN UNA SEMANA', { b: 1, s: 6.5, bg: 235 });
+  box(X + 162, y + 5.5, cw[5], 6.5, 'EN 15 DIAS', { b: 1, s: 7, bg: 235 });
+  box(X + 180, y, cw[6], 12, 'OBSERVACIONES', { b: 1, s: 8.5, bg: 235 });
+  box(X + 224, y, cw[7], 12, 'AREA QUE SOLICITA/OBSERVACIONES', { b: 1, s: 7.5, bg: 235 });
   y += 12;
 
   // 5. PROCESAMIENTO DE ÍTEMS Y 15 FILAS DE CUERPO
@@ -1455,24 +1459,23 @@ if (logoSrc) {
   const areaTxt = [r.area, py.nom, r.obs].filter(Boolean).join(' - ').toUpperCase();
   box(X + 224, yTablaInicio, cw[7], totalFilas * rowH, areaTxt, { s: 8 });
 
-  // 6. BLOQUE INFERIOR (Generalidades, Proveedores, Anexos, Contactos)
+    // 6. BLOQUE INFERIOR (Generalidades, Proveedores, Anexos, Contactos)
   const provsTxt = Array.from(provSet).join(', ');
-  box(X, y, 52, 7.5, 'GENERALIDADES', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 7.5, 'GENERALIDADES', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, W - 52, 7.5, r.obs || '', { al: 'left', s: 8 });
   y += 7.5;
 
-  box(X, y, 52, 8.5, 'PROVEEDORES RECOMENDADOS', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 8.5, 'PROVEEDORES RECOMENDADOS', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, W - 52, 8.5, provsTxt, { al: 'left', s: 8 });
   y += 8.5;
 
-  box(X, y, 52, 7.5, 'ANEXOS TECNICOS', { b: 1, al: 'left', s: 8 });
+  box(X, y, 52, 7.5, 'ANEXOS TECNICOS', { b: 1, al: 'left', s: 8, bg: 235 });
   box(X + 52, y, W - 52, 7.5, r.anex || '', { al: 'left', s: 8 });
   y += 7.5;
 
-  box(X, y, 52, 8.5, 'CONTACTOS', { b: 1, al: 'left', s: 8 });
-  box(X + 52, y, 70, 8.5, 'TECNICOS: ' + (r.ctec || ''), { b: 1, al: 'left', s: 8 });
-  box(X + 122, y, W - 122, 8.5, 'COMERCIALES: ' + (r.ccom || ''), { b: 1, al: 'left', s: 8 });
-
+  box(X, y, 52, 8.5, 'CONTACTOS', { b: 1, al: 'left', s: 8, bg: 235 });
+  box(X + 52, y, 70, 8.5, 'TECNICOS: ' + (r.ctec || ''), { b: 1, al: 'left', s: 8, bg: 235 });
+  box(X + 122, y, W - 122, 8.5, 'COMERCIALES: ' + (r.ccom || ''), { b: 1, al: 'left', s: 8, bg: 235 });
   d.save(`Solicitud_${r.id}_${py.id}.pdf`);
 };
 // --- 1. EVALUACIÓN DE PROVEEDORES Y PDF OFICIAL ---
