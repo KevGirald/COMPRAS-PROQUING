@@ -761,30 +761,6 @@ window.delCot = (id, cod) => {
       y += rowH;
     });
 
-    listaArts.forEach(a => {
-      const descTxt = `${a.cod} · ${a.des}`;
-      const lineCount = Math.max(1, Math.ceil(descTxt.length / 44));
-      const rowH = Math.max(8, lineCount * 4.5 + 2);
-
-      if (y + rowH > 188) {
-        d.addPage();
-        ({ y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41));
-      }
-
-      pcell(d, X, y, wDesc, rowH, descTxt, { s: 8.5 });
-      pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 8.5, al: 'center' });
-      pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantDef), { s: 8.5, al: 'center' });
-
-      for (let i = 0; i < nCols; i++) {
-        const px = X + wDesc + wUnd + wCant + i * wPv;
-        const g = cols[i];
-        const c = g ? a.cotsPorPv[g.pv] : null;
-        pcell(d, px, y, wPv / 2, rowH, c ? fmtCOP(c.sub) : '—', { s: 8.5, al: 'right' });
-        pcell(d, px + wPv / 2, y, wPv / 2, rowH, c ? fmtCOP(c.sub * cantDef) : '—', { s: 8.5, al: 'right' });
-      }
-      y += rowH;
-    });
-
     if (y + 78 > 198) {
       d.addPage();
       docHead(d, 'CC');
