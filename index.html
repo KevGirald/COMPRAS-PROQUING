@@ -662,96 +662,177 @@ window.delCot = (id, cod) => {
     XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
     XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
   };
-    $('cp-pdf').onclick = () => {
-    if (!cots.length) return toast('No hay datos para exportar.');
-    const cant = Math.max(1, nn($('cp-cant').value));
-    const cols = cots.slice(0, 4); // Hasta 4 proveedores lado a lado en hoja horizontal
+      $('cp-pdf').onclick = () => {
+    if (!grupos.length) return toast('Marque al menos un proveedor con cotizaciones para generar el PDF.');
+    const cols = grupos.slice(0, 4); // Hasta 4 proveedores seleccionados lado a lado
     const { jsPDF } = window.jspdf;
     const d = new jsPDF({ orientation: 'landscape' });
-    const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
+    const X = 14, W = 269, GRIS = { fill:, txt: [255, 255, 255] };
 
-    docHead(d, 'CC');
-    // Fila Elaboró y Fecha
-    pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
-    pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
+    // Obtener la lista unificada de artículos cotizados por los proveedores seleccionados
+    const mapaArts = {};
+    cols.forEach(g => {
+      g.items.forEach(it => {
+        if (!mapaArts[it.cod]) {
+          mapaArts[it.cod] = { cod: it.cod, des: it.artDes, und: it.artUnd, cotsPorPv: {}, veces: 0 };
+        }
+        mapaArts[it.cod].cotsPorPv[g.pv] = it;
+        mapaArts[it.cod].veces++;
+      });
+    });
+    const listaArts = Object.values(mapaArts).sort((a, b) => (b.veces - a.veces) || a.cod.localeCompare(b.cod));
 
-    // 1. COMPARATIVO DE COTIZACIONES
-    let y = 41;
-    const wDesc = 73, wUnd = 16, wCant = 20, wPv = (W - wDesc - wUnd - wCant) / Math.max(cols.length, 3);
-    pcell(d, X, y, wDesc, 14, 'DESCRIPCIÓN DETALLADA DEL ARTÍCULO / SERVICIO', { b: 1, s: 10, al: 'center', ...GRIS });
-    pcell(d, X + wDesc, y, wUnd, 14, 'UND', { b: 1, s: 10, al: 'center', ...GRIS });
-    pcell(d, X + wDesc + wUnd, y, wCant, 14, 'CANT', { b: 1, s: 10, al: 'center', ...GRIS });
+    const pintarEncabezadoTabla = (yIni) => {
+      docHead(d, 'CC');
+      pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
+      pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
 
-    const nCols = Math.max(cols.length, 3);
-    for (let i = 0; i < nCols; i++) {
-      const px = X + wDesc + wUnd + wCant + i * wPv;
-      const nomPv = cols[i] ? cols[i].pvNom.toUpperCase() : `PROVEEDOR ${i + 1}`;
-      pcell(d, px, y, wPv, 7, nomPv, { b: 1, s: 9.5, al: 'center', ...GRIS });
-      pcell(d, px, y + 7, wPv / 2, 7, 'VALOR UNITARIO', { b: 1, s: 8.5, al: 'center', ...GRIS });
-      pcell(d, px + wPv / 2, y + 7, wPv / 2, 7, 'VALOR TOTAL', { b: 1, s: 8.5, al: 'center', ...GRIS });
-    }
-    y += 14;
+      const wDesc = 85, wUnd = 14, wCant = 14, wPv = (W - wDesc - wUnd - wCant) / Math.max(cols.length, 3);
+      pcell(d, X, yIni, wDesc, 14, 'DESCRIPCIÓN DETALLADA DEL ARTÍCULO / SERVICIO', { b: 1, s: 9.5, al: 'center', ...GRIS });
+      pcell(d, X + wDesc, yIni, wUnd, 14, 'UND', { b: 1, s: 9, al: 'center', ...GRIS });
+      pcell(d, X + wDesc + wUnd, yIni, wCant, 14, 'CANT', { b: 1, s: 9, al: 'center', ...GRIS });
 
-    // Fila del artículo cotizado
-    pcell(d, X, y, wDesc, 12, `${art.cod} · ${art.des}`, { s: 10.5 });
-    pcell(d, X + wDesc, y, wUnd, 12, art.und || 'UND', { s: 10.5, al: 'center' });
-    pcell(d, X + wDesc + wUnd, y, wCant, 12, String(cant), { s: 10.5, al: 'center' });
-    for (let i = 0; i < nCols; i++) {
-      const px = X + wDesc + wUnd + wCant + i * wPv;
-      const c = cols[i];
-      pcell(d, px, y, wPv / 2, 12, c ? fmtCOP(c.sub) : '—', { s: 10, al: 'right' });
-      pcell(d, px + wPv / 2, y, wPv / 2, 12, c ? fmtCOP(c.sub * cant) : '—', { s: 10, al: 'right' });
-    }
-    y += 12;
-
-    // Subtotales, IVA y Total
-    [['SUBTOTAL', c => fmtCOP(c.sub * cant), 0],
-     ['IVA', c => fmtCOP(c.sub * cant * nn(c.iva)), 0],
-     ['TOTAL', c => fmtCOP(c.tot * cant), 1]].forEach(([lbl, fn, negrita]) => {
-      pcell(d, X + wDesc, y, wUnd + wCant, 8, lbl, { b: 1, s: 10, al: 'right', ...GRIS });
+      const nCols = Math.max(cols.length, 3);
       for (let i = 0; i < nCols; i++) {
         const px = X + wDesc + wUnd + wCant + i * wPv;
-        pcell(d, px, y, wPv, 8, cols[i] ? fn(cols[i]) : '$ 0', { b: negrita, s: 10.5, al: 'right' });
+        const nomLimpio = cols[i]
+          ? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir/i)[0].trim().slice(0, 28).toUpperCase()
+          : `PROVEEDOR ${i + 1}`;
+        pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: 8.5, al: 'center', ...GRIS });
+        pcell(d, px, yIni + 7, wPv / 2, 7, 'VALOR UNITARIO', { b: 1, s: 7.5, al: 'center', ...GRIS });
+        pcell(d, px + wPv / 2, yIni + 7, wPv / 2, 7, 'VALOR TOTAL', { b: 1, s: 7.5, al: 'center', ...GRIS });
       }
-      y += 8;
+      return { y: yIni + 14, wDesc, wUnd, wCant, wPv, nCols };
+    };
+
+    let { y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41);
+    const cantDef = Math.max(1, nn($('cp-cant').value));
+
+    const totalesPv = cols.map(g => {
+      let sub = 0, iva = 0, tot = 0;
+      listaArts.forEach(a => {
+        const c = a.cotsPorPv[g.pv];
+        if (c) {
+          sub += c.sub * cantDef;
+          iva += c.sub * cantDef * nn(c.iva);
+          tot += c.tot * cantDef;
+        }
+      });
+      const ref = g.items[0] || {};
+      return {
+        pv: g.pv,
+        pvNom: g.pvNom.split(/Tel[ée]fono|NIT|Dir/i)[0].trim(),
+        sub, iva, tot,
+        ent: ref.ent || 'Inmediata',
+        fp: ref.fp || 'Crédito 30d',
+        obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
+      };
     });
 
-    // Firmas VoBo debajo de descripción
-    pcell(d, X, y - 24, wDesc / 2, 24, 'VoBo Coord. Compras', { b: 1, s: 9.5, al: 'center', top: 1 });
-    pcell(d, X + wDesc / 2, y - 24, wDesc / 2, 24, 'VoBo Gerente Administrativo', { b: 1, s: 9.5, al: 'center', top: 1 });
+    listaArts.forEach(a => {
+      const descTxt = `${a.cod} · ${a.des}`;
+      const lineCount = Math.max(1, Math.ceil(descTxt.length / 44));
+      const rowH = Math.max(8, lineCount * 4.5 + 2);
 
-    // 2. EVALUACIÓN POR PUNTAJE
-    y += 5;
-    pcell(d, X, y, wDesc, 9, 'CRITERIO DE EVALUACIÓN', { b: 1, s: 10, al: 'center', ...GRIS });
-    pcell(d, X + wDesc, y, wUnd + wCant, 9, 'PUNTAJE MÁX.', { b: 1, s: 9.5, al: 'center', ...GRIS });
+      if (y + rowH > 188) {
+        d.addPage();
+        ({ y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41));
+      }
+
+      pcell(d, X, y, wDesc, rowH, descTxt, { s: 8.5 });
+      pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 8.5, al: 'center' });
+      pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantDef), { s: 8.5, al: 'center' });
+
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        const g = cols[i];
+        const c = g ? a.cotsPorPv[g.pv] : null;
+        pcell(d, px, y, wPv / 2, rowH, c ? fmtCOP(c.sub) : '—', { s: 8.5, al: 'right' });
+        pcell(d, px + wPv / 2, y, wPv / 2, rowH, c ? fmtCOP(c.sub * cantDef) : '—', { s: 8.5, al: 'right' });
+      }
+      y += rowH;
+    });
+
+    if (y + 78 > 198) {
+      d.addPage();
+      docHead(d, 'CC');
+      y = 35;
+    }
+
+    [['SUBTOTAL', t => fmtCOP(t.sub), 0],
+     ['IVA', t => fmtCOP(t.iva), 0],
+     ['TOTAL', t => fmtCOP(t.tot), 1]].forEach(([lbl, fn, negrita]) => {
+      pcell(d, X + wDesc, y, wUnd + wCant, 7.5, lbl, { b: 1, s: 9, al: 'right', ...GRIS });
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        pcell(d, px, y, wPv, 7.5, totalesPv[i] ? fn(totalesPv[i]) : '$ 0', { b: negrita, s: 9.5, al: 'right' });
+      }
+      y += 7.5;
+    });
+
+    pcell(d, X, y - 22.5, wDesc / 2, 22.5, 'VoBo Coord. Compras', { b: 1, s: 9, al: 'center', top: 1 });
+    pcell(d, X + wDesc / 2, y - 22.5, wDesc / 2, 22.5, 'VoBo Gerente Administrativo', { b: 1, s: 9, al: 'center', top: 1 });
+
+    y += 4;
+    pcell(d, X, y, wDesc, 8.5, 'CRITERIO DE EVALUACIÓN', { b: 1, s: 9.5, al: 'center', ...GRIS });
+    pcell(d, X + wDesc, y, wUnd + wCant, 8.5, 'PUNTAJE MÁX.', { b: 1, s: 8.5, al: 'center', ...GRIS });
     for (let i = 0; i < nCols; i++) {
       const px = X + wDesc + wUnd + wCant + i * wPv;
-      pcell(d, px, y, wPv * 0.65, 9, 'PROPUESTA', { b: 1, s: 9.5, al: 'center', ...GRIS });
-      pcell(d, px + wPv * 0.65, y, wPv * 0.35, 9, 'PUNTAJE', { b: 1, s: 9.5, al: 'center', ...GRIS });
+      pcell(d, px, y, wPv * 0.65, 8.5, 'PROPUESTA', { b: 1, s: 8.5, al: 'center', ...GRIS });
+      pcell(d, px + wPv * 0.65, y, wPv * 0.35, 8.5, 'PUNTAJE', { b: 1, s: 8.5, al: 'center', ...GRIS });
     }
-    y += 9;
-    const mejorTot = Math.min(...cols.filter(x => x.tot > 0).map(x => x.tot)) || 0;
+    y += 8.5;
+
+    const mejorTot = Math.min(...totalesPv.filter(x => x.tot > 0).map(x => x.tot)) || 0;
     const ptEnt = e => /inmediata/i.test(e) ? 40 : /1 a 3/i.test(e) ? 30 : /4 a 8/i.test(e) ? 20 : 10;
     const ptFp = f => /30/i.test(f) ? 10 : /15/i.test(f) ? 8 : 5;
-    const puntajesTot = cols.map(c => {
-      const pPre = c.tot > 0 ? Math.round((mejorTot / c.tot) * 50) : 0;
-      return pPre + ptEnt(c.ent || '') + ptFp(c.fp || '');
+    const puntajesTot = totalesPv.map(t => {
+      const pPre = t.tot > 0 ? Math.round((mejorTot / t.tot) * 50) : 0;
+      return pPre + ptEnt(t.ent) + ptFp(t.fp);
     });
 
     const criterios = [
-      ['PRECIO', '0 - 50 pts', c => fmtCOP(c.tot), c => c.tot > 0 ? Math.round((mejorTot / c.tot) * 50) : 0],
-      ['PLAZO DE ENTREGA', '0 - 40 pts', c => c.ent || 'Inmediata', c => ptEnt(c.ent || '')],
-      ['FORMA DE PAGO', '0 - 10 pts', c => c.fp || 'Contado', c => ptFp(c.fp || '')]
+      ['PRECIO', '0 - 50 pts', t => fmtCOP(t.tot), t => t.tot > 0 ? Math.round((mejorTot / t.tot) * 50) : 0],
+      ['PLAZO DE ENTREGA', '0 - 40 pts', t => t.ent, t => ptEnt(t.ent)],
+      ['FORMA DE PAGO', '0 - 10 pts', t => t.fp, t => ptFp(t.fp)]
     ];
 
     criterios.forEach(([nomC, maxC, fnVal, fnPt]) => {
-      pcell(d, X, y, wDesc, 8, nomC, { b: 1, s: 10 });
-      pcell(d, X + wDesc, y, wUnd + wCant, 8, maxC, { s: 10, al: 'center' });
+      pcell(d, X, y, wDesc, 7.5, nomC, { b: 1, s: 9 });
+      pcell(d, X + wDesc, y, wUnd + wCant, 7.5, maxC, { s: 9, al: 'center' });
       for (let i = 0; i < nCols; i++) {
         const px = X + wDesc + wUnd + wCant + i * wPv;
-        const c = cols[i];
-        pcell(d, px, y, wPv * 0.65, 8, c ? fnVal(c) : '—', { s: 9.5, al: 'center' });
- 
+        const t = totalesPv[i];
+        pcell(d, px, y, wPv * 0.65, 7.5, t ? fnVal(t) : '—', { s: 9, al: 'center' });
+        pcell(d, px + wPv * 0.65, y, wPv * 0.35, 7.5, t ? String(fnPt(t)) : '0', { b: 1, s: 9, al: 'center' });
+      }
+      y += 7.5;
+    });
+
+    pcell(d, X, y, wDesc + wUnd + wCant, 8, 'PUNTAJE TOTAL OBTENIDO', { b: 1, s: 9.5, al: 'right', ...GRIS });
+    for (let i = 0; i < nCols; i++) {
+      const px = X + wDesc + wUnd + wCant + i * wPv;
+      pcell(d, px, y, wPv, 8, puntajesTot[i] !== undefined ? `${puntajesTot[i]} / 100 pts` : '0 pts', { b: 1, s: 9.5, al: 'center' });
+    }
+    y += 8;
+
+    let idxGan = 0;
+    puntajesTot.forEach((pt, idx) => { if (pt > puntajesTot[idxGan]) idxGan = idx; });
+    const ganador = totalesPv[idxGan];
+    const concl = ganador
+      ? `CONCLUSIÓN / PROVEEDOR SELECCIONADO:\nSe selecciona a ${ganador.pvNom} (${puntajesTot[idxGan]} pts) por presentar la mejor evaluación integral.`
+      : 'CONCLUSIÓN / PROVEEDOR SELECCIONADO:';
+    pcell(d, X, y, wDesc + wUnd + wCant, 16, concl, { b: 1, s: 8.5, top: 1 });
+    for (let i = 0; i < nCols; i++) {
+      const px = X + wDesc + wUnd + wCant + i * wPv;
+      const obsTxt = totalesPv[i]?.obs ? `OBSERVACIONES:\n${totalesPv[i].obs}` : 'OBSERVACIONES:';
+      pcell(d, px, y, wPv, 16, obsTxt, { s: 8, top: 1 });
+    }
+
+    d.save(`Cuadro_Comparativo_${today()}.pdf`);
+  };
+}
+
 // --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
 const _origGoSoc = go;
 go = function() {
@@ -769,29 +850,8 @@ go = function() {
     }
   }
 };
-pcell(d, px + wPv * 0.65, y, wPv * 0.35, 8, c ? String(fnPt(c)) : '0', { b: 1, s: 10, al: 'center' });
-}
-y += 8;
-});
-// Puntaje Total
-pcell(d, X, y, wDesc + wUnd + wCant, 9, 'PUNTAJE TOTAL OBTENIDO', { b: 1, s: 10, al: 'right', ...GRIS });
-for (let i = 0; i < nCols; i++) {
-const px = X + wDesc + wUnd + wCant + i * wPv;
-pcell(d, px, y, wPv, 9, cols[i] ? (puntajesTot[i] + ' / 100 pts') : '0 pts', { b: 1, s: 10.5, al: 'center' });
-}
-y += 12;
-// 3. SELECCIÓN Y CONCLUSIÓN
-const idxGan = puntajesTot.indexOf(Math.max(...puntajesTot));
-const ganador = cols[idxGan] ? cols[idxGan].pvNom : '';
-pcell(d, X, y, wDesc + wUnd + wCant, 20, 'CONCLUSIÓN / PROVEEDOR SELECCIONADO:\n' + (ganador ? 'Se selecciona a ' + ganador + ' (' + puntajesTot[idxGan] + ' pts).' : ''), { b: 1, s: 9.5, top: 1 });
-for (let i = 0; i < nCols; i++) {
-const px = X + wDesc + wUnd + wCant + i * wPv;
-pcell(d, px, y, wPv, 20, 'OBSERVACIONES:\n' + (cols[i]?.obs || ''), { s: 9, top: 1 });
-}
-d.save('Comparativo_' + art.cod + '_' + today() + '.pdf');
-};
-}
-function abrirSocios(proySel) {
+
+  function abrirSocios(proySel) {
   if (!DB.SOC) DB.SOC = [];
   if (!DB.P.length) return toast('Primero cree un proyecto.');
   const pId = proySel || (S.pr !== 'TODOS' ? S.pr : DB.P[0].id);
