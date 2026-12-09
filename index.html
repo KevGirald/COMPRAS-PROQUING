@@ -667,8 +667,8 @@ window.delCot = (id, cod) => {
     const cols = grupos.slice(0, 4); // Hasta 4 proveedores seleccionados lado a lado
     const { jsPDF } = window.jspdf;
     const d = new jsPDF({ orientation: 'landscape' });
-    const X = 14, W = 269, GRIS = { fill:, txt: [255, 255, 255] };
-
+    const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
+        
     // Obtener la lista unificada de artículos cotizados por los proveedores seleccionados
     const mapaArts = {};
     cols.forEach(g => {
