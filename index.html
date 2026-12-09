@@ -2084,17 +2084,20 @@ document.head.appendChild(ico);
         escuchando = true;
         window.borrarNube = async () => { bloqueador = true; try { await setDoc(docRef, window.blank()); } finally { setTimeout(() => bloqueador = false, 1500); } };
         onSnapshot(docRef, (snapshot) => {
-          if (snapshot.exists() && !bloqueador) {
-            const data = snapshot.data();
-            Object.assign(window.DB, window.blank(), data);
-            try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
+                  if (snapshot.exists() && !bloqueador) {
+          const data = snapshot.data();
+          Object.assign(window.DB, window.blank(), data);
+          try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
+          const hayModalAbierto = document.getElementById('cot-pdf-preview') || document.querySelector('#md.on, .ov.on, [data-modal].on');
+          if (!hayModalAbierto) {
             window.go();
             if (esLimitado) {
               const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
               if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
             }
-            document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
           }
+          document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
+        }
         });
       }
     } else {
