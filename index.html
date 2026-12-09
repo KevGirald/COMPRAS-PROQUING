@@ -290,18 +290,12 @@ let ls;if(t.lines){ls=rlines(o.no);if(!ls.length)return msg('Agregue al menos un
 if(k==='G'){const x=cx().fx[o.fac],pr=id!=null?nn(DB.G.find(r=>r.id===id).v):0;if(!x)return msg('Elija una factura.');if(!(o.v>0)||o.v>x.saldo+pr+.5)return msg('El valor debe ser mayor que cero y no superar el saldo ('+f(x.saldo+pr)+').')}
 if(k==='F'&&!(nn(o.sub)+nn(o.iva)-nn(o.ret)>0))return msg('El total debe ser mayor que cero.');
 if(k==='C'&&!(nn(o.ing)>0||nn(o.egr)>0))return msg('Escriba un ingreso o un egreso.');
-if(k==='R'){
-  const raw=o.mat.trim(),m=raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
-  let art=m?DB.A.find(a=>a.cod.toUpperCase()===m[1].toUpperCase()):DB.A.find(a=>norm(a.des)===norm(raw));
-  if(!art){
-    const desNueva=m?m[2].trim():raw;
-    art={cod:nid('A'),pv:'',des:desNueva,tipo:'Materiales',und:'UND',pu:0,iva:.19,st:'ACTIVO'};
-    DB.A.push(art);
-    toast('Nuevo artículo creado: '+art.cod);
+  if(k==='R'){
+    const raw=o.mat.trim(),m=raw.match(/^(MAT-\d+)\s*·\s*(.+)$/i);
+    const art=m?DB.A.find(a=>a.cod.toUpperCase()===m[1].toUpperCase()):DB.A.find(a=>norm(a.des)===norm(raw));
+    if(art)o.codArt=art.cod;
   }
-  o.codArt=art.cod;
-  if(!m)o.mat=art.cod+' · '+art.des;
-}
+
 if(k==='F' && o.oc && o.est!=='Anulada'){
   const ocObj=DB.OC.find(x=>x.no===o.oc);
   const lineas=DB.L.filter(l=>l.oc===o.oc);
@@ -900,23 +894,7 @@ form = function(k, id, pre, blank, rq) {
 // Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
 const _origSvMejora = sv;
 sv = function(again) {
-  if (S.ed && S.ed.k === 'R') {
-    const matEl = $('f_mat');
-    if (matEl && matEl.value) {
-      const m = matEl.value.match(/^(.*?)\s*·\s*Cant:\s*(.+)$/i);
-      if (m) {
-        const nombreLimpio = m[1].trim();
-        const cantTxt = m[2].trim();
-        const esCod = /^MAT-\d+\s*·/i.test(nombreLimpio);
-        if (!esCod && !DB.A.some(a => norm(a.des) === norm(nombreLimpio))) {
-          const nuevoArt = { cod: nid('A'), pv: '', des: nombreLimpio, tipo: 'Materiales', und: 'UND', pu: 0, iva: .19, st: 'ACTIVO' };
-          DB.A.push(nuevoArt);
-          matEl.value = `${nuevoArt.cod} · ${nuevoArt.des} · Cant: ${cantTxt}`;
-          toast(`Artículo creado: ${nuevoArt.cod} · ${nuevoArt.des}`);
-        }
-      }
-    }
-  }
+  
  const esAdminSv = [...document.querySelectorAll('button, a')].some(b => b.textContent.trim() === 'Resumen' && b.offsetParent !== null);
 if (S.ed && S.ed.k === 'R' && !esAdminSv && $('f_est')) {
   $('f_est').value = 'Pendiente';
