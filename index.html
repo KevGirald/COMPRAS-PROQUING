@@ -784,21 +784,24 @@ y += 7.5;
 });
 pcell(d, X, y - 22.5, wDesc / 2, 22.5, 'VoBo Coord. Compras', { b: 1, s: 8.5, al: 'center', top: 1 });
 pcell(d, X + wDesc / 2, y - 22.5, wDesc / 2, 22.5, 'VoBo Gerente Administrativo', { b: 1, s: 8.5, al: 'center', top: 1 });
-// Resumen de Adjudicación por Ítem (Reemplaza el puntaje injusto por comparación real)
+// Resumen de Adjudicación por Ítem (una sola vez, limpio y alineado)
 y += 4;
-pcell(d, X, y, wDesc + wUnd + wCant, 8, 'RESUMEN DE ADJUDICACIÓN ÓPTIMA POR ÍTEM', { b: 1, s: 8.5, al: 'center', ...GRIS });
+pcell(d, X, y, wDesc + wUnd + wCant, 9, 'RESUMEN DE ADJUDICACIÓN ÓPTIMA POR ÍTEM', { b: 1, s: 8.5, al: 'center', ...GRIS });
 for (let i = 0; i < nCols; i++) {
 const px = X + wDesc + wUnd + wCant + i * wPv;
 const t = totalesPv[i];
-pcell(d, px, y, wPv, 8, t ? `${t.itemsGanados} ítem(s) ganados · ${fmtCOP(t.totalOptimo)}` : '—', { b: 1, s: 7.5, al: 'center' });
-pcell(d, X + W - wGan, y, wGan, 8, 'PEDIDO ÓPTIMO', { b: 1, s: 7.5, al: 'center', ...GRIS });
-y += 8;
+pcell(d, px, y, wPv, 9, t ? `${t.itemsGanados} ítem(s) · ${fmtCOP(t.totalOptimo)}` : '—', { b: 1, s: 7.2, al: 'center' });
+}
+pcell(d, X + W - wGan, y, wGan, 9, 'PEDIDO ÓPTIMO', { b: 1, s: 7.5, al: 'center', ...GRIS });
+y += 9;
+
 const resumenGanadores = totalesPv
 .filter(t => t.itemsGanados > 0)
 .map(t => `${t.pvNom}: ${t.itemsGanados} ítem(s) (${fmtCOP(t.totalOptimo)})`)
-.join(' | ');
+.join('   |   ');
 const concl = `RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores}`;
-pcell(d, X, y, W, 15, concl, { b: 1, s: 8, top: 1 });
+pcell(d, X, y, W, 16, concl, { b: 1, s: 8, top: 1 });
+
 d.save(`Cuadro_Comparativo_${today()}.pdf`);
 };
 }  
