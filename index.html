@@ -709,77 +709,112 @@ return { y: yIni + 14, wDesc, wUnd, wCant, wPv, wGan, nCols };
 };
 let { y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41);
 const cantDef = Math.max(1, nn($('cp-cant').value));
-const totalesPv = cols.map(g => ({
-pv: g.pv,
-pvNom: g.pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim(),
-sub: 0, iva: 0, tot: 0, itemsGanados: 0, totalOptimo: 0,
-ent: (g.items[0] || {}).ent || 'Inmediata',
-fp: (g.items[0] || {}).fp || 'Crédito 30d',
-obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
-}));
-let granTotalOptimo = 0;
-listaArts.forEach(a => {
-const descTxt = `${a.cod} · ${a.des}`;
-const lineCount = Math.max(1, Math.ceil(descTxt.length / 36));
-const rowH = Math.max(8, lineCount * 4.2 + 2);
-if (y + rowH > 188) {
-d.addPage();
-({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
-}
-const cotsItem = cols.map(g => a.cotsPorPv[g.pv]).filter(Boolean);
-const cotEditada = [...cotsItem].reverse().find(c => (c.obs || '').includes('Editado') && nn(c.cant) > 0) || cotsItem.find(c => nn(c.cant) > 0 && nn(c.cant) !== 1) || cotsItem[0];
-const cantReal = cotEditada && nn(cotEditada.cant) > 0 ? nn(cotEditada.cant) : cantDef;
-// Determinar el proveedor ganador de este ítem específico
-let idxMejor = -1, menorUnit = Infinity, cotizantesItem = 0;
-cols.forEach((g, idx) => {
-const c = a.cotsPorPv[g.pv];
-if (c && c.sub > 0) {
-cotizantesItem++;
-totalesPv[idx].sub += c.sub * cantReal;
-totalesPv[idx].iva += c.sub * cantReal * nn(c.iva);
-totalesPv[idx].tot += c.tot * cantReal;
-if (c.sub < menorUnit) {
-menorUnit = c.sub;
-idxMejor = idx;
-}
-}
-});
-if (idxMejor !== -1) {
-totalesPv[idxMejor].itemsGanados++;
-const cGan = a.cotsPorPv[cols[idxMejor].pv];
-const valOpt = cGan.tot * cantReal;
-totalesPv[idxMejor].totalOptimo += valOpt;
-granTotalOptimo += valOpt;
-}
-pcell(d, X, y, wDesc, rowH, descTxt, { s: 7.2 });
-pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 7.5, al: 'center' });
-pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantReal), { s: 7.5, al: 'center' });
-for (let i = 0; i < nCols; i++) {
-const px = X + wDesc + wUnd + wCant + i * wPv;
-const g = cols[i];
-const c = g ? a.cotsPorPv[g.pv] : null;
-const esMejor = (i === idxMejor && cotizantesItem >= 2);
-pcell(d, px, y, wPv * 0.46, rowH, c ? fmtCOP(c.sub) : '—', { b: esMejor, s: 7, al: 'right' });
-pcell(d, px + wPv * 0.46, y, wPv * 0.54, rowH, c ? fmtCOP(c.sub * cantReal) : '—', { b: esMejor, s: 7, al: 'right' });
-}
-const txtGanador = idxMejor === -1 ? '—' : totalesPv[idxMejor].pvNom.slice(0, 18).toUpperCase();
-pcell(d, X + W - wGan, y, wGan, rowH, txtGanador, { b: cotizantesItem >= 2, s: 6.8, al: 'center' });
-y += rowH;
-});
-if (y + 72 > 198) {
-d.addPage();
-docHead(d, 'CC');
-y = 35;
-}
-// Subtotales, IVA y Total Cotizado por Proveedor
-[['SUBTOTAL', t => fmtCOP(t.sub), 0],
-['IVA', t => fmtCOP(t.iva), 0],
-['TOTAL COTIZADO', t => fmtCOP(t.tot), 1]].forEach(([lbl, fn, negrita]) => {
-pcell(d, X + wDesc, y, wUnd + wCant, 7.5, lbl, { b: 1, s: 7.5, al: 'right', ...GRIS });
-for (let i = 0; i < nCols; i++) {
-const px = X + wDesc + wUnd + wCant + i * wPv;
-pcell(d, px, y, wPv, 7.5, totalesPv[i] ? fn(totalesPv[i]) : '$ 0', { b: negrita, s: 8, al: 'right' });
-}
+    const totalesPv = cols.map(g => ({
+      pv: g.pv,
+      pvNom: g.pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim(),
+      bruto: 0, descuento: 0, sub: 0, iva: 0, tot: 0, itemsGanados: 0, totalOptimo: 0
+    }));
+
+    let granTotalOptimo = 0;
+
+    listaArts.forEach(a => {
+      const descTxt = `${a.cod} · ${a.des}`;
+      const lineCount = Math.max(1, Math.ceil(descTxt.length / 34));
+      const rowH = Math.max(8, lineCount * 4.2 + 2);
+
+      if (y + rowH > 188) {
+        d.addPage();
+        ({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
+      }
+
+      const cotsItem = cols.map(g => a.cotsPorPv[g.pv]).filter(Boolean);
+      const cantsUnicas = [...new Set(cotsItem.map(c => Math.max(1, nn(c.cant) || 1)))];
+      const cantColTxt = cantsUnicas.length === 1 ? String(cantsUnicas[0]) : cantsUnicas.join('/');
+
+      let idxMejor = -1, menorUnit = Infinity, cotizantesItem = 0;
+      cols.forEach((g, idx) => {
+        const c = a.cotsPorPv[g.pv];
+        if (c && c.sub > 0) {
+          cotizantesItem++;
+          const q = Math.max(0.01, nn(c.cant) || 1);
+          const pBruto = nn(c.puBruto) > 0 ? nn(c.puBruto) : c.sub;
+          const linBruto = pBruto * q;
+          const linNeto = c.sub * q;
+          const linDto = Math.max(0, linBruto - linNeto);
+          const linIva = linNeto * nn(c.iva);
+
+          totalesPv[idx].bruto += linBruto;
+          totalesPv[idx].descuento += linDto;
+          totalesPv[idx].sub += linNeto;
+          totalesPv[idx].iva += linIva;
+          totalesPv[idx].tot += (linNeto + linIva);
+
+          if (c.sub < menorUnit) {
+            menorUnit = c.sub;
+            idxMejor = idx;
+          }
+        }
+      });
+
+      if (idxMejor !== -1) {
+        totalesPv[idxMejor].itemsGanados++;
+        const cGan = a.cotsPorPv[cols[idxMejor].pv];
+        const qGan = Math.max(0.01, nn(cGan.cant) || 1);
+        const valOpt = (cGan.sub * qGan) * (1 + nn(cGan.iva));
+        totalesPv[idxMejor].totalOptimo += valOpt;
+        granTotalOptimo += valOpt;
+      }
+
+      pcell(d, X, y, wDesc, rowH, descTxt, { s: 7.2 });
+      pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 7.5, al: 'center' });
+      pcell(d, X + wDesc + wUnd, y, wCant, rowH, cantColTxt, { s: 7.2, al: 'center' });
+
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        const g = cols[i];
+        const c = g ? a.cotsPorPv[g.pv] : null;
+        const esMejor = (i === idxMejor && cotizantesItem >= 2);
+        const qPv = c ? Math.max(0.01, nn(c.cant) || 1) : 1;
+        const tagQ = (c && cantsUnicas.length > 1) ? ` (${qPv})` : '';
+        pcell(d, px, y, wPv * 0.45, rowH, c ? fmtCOP(c.sub) : '—', { b: esMejor, s: 6.8, al: 'right' });
+        pcell(d, px + wPv * 0.45, y, wPv * 0.55, rowH, c ? (fmtCOP(c.sub * qPv) + tagQ) : '—', { b: esMejor, s: 6.8, al: 'right' });
+      }
+
+      const txtGanador = idxMejor === -1 ? '—' : totalesPv[idxMejor].pvNom.slice(0, 18).toUpperCase();
+      pcell(d, X + W - wGan, y, wGan, rowH, txtGanador, { b: cotizantesItem >= 2, s: 6.8, al: 'center' });
+      y += rowH;
+    });
+
+    if (y + 82 > 198) {
+      d.addPage();
+      docHead(d, 'CC');
+      y = 35;
+    }
+
+    const hayDescuentos = totalesPv.some(t => t.descuento > 1);
+    const filasTotales = hayDescuentos
+      ? [['SUBTOTAL BRUTO', t => fmtCOP(t.bruto), 0],
+         ['DESCUENTOS', t => t.descuento > 0 ? '- ' + fmtCOP(t.descuento) : '$ 0', 0],
+         ['SUBTOTAL NETO', t => fmtCOP(t.sub), 1],
+         ['IVA', t => fmtCOP(t.iva), 0],
+         ['GRAN TOTAL', t => fmtCOP(t.tot), 1]]
+      : [['SUBTOTAL', t => fmtCOP(t.sub), 0],
+         ['IVA', t => fmtCOP(t.iva), 0],
+         ['GRAN TOTAL', t => fmtCOP(t.tot), 1]];
+
+    const altBloqueTot = filasTotales.length * 7;
+    filasTotales.forEach(([lbl, fn, negrita]) => {
+      pcell(d, X + wDesc, y, wUnd + wCant, 7, lbl, { b: 1, s: 7, al: 'right', ...GRIS });
+      for (let i = 0; i < nCols; i++) {
+        const px = X + wDesc + wUnd + wCant + i * wPv;
+        pcell(d, px, y, wPv, 7, totalesPv[i] ? fn(totalesPv[i]) : '$ 0', { b: negrita, s: 7.8, al: 'right' });
+      }
+      pcell(d, X + W - wGan, y, wGan, 7, lbl === 'GRAN TOTAL' ? fmtCOP(granTotalOptimo) : '', { b: 1, s: 7.5, al: 'right' });
+      y += 7;
+    });
+
+pcell(d, X, y - altBloqueTot, wDesc / 2, altBloqueTot, 'VoBo Coord. Compras', { b: 1, s: 8.5, al: 'center', top: 1 });
+pcell(d, X + wDesc / 2, y - altBloqueTot, wDesc / 2, altBloqueTot, 'VoBo Gerente Administrativo', { b: 1, s: 8.5, al: 'center', top: 1 });
 pcell(d, X + W - wGan, y, wGan, 7.5, lbl === 'TOTAL COTIZADO' ? fmtCOP(granTotalOptimo) : '', { b: 1, s: 7.5, al: 'right' });
 y += 7.5;
 });
@@ -1805,7 +1840,7 @@ function abrirImportarCotPDF() {
       const und = row.querySelector('.c-und').value.trim() || 'UND';
       const puBruto = nn(row.querySelector('.c-pu').value);
       const dto = Math.min(100, Math.max(0, nn(row.querySelector('.c-dto').value)));
-      const pu = dto > 0 ? Math.round(puBruto * (1 - dto / 100)) : puBruto;
+      const pu = dto > 0 ? +(puBruto * (1 - dto / 100)).toFixed(2) : puBruto;
       const iva = +row.querySelector('.c-iva').value;
             const m = rawDes.match(/^(MAT-\d+)\s*·\s*(.*)$/i);
       const des = (m ? m[2] : rawDes).trim();
@@ -1824,12 +1859,12 @@ function abrirImportarCotPDF() {
         if (!art.des && des) art.des = des;
         if (pu > 0 && !nn(art.pu)) art.pu = pu;
       }
-            if (pu > 0) {
-        const cant = Math.max(1, nn(row.querySelector('.c-cant').value));
+        if (pu > 0) {
+        const cant = Math.max(0.01, nn(row.querySelector('.c-cant').value));
         const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
         const ex = DB.COT.find(c => c.cod === art.cod && c.pv === pvObj.id);
-        if (ex) { ex.pu = pu; ex.cant = cant; ex.iva = iva; ex.obs = 'Cotización ' + today() + notaDto; }
-        else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, cant, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'PDF cargado ' + today() + notaDto });
+        if (ex) { ex.pu = pu; ex.puBruto = puBruto; ex.dto = dto; ex.cant = cant; ex.iva = iva; ex.obs = 'Cotización ' + today() + notaDto; }
+        else DB.COT.push({ id: 'COT-' + Date.now() + Math.floor(Math.random()*99), cod: art.cod, pv: pvObj.id, pu, puBruto, dto, cant, iva, ent: 'Inmediata', fp: 'Crédito 30d', obs: 'PDF cargado ' + today() + notaDto });
         cotsGuardadas++;
       }
       });
@@ -2045,11 +2080,11 @@ window.editarCotizacionProveedor = function(pvId) {
 
   const renderFilaEd = it => {
     const art = DB.A.find(a => a.cod === it.cod) || { cod: it.cod, des: it.cod, und: 'UND' };
-    const mDto = (it.obs || '').match(/Dto\s+(\d+(?:[.,]\d+)?)%\s+sobre\s+\$?([\d.,]+)/i);
-    const dto = mDto ? parseFloat(mDto[1].replace(',', '.')) : 0;
-    const puBruto = mDto ? nn(mDto[2]) : nn(it.pu);
-    const cant = Math.max(1, nn(it.cant) || 1);
-    const totNeto = Math.round(cant * puBruto * (1 - dto / 100));
+     const mDto = (it.obs || '').match(/Dto\s+(\d+(?:[.,]\d+)?)%\s+sobre\s+\$?([\d.,]+)/i);
+ const dto = nn(it.dto) > 0 ? nn(it.dto) : (mDto ? parseFloat(mDto[1].replace(',', '.')) : 0);
+ const puBruto = nn(it.puBruto) > 0 ? nn(it.puBruto) : (mDto ? nn(mDto[2]) : nn(it.pu));
+ const cant = Math.max(0.01, nn(it.cant) || 1);
+ const totNeto = Math.round(cant * puBruto * (1 - dto / 100));
 
     return `<div class="ln cot-ed-row" data-cot-id="${E(it.id)}">
       <input class="d" list="dl-art-edpv" placeholder="Descripción artículo *" value="${E(art.cod + ' · ' + art.des)}">
@@ -2108,10 +2143,10 @@ window.editarCotizacionProveedor = function(pvId) {
     document.querySelectorAll('#ed-pv-rows .cot-ed-row').forEach(row => {
       const rawDes = row.querySelector('.d').value.trim();
       const und = row.querySelector('.c-und').value.trim() || 'UND';
-      const cant = Math.max(1, nn(row.querySelector('.c-cant').value));
+      const cant = Math.max(0.01, nn(row.querySelector('.c-cant').value));
       const puBruto = nn(row.querySelector('.c-pu').value);
       const dto = Math.min(100, Math.max(0, nn(row.querySelector('.c-dto').value)));
-      const pu = dto > 0 ? Math.round(puBruto * (1 - dto / 100)) : puBruto;
+      const pu = dto > 0 ? +(puBruto * (1 - dto / 100)).toFixed(2) : puBruto;
       const iva = +row.querySelector('.c-iva').value;
 
       const m = rawDes.match(/^(MAT-\d+)\s*·\s*(.*)$/i);
@@ -2125,12 +2160,14 @@ window.editarCotizacionProveedor = function(pvId) {
         DB.A.push(art);
       }
 
-      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
+     c      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
       nuevasCots.push({
         id: row.dataset.cotId || ('COT-' + Date.now() + Math.floor(Math.random() * 999)),
         cod: art.cod,
         pv: pvId,
         pu,
+        puBruto,
+        dto,
         cant,
         iva,
         ent: 'Inmediata',
