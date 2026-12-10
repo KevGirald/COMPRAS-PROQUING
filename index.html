@@ -699,7 +699,7 @@ for (let i = 0; i < nCols; i++) {
 const px = X + wDesc + wUnd + wCant + i * wPv;
 const nomLimpio = cols[i]
 ? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim().slice(0, 22).toUpperCase()
-: PROVEEDOR ${i + 1};
+: `PROVEEDOR ${i + 1}`;
 pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: 8, al: 'center', ...GRIS });
 pcell(d, px, yIni + 7, wPv * 0.46, 7, 'VR. UNIT', { b: 1, s: 7, al: 'center', ...GRIS });
 pcell(d, px + wPv * 0.46, yIni + 7, wPv * 0.54, 7, 'VR. TOTAL', { b: 1, s: 7, al: 'center', ...GRIS });
@@ -719,7 +719,7 @@ obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
 }));
 let granTotalOptimo = 0;
 listaArts.forEach(a => {
-const descTxt = ${a.cod} · ${a.des};
+const descTxt = `${a.cod} · ${a.des}`;
 const lineCount = Math.max(1, Math.ceil(descTxt.length / 36));
 const rowH = Math.max(8, lineCount * 4.2 + 2);
 if (y + rowH > 188) {
@@ -790,15 +790,14 @@ pcell(d, X, y, wDesc + wUnd + wCant, 8, 'RESUMEN DE ADJUDICACIÓN ÓPTIMA POR Í
 for (let i = 0; i < nCols; i++) {
 const px = X + wDesc + wUnd + wCant + i * wPv;
 const t = totalesPv[i];
-pcell(d, px, y, wPv, 8, t ? ${t.itemsGanados} ítem(s) ganados · ${fmtCOP(t.totalOptimo)} : '—', { b: 1, s: 7.5, al: 'center' });
-}
+pcell(d, px, y, wPv, 8, t ? `${t.itemsGanados} ítem(s) ganados · ${fmtCOP(t.totalOptimo)}` : '—', { b: 1, s: 7.5, al: 'center' });
 pcell(d, X + W - wGan, y, wGan, 8, 'PEDIDO ÓPTIMO', { b: 1, s: 7.5, al: 'center', ...GRIS });
 y += 8;
 const resumenGanadores = totalesPv
 .filter(t => t.itemsGanados > 0)
-.map(t => ${t.pvNom}: ${t.itemsGanados} ítem(s) (${fmtCOP(t.totalOptimo)}))
+.map(t => `${t.pvNom}: ${t.itemsGanados} ítem(s) (${fmtCOP(t.totalOptimo)})`)
 .join(' | ');
-const concl = RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores};
+const concl = `RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores}`;
 pcell(d, X, y, W, 15, concl, { b: 1, s: 8, top: 1 });
 d.save(`Cuadro_Comparativo_${today()}.pdf`);
 };
