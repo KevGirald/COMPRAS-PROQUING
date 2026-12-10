@@ -2155,7 +2155,7 @@ window.editarCotizacionProveedor = function(pvId) {
         DB.A.push(art);
       }
 
-     c      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
+      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
       nuevasCots.push({
         id: row.dataset.cotId || ('COT-' + Date.now() + Math.floor(Math.random() * 999)),
         cod: art.cod,
