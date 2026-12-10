@@ -510,18 +510,23 @@ window.delCot = (id, cod) => {
   persist();
   abrirComparativo(cod);
 };
-    function abrirComparativo(codSel, pvsSel = null) {
+    function abrirComparativo(codSel, pvsSel = null, soloComunes = false) {
   if (!DB.COT) DB.COT = [];
   if (!DB.A.length) return toast('Primero cree al menos un artículo.');
   const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
   const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
 
-  // Proveedores que tienen cotizaciones registradas (o todos los proveedores)
   const todosPvsIds = [...new Set([...DB.V.map(v => v.id), ...DB.COT.map(c => c.pv)])];
   const activosSet = new Set(Array.isArray(pvsSel) ? pvsSel : todosPvsIds);
 
-  // Filtrar cotizaciones únicamente de los proveedores marcados
-  const todasCots = DB.COT.filter(c => activosSet.has(c.pv)).map(c => {
+  // Contar cuántos proveedores seleccionados cotizaron cada código
+  const conteoPorCod = {};
+  DB.COT.filter(c => activosSet.has(c.pv)).forEach(c => {
+    if (!conteoPorCod[c.cod]) conteoPorCod[c.cod] = new Set();
+    conteoPorCod[c.cod].add(c.pv);
+  });
+
+  const todasCots = DB.COT.filter(c => activosSet.has(c.pv) && (!soloComunes || (conteoPorCod[c.cod] && conteoPorCod[c.cod].size >= 2))).map(c => {
     const pvObj = DB.V.find(v => v.id === c.pv) || { id: c.pv, nom: c.pv };
     const artObj = DB.A.find(a => a.cod === c.cod) || { cod: c.cod, des: c.cod, und: 'UND' };
     const sub = nn(c.pu);
@@ -529,33 +534,24 @@ window.delCot = (id, cod) => {
     return { ...c, pvNom: pvObj.nom, artDes: artObj.des, artUnd: artObj.und || 'UND', sub, tot };
   });
 
-  // Agrupar las cotizaciones por Proveedor
   const gruposMap = {};
   todasCots.forEach(c => {
     if (!gruposMap[c.pv]) gruposMap[c.pv] = { pv: c.pv, pvNom: c.pvNom, items: [], sumaSub: 0, sumaTot: 0 };
+    const qAct = Math.max(1, nn(c.cant) || 1);
     gruposMap[c.pv].items.push(c);
-    gruposMap[c.pv].sumaSub += c.sub;
-    gruposMap[c.pv].sumaTot += c.tot;
+    gruposMap[c.pv].sumaSub += c.sub * qAct;
+    gruposMap[c.pv].sumaTot += c.tot * qAct;
   });
   const grupos = Object.values(gruposMap).sort((a, b) => a.pvNom.localeCompare(b.pvNom));
 
-  // Calcular mejor precio entre los proveedores seleccionados para cada artículo
   const mejorPorArt = {};
   todasCots.forEach(c => {
     if (c.tot > 0 && (!mejorPorArt[c.cod] || c.tot < mejorPorArt[c.cod])) mejorPorArt[c.cod] = c.tot;
   });
 
-  // Variable cots mantenida para compatibilidad con el botón Descargar Formato PDF
-  const cots = DB.COT.filter(c => c.cod === art.cod && activosSet.has(c.pv)).map(c => {
-    const pvObj = DB.V.find(v => v.id === c.pv) || { nom: c.pv };
-    const sub = nn(c.pu);
-    return { ...c, pvNom: pvObj.nom, sub, tot: sub * (1 + nn(c.iva)) };
-  }).sort((a, b) => a.tot - b.tot);
-
   const optsArt = DB.A.map(a => `<option value="${E(a.cod)}" ${a.cod === art.cod ? 'selected' : ''}>${E(a.cod + ' · ' + a.des)}</option>`).join('');
   const optsPv = DB.V.map(v => `<option value="${E(v.id)}">${E(v.id + ' · ' + v.nom)}</option>`).join('');
 
-  // Casillas de selección múltiple de proveedores
   const checksPvsHtml = todosPvsIds.map(id => {
     const pvObj = DB.V.find(v => v.id === id) || { id, nom: id };
     const checked = activosSet.has(id) ? 'checked' : '';
@@ -567,9 +563,9 @@ window.delCot = (id, cod) => {
   }).join('');
 
   const filasHtml = grupos.length ? grupos.map(g => {
-        const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
+    const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
       <td colspan="6" style="font-weight:700;color:#1b365d;padding:7px 8px">
-        🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''} cotizado${g.items.length > 1 ? 's' : ''})</span>
+        🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''})</span>
         <span style="margin-left:8px;font-size:11px;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:10px;font-weight:600">✎ Editar cotización</span>
       </td>
       <td class="n" style="font-weight:700;color:#1b365d">Total paquete: ${fmtCOP(g.sumaTot)}</td>
@@ -578,13 +574,16 @@ window.delCot = (id, cod) => {
     const rowsIt = g.items.map(c => {
       const mArt = mejorPorArt[c.cod] || c.tot;
       const dif = mArt > 0 ? ((c.tot - mArt) / mArt) * 100 : 0;
-      const badge = dif <= 0.1
-        ? `<span class="tag OK">Mejor Precio</span>`
-        : `<span class="tag ALERTA">+${dif.toFixed(1)}%</span>`;
+      const nComp = conteoPorCod[c.cod] ? conteoPorCod[c.cod].size : 1;
+      const badge = nComp < 2
+        ? `<span class="tag" style="background:#e2e8f0;color:#475569">Único cotizante</span>`
+        : dif <= 0.1
+          ? `<span class="tag OK">Mejor Precio</span>`
+          : `<span class="tag ALERTA">+${dif.toFixed(1)}%</span>`;
       const qAct = Math.max(1, nn(c.cant) || 1);
       return `<tr>
         <td><b>${E(c.cod)}</b></td>
-        <td>${E(c.artDes)} <small style="color:#666">(${E(c.artUnd)})</small> · <a href="#" onclick="event.preventDefault();const n=prompt('Cantidad cotizada para ${E(c.cod)}:', '${qAct}');if(n&&+n>0){const it=DB.COT.find(x=>x.id==='${c.id}');if(it){it.cant=+n;persist();abrirComparativo($('cp-art').value,[...document.querySelectorAll('.cp-chk-pv:checked')].map(e=>e.value));}}" style="color:#0284c7;font-weight:700">Cant: ${qAct} ✎</a></td>
+        <td>${E(c.artDes)} <small style="color:#666">(${E(c.artUnd)})</small> · <a href="#" onclick="event.preventDefault();const n=prompt('Cantidad cotizada para ${E(c.cod)}:', '${qAct}');if(n&&+n>0){const it=DB.COT.find(x=>x.id==='${c.id}');if(it){it.cant=+n;persist();abrirComparativo($('cp-art').value,[...document.querySelectorAll('.cp-chk-pv:checked')].map(e=>e.value),$('cp-solo-com').checked);}}" style="color:#0284c7;font-weight:700">Cant: ${qAct} ✎</a></td>
         <td class="n">${fmtCOP(c.sub)}</td>
         <td class="n">${((nn(c.iva)) * 100).toFixed(0)}%</td>
         <td class="n"><b>${fmtCOP(c.tot * qAct)}</b></td>
@@ -595,12 +594,12 @@ window.delCot = (id, cod) => {
       </tr>`;
     }).join('');
     return headerPv + rowsIt;
-  }).join('') : `<tr><td colspan="9" class="em">Marque al menos un proveedor con cotizaciones arriba para comparar.</td></tr>`;
+  }).join('') : `<tr><td colspan="9" class="em">No hay ítems que coincidan con el filtro seleccionado.</td></tr>`;
 
   modal(`<h2>📊 Cuadro Comparativo por Proveedor</h2>
     <div class="fg" style="margin-bottom:10px">
       <div class="f1">Artículo a Cotizar<select id="cp-art">${optsArt}</select></div>
-      <div class="f1">Cantidad (para PDF)<input id="cp-cant" type="number" min="1" value="1"></div>
+      <div class="f1">Cantidad<input id="cp-cant" type="number" min="1" value="1"></div>
       <div class="f1">Proveedor<select id="cp-pv">${optsPv}</select></div>
       <div class="f1">Precio Unit. (sin IVA)<input id="cp-pu" type="number" min="0" placeholder="Ej. 23000"></div>
       <div class="f1">IVA %<select id="cp-iva"><option value="0.19">19%</option><option value="0.05">5%</option><option value="0">0%</option></select></div>
@@ -610,8 +609,12 @@ window.delCot = (id, cod) => {
     </div>
 
     <div style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span style="font-size:12px;font-weight:700;color:#334155">🔍 Seleccionar proveedores a comparar (${activosSet.size} de ${todosPvsIds.length}):</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
+        <span style="font-size:12px;font-weight:700;color:#334155">🔍 Proveedores a comparar (${activosSet.size} de ${todosPvsIds.length}):</span>
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#0f172a;cursor:pointer;background:#fef3c7;padding:3px 9px;border-radius:12px;border:1px solid #fcd34d">
+          <input type="checkbox" id="cp-solo-com" ${soloComunes ? 'checked' : ''}>
+          <span>Mostrar solo ítems cotizados por 2 o más proveedores</span>
+        </label>
         <div style="display:flex;gap:6px">
           <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-all">Marcar todos</button>
           <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-none">Desmarcar todos</button>
@@ -633,12 +636,13 @@ window.delCot = (id, cod) => {
 
   const leerSeleccionados = () => [...document.querySelectorAll('.cp-chk-pv:checked')].map(el => el.value);
   document.querySelectorAll('.cp-chk-pv').forEach(chk => {
-    chk.onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados());
+    chk.onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked);
   });
-  $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds);
-  $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, []);
+  $('cp-solo-com').onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked);
+  $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds, $('cp-solo-com').checked);
+  $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, [], $('cp-solo-com').checked);
 
-    $('cp-add').onclick = () => {
+  $('cp-add').onclick = () => {
     const cod = $('cp-art').value;
     const pv = $('cp-pv').value, pu = nn($('cp-pu').value), cant = Math.max(1, nn($('cp-cant').value)), iva = +$('cp-iva').value;
     const ent = $('cp-ent').value, fp = $('cp-fp').value, obs = $('cp-obs').value.trim();
@@ -646,202 +650,158 @@ window.delCot = (id, cod) => {
     const ex = DB.COT.find(c => c.cod === cod && c.pv === pv);
     if (ex) { ex.pu = pu; ex.cant = cant; ex.iva = iva; ex.ent = ent; ex.fp = fp; ex.obs = obs; }
     else DB.COT.push({ id: 'COT-' + Date.now(), cod, pv, pu, cant, iva, ent, fp, obs });
-
     persist();
     const selActual = leerSeleccionados();
     if (!selActual.includes(pv)) selActual.push(pv);
-    abrirComparativo(cod, selActual);
+    abrirComparativo(cod, selActual, $('cp-solo-com').checked);
     toast('Cotización guardada y sincronizada');
   };
 
   $('cp-xls').onclick = () => {
-    if (!todasCots.length) return toast('No hay datos de los proveedores seleccionados para exportar.');
+    if (!todasCots.length) return toast('No hay datos para exportar.');
     const rows = todasCots.map(c => ({
-      ID_Proveedor: c.pv, Proveedor: c.pvNom, Codigo_Art: c.cod, Descripcion: c.artDes, Unidad: c.artUnd,
-      Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
-      Precio_Con_IVA: Math.round(c.tot), Entrega: c.ent || '', Forma_Pago: c.fp || '', Observaciones: c.obs || ''
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
-    XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
-  };
-      $('cp-pdf').onclick = () => {
-    if (!grupos.length) return toast('Marque al menos un proveedor con cotizaciones para generar el PDF.');
-    const cols = grupos.slice(0, 4); // Hasta 4 proveedores seleccionados lado a lado
-    const { jsPDF } = window.jspdf;
-    const d = new jsPDF({ orientation: 'landscape' });
-    const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
-        
-    // Obtener la lista unificada de artículos cotizados por los proveedores seleccionados
-    const mapaArts = {};
-    cols.forEach(g => {
-      g.items.forEach(it => {
-        if (!mapaArts[it.cod]) {
-          mapaArts[it.cod] = { cod: it.cod, des: it.artDes, und: it.artUnd, cotsPorPv: {}, veces: 0 };
-        }
-        mapaArts[it.cod].cotsPorPv[g.pv] = it;
-        mapaArts[it.cod].veces++;
-      });
-    });
-    const listaArts = Object.values(mapaArts).sort((a, b) => (b.veces - a.veces) || a.cod.localeCompare(b.cod));
-
-    const pintarEncabezadoTabla = (yIni) => {
-      docHead(d, 'CC');
-      pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
-      pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
-
-      const wDesc = 85, wUnd = 14, wCant = 14, wPv = (W - wDesc - wUnd - wCant) / Math.max(cols.length, 3);
-      pcell(d, X, yIni, wDesc, 14, 'DESCRIPCIÓN DETALLADA DEL ARTÍCULO / SERVICIO', { b: 1, s: 9.5, al: 'center', ...GRIS });
-      pcell(d, X + wDesc, yIni, wUnd, 14, 'UND', { b: 1, s: 9, al: 'center', ...GRIS });
-      pcell(d, X + wDesc + wUnd, yIni, wCant, 14, 'CANT', { b: 1, s: 9, al: 'center', ...GRIS });
-
-      const nCols = Math.max(cols.length, 3);
-      for (let i = 0; i < nCols; i++) {
-        const px = X + wDesc + wUnd + wCant + i * wPv;
-        const nomLimpio = cols[i]
-          ? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir/i)[0].trim().slice(0, 28).toUpperCase()
-          : `PROVEEDOR ${i + 1}`;
-        pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: 8.5, al: 'center', ...GRIS });
-        pcell(d, px, yIni + 7, wPv / 2, 7, 'VALOR UNITARIO', { b: 1, s: 7.5, al: 'center', ...GRIS });
-        pcell(d, px + wPv / 2, yIni + 7, wPv / 2, 7, 'VALOR TOTAL', { b: 1, s: 7.5, al: 'center', ...GRIS });
-      }
-      return { y: yIni + 14, wDesc, wUnd, wCant, wPv, nCols };
-    };
-
-    let { y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41);
-    const cantDef = Math.max(1, nn($('cp-cant').value));
-
-        const totalesPv = cols.map(g => {
-      let sub = 0, iva = 0, tot = 0;
-      listaArts.forEach(a => {
-        const c = a.cotsPorPv[g.pv];
-        if (c) {
-          const q = Math.max(1, nn(c.cant) || cantDef);
-          sub += c.sub * q;
-          iva += c.sub * q * nn(c.iva);
-          tot += c.tot * q;
-        }
-      });
-      const ref = g.items[0] || {};
-      return {
-        pv: g.pv,
-        pvNom: g.pvNom.split(/Tel[ée]fono|NIT|Dir/i)[0].trim(),
-        sub, iva, tot,
-        ent: ref.ent || 'Inmediata',
-        fp: ref.fp || 'Crédito 30d',
-        obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
-      };
-    });
-
-    listaArts.forEach(a => {
-      const descTxt = `${a.cod} · ${a.des}`;
-      const lineCount = Math.max(1, Math.ceil(descTxt.length / 40));
-      const rowH = Math.max(8, lineCount * 4.5 + 2);
-
-      if (y + rowH > 188) {
-        d.addPage();
-        ({ y, wDesc, wUnd, wCant, wPv, nCols } = pintarEncabezadoTabla(41));
-      }
-
-      // Tomar la cantidad real guardada en la cotización de ese artículo
-      const cotRef = cols.map(g => a.cotsPorPv[g.pv]).find(Boolean);
-      const cantReal = cotRef && nn(cotRef.cant) > 0 ? nn(cotRef.cant) : cantDef;
-
-      pcell(d, X, y, wDesc, rowH, descTxt, { s: 7.5 });
-      pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 8.5, al: 'center' });
-      pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantReal), { s: 8.5, al: 'center' });
-
-      for (let i = 0; i < nCols; i++) {
-        const px = X + wDesc + wUnd + wCant + i * wPv;
-        const g = cols[i];
-        const c = g ? a.cotsPorPv[g.pv] : null;
-        const qPv = c && nn(c.cant) > 0 ? nn(c.cant) : cantReal;
-        pcell(d, px, y, wPv / 2, rowH, c ? fmtCOP(c.sub) : '—', { s: 8.5, al: 'right' });
-        pcell(d, px + wPv / 2, y, wPv / 2, rowH, c ? fmtCOP(c.sub * qPv) : '—', { s: 8.5, al: 'right' });
-      }
-      y += rowH;
-    });
-
-    if (y + 78 > 198) {
-      d.addPage();
-      docHead(d, 'CC');
-      y = 35;
-    }
-
-    [['SUBTOTAL', t => fmtCOP(t.sub), 0],
-     ['IVA', t => fmtCOP(t.iva), 0],
-     ['TOTAL', t => fmtCOP(t.tot), 1]].forEach(([lbl, fn, negrita]) => {
-      pcell(d, X + wDesc, y, wUnd + wCant, 7.5, lbl, { b: 1, s: 9, al: 'right', ...GRIS });
-      for (let i = 0; i < nCols; i++) {
-        const px = X + wDesc + wUnd + wCant + i * wPv;
-        pcell(d, px, y, wPv, 7.5, totalesPv[i] ? fn(totalesPv[i]) : '$ 0', { b: negrita, s: 9.5, al: 'right' });
-      }
-      y += 7.5;
-    });
-
-    pcell(d, X, y - 22.5, wDesc / 2, 22.5, 'VoBo Coord. Compras', { b: 1, s: 9, al: 'center', top: 1 });
-    pcell(d, X + wDesc / 2, y - 22.5, wDesc / 2, 22.5, 'VoBo Gerente Administrativo', { b: 1, s: 9, al: 'center', top: 1 });
-
-    y += 4;
-    pcell(d, X, y, wDesc, 8.5, 'CRITERIO DE EVALUACIÓN', { b: 1, s: 9.5, al: 'center', ...GRIS });
-    pcell(d, X + wDesc, y, wUnd + wCant, 8.5, 'PUNTAJE MÁX.', { b: 1, s: 8.5, al: 'center', ...GRIS });
-    for (let i = 0; i < nCols; i++) {
-      const px = X + wDesc + wUnd + wCant + i * wPv;
-      pcell(d, px, y, wPv * 0.65, 8.5, 'PROPUESTA', { b: 1, s: 8.5, al: 'center', ...GRIS });
-      pcell(d, px + wPv * 0.65, y, wPv * 0.35, 8.5, 'PUNTAJE', { b: 1, s: 8.5, al: 'center', ...GRIS });
-    }
-    y += 8.5;
-
-    const mejorTot = Math.min(...totalesPv.filter(x => x.tot > 0).map(x => x.tot)) || 0;
-    const ptEnt = e => /inmediata/i.test(e) ? 40 : /1 a 3/i.test(e) ? 30 : /4 a 8/i.test(e) ? 20 : 10;
-    const ptFp = f => /30/i.test(f) ? 10 : /15/i.test(f) ? 8 : 5;
-    const puntajesTot = totalesPv.map(t => {
-      const pPre = t.tot > 0 ? Math.round((mejorTot / t.tot) * 50) : 0;
-      return pPre + ptEnt(t.ent) + ptFp(t.fp);
-    });
-
-    const criterios = [
-      ['PRECIO', '0 - 50 pts', t => fmtCOP(t.tot), t => t.tot > 0 ? Math.round((mejorTot / t.tot) * 50) : 0],
-      ['PLAZO DE ENTREGA', '0 - 40 pts', t => t.ent, t => ptEnt(t.ent)],
-      ['FORMA DE PAGO', '0 - 10 pts', t => t.fp, t => ptFp(t.fp)]
-    ];
-
-    criterios.forEach(([nomC, maxC, fnVal, fnPt]) => {
-      pcell(d, X, y, wDesc, 7.5, nomC, { b: 1, s: 9 });
-      pcell(d, X + wDesc, y, wUnd + wCant, 7.5, maxC, { s: 9, al: 'center' });
-      for (let i = 0; i < nCols; i++) {
-        const px = X + wDesc + wUnd + wCant + i * wPv;
-        const t = totalesPv[i];
-        pcell(d, px, y, wPv * 0.65, 7.5, t ? fnVal(t) : '—', { s: 9, al: 'center' });
-        pcell(d, px + wPv * 0.65, y, wPv * 0.35, 7.5, t ? String(fnPt(t)) : '0', { b: 1, s: 9, al: 'center' });
-      }
-      y += 7.5;
-    });
-
-    pcell(d, X, y, wDesc + wUnd + wCant, 8, 'PUNTAJE TOTAL OBTENIDO', { b: 1, s: 9.5, al: 'right', ...GRIS });
-    for (let i = 0; i < nCols; i++) {
-      const px = X + wDesc + wUnd + wCant + i * wPv;
-      pcell(d, px, y, wPv, 8, puntajesTot[i] !== undefined ? `${puntajesTot[i]} / 100 pts` : '0 pts', { b: 1, s: 9.5, al: 'center' });
-    }
-    y += 8;
-
-    let idxGan = 0;
-    puntajesTot.forEach((pt, idx) => { if (pt > puntajesTot[idxGan]) idxGan = idx; });
-    const ganador = totalesPv[idxGan];
-    const concl = ganador
-      ? `CONCLUSIÓN / PROVEEDOR SELECCIONADO:\nSe selecciona a ${ganador.pvNom} (${puntajesTot[idxGan]} pts) por presentar la mejor evaluación integral.`
-      : 'CONCLUSIÓN / PROVEEDOR SELECCIONADO:';
-    pcell(d, X, y, wDesc + wUnd + wCant, 16, concl, { b: 1, s: 8.5, top: 1 });
-    for (let i = 0; i < nCols; i++) {
-      const px = X + wDesc + wUnd + wCant + i * wPv;
-      const obsTxt = totalesPv[i]?.obs ? `OBSERVACIONES:\n${totalesPv[i].obs}` : 'OBSERVACIONES:';
-      pcell(d, px, y, wPv, 16, obsTxt, { s: 8, top: 1 });
-    }
-
-    d.save(`Cuadro_Comparativo_${today()}.pdf`);
-  };
+    ID_Proveedor: c.pv, Proveedor: c.pvNom, Codigo_Art: c.cod, Descripcion: c.artDes, Unidad: c.artUnd,
+    Cantidad: Math.max(1, nn(c.cant) || 1), Precio_Sin_IVA: c.sub, IVA_Pct: (nn(c.iva) * 100) + '%',
+Precio_Con_IVA: Math.round(c.tot * (Math.max(1, nn(c.cant) || 1))), Entrega: c.ent || '', Forma_Pago: c.fp || '', Observaciones: c.obs || ''
+}));
+const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
+XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
+XLSX.writeFile(wb, Comparativo_Proveedores_${today()}.xlsx);
+};
+$('cp-pdf').onclick = () => {
+if (!grupos.length) return toast('Marque al menos un proveedor con cotizaciones para generar el PDF.');
+const cols = grupos.slice(0, 4);
+const { jsPDF } = window.jspdf;
+const d = new jsPDF({ orientation: 'landscape' });
+const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
+const mapaArts = {};
+cols.forEach(g => {
+g.items.forEach(it => {
+if (!mapaArts[it.cod]) {
+mapaArts[it.cod] = { cod: it.cod, des: it.artDes, und: it.artUnd, cotsPorPv: {}, veces: 0 };
 }
-
+mapaArts[it.cod].cotsPorPv[g.pv] = it;
+mapaArts[it.cod].veces++;
+});
+});
+const listaArts = Object.values(mapaArts).sort((a, b) => (b.veces - a.veces) || a.cod.localeCompare(b.cod));
+const pintarEncabezadoTabla = (yIni) => {
+docHead(d, 'CC');
+pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
+pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
+const nCols = Math.max(cols.length, 3);
+const wDesc = 68, wUnd = 11, wCant = 11, wGan = 33;
+const wPv = (W - wDesc - wUnd - wCant - wGan) / nCols;
+pcell(d, X, yIni, wDesc, 14, 'DESCRIPCIÓN DEL ARTÍCULO / SERVICIO', { b: 1, s: 8.5, al: 'center', ...GRIS });
+pcell(d, X + wDesc, yIni, wUnd, 14, 'UND', { b: 1, s: 8, al: 'center', ...GRIS });
+pcell(d, X + wDesc + wUnd, yIni, wCant, 14, 'CANT', { b: 1, s: 8, al: 'center', ...GRIS });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+const nomLimpio = cols[i]
+? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim().slice(0, 22).toUpperCase()
+: PROVEEDOR ${i + 1};
+pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: 8, al: 'center', ...GRIS });
+pcell(d, px, yIni + 7, wPv * 0.46, 7, 'VR. UNIT', { b: 1, s: 7, al: 'center', ...GRIS });
+pcell(d, px + wPv * 0.46, yIni + 7, wPv * 0.54, 7, 'VR. TOTAL', { b: 1, s: 7, al: 'center', ...GRIS });
+}
+pcell(d, X + W - wGan, yIni, wGan, 14, 'MEJOR OPCIÓN\n(POR ÍTEM)', { b: 1, s: 7.5, al: 'center', ...GRIS });
+return { y: yIni + 14, wDesc, wUnd, wCant, wPv, wGan, nCols };
+};
+let { y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41);
+const cantDef = Math.max(1, nn($('cp-cant').value));
+const totalesPv = cols.map(g => ({
+pv: g.pv,
+pvNom: g.pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim(),
+sub: 0, iva: 0, tot: 0, itemsGanados: 0, totalOptimo: 0,
+ent: (g.items[0] || {}).ent || 'Inmediata',
+fp: (g.items[0] || {}).fp || 'Crédito 30d',
+obs: g.items.map(x => x.obs).filter(Boolean).slice(0, 2).join(' | ')
+}));
+let granTotalOptimo = 0;
+listaArts.forEach(a => {
+const descTxt = ${a.cod} · ${a.des};
+const lineCount = Math.max(1, Math.ceil(descTxt.length / 36));
+const rowH = Math.max(8, lineCount * 4.2 + 2);
+if (y + rowH > 188) {
+d.addPage();
+({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
+}
+const cotRef = cols.map(g => a.cotsPorPv[g.pv]).find(Boolean);
+const cantReal = cotRef && nn(cotRef.cant) > 0 ? nn(cotRef.cant) : cantDef;
+// Determinar el proveedor ganador de este ítem específico
+let idxMejor = -1, menorUnit = Infinity, cotizantesItem = 0;
+cols.forEach((g, idx) => {
+const c = a.cotsPorPv[g.pv];
+if (c && c.sub > 0) {
+cotizantesItem++;
+totalesPv[idx].sub += c.sub * cantReal;
+totalesPv[idx].iva += c.sub * cantReal * nn(c.iva);
+totalesPv[idx].tot += c.tot * cantReal;
+if (c.sub < menorUnit) {
+menorUnit = c.sub;
+idxMejor = idx;
+}
+}
+});
+if (idxMejor !== -1) {
+totalesPv[idxMejor].itemsGanados++;
+const cGan = a.cotsPorPv[cols[idxMejor].pv];
+const valOpt = cGan.tot * cantReal;
+totalesPv[idxMejor].totalOptimo += valOpt;
+granTotalOptimo += valOpt;
+}
+pcell(d, X, y, wDesc, rowH, descTxt, { s: 7.2 });
+pcell(d, X + wDesc, y, wUnd, rowH, a.und || 'UND', { s: 7.5, al: 'center' });
+pcell(d, X + wDesc + wUnd, y, wCant, rowH, String(cantReal), { s: 7.5, al: 'center' });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+const g = cols[i];
+const c = g ? a.cotsPorPv[g.pv] : null;
+const esMejor = (i === idxMejor && cotizantesItem >= 2);
+pcell(d, px, y, wPv * 0.46, rowH, c ? fmtCOP(c.sub) : '—', { b: esMejor, s: 7, al: 'right' });
+pcell(d, px + wPv * 0.46, y, wPv * 0.54, rowH, c ? fmtCOP(c.sub * cantReal) : '—', { b: esMejor, s: 7, al: 'right' });
+}
+const txtGanador = idxMejor === -1 ? '—' : totalesPv[idxMejor].pvNom.slice(0, 18).toUpperCase();
+pcell(d, X + W - wGan, y, wGan, rowH, txtGanador, { b: cotizantesItem >= 2, s: 6.8, al: 'center' });
+y += rowH;
+});
+if (y + 72 > 198) {
+d.addPage();
+docHead(d, 'CC');
+y = 35;
+}
+// Subtotales, IVA y Total Cotizado por Proveedor
+[['SUBTOTAL', t => fmtCOP(t.sub), 0],
+['IVA', t => fmtCOP(t.iva), 0],
+['TOTAL COTIZADO', t => fmtCOP(t.tot), 1]].forEach(([lbl, fn, negrita]) => {
+pcell(d, X + wDesc, y, wUnd + wCant, 7.5, lbl, { b: 1, s: 7.5, al: 'right', ...GRIS });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+pcell(d, px, y, wPv, 7.5, totalesPv[i] ? fn(totalesPv[i]) : '$ 0', { b: negrita, s: 8, al: 'right' });
+}
+pcell(d, X + W - wGan, y, wGan, 7.5, lbl === 'TOTAL COTIZADO' ? fmtCOP(granTotalOptimo) : '', { b: 1, s: 7.5, al: 'right' });
+y += 7.5;
+});
+pcell(d, X, y - 22.5, wDesc / 2, 22.5, 'VoBo Coord. Compras', { b: 1, s: 8.5, al: 'center', top: 1 });
+pcell(d, X + wDesc / 2, y - 22.5, wDesc / 2, 22.5, 'VoBo Gerente Administrativo', { b: 1, s: 8.5, al: 'center', top: 1 });
+// Resumen de Adjudicación por Ítem (Reemplaza el puntaje injusto por comparación real)
+y += 4;
+pcell(d, X, y, wDesc + wUnd + wCant, 8, 'RESUMEN DE ADJUDICACIÓN ÓPTIMA POR ÍTEM', { b: 1, s: 8.5, al: 'center', ...GRIS });
+for (let i = 0; i < nCols; i++) {
+const px = X + wDesc + wUnd + wCant + i * wPv;
+const t = totalesPv[i];
+pcell(d, px, y, wPv, 8, t ? ${t.itemsGanados} ítem(s) ganados · ${fmtCOP(t.totalOptimo)} : '—', { b: 1, s: 7.5, al: 'center' });
+}
+pcell(d, X + W - wGan, y, wGan, 8, 'PEDIDO ÓPTIMO', { b: 1, s: 7.5, al: 'center', ...GRIS });
+y += 8;
+const resumenGanadores = totalesPv
+.filter(t => t.itemsGanados > 0)
+.map(t => ${t.pvNom}: ${t.itemsGanados} ítem(s) (${fmtCOP(t.totalOptimo)}))
+.join(' | ');
+const concl = RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores};
+pcell(d, X, y, W, 15, concl, { b: 1, s: 8, top: 1 });
+d.save(Cuadro_Comparativo_${today()}.pdf);
+};
 // --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
 const _origGoSoc = go;
 go = function() {
@@ -2197,11 +2157,19 @@ window.unificarArticulos = function() {
     .replace(/\s+/g, ' ')
     .trim();
 
+  // Normalización inteligente: une "20 Mm" con "20MM", ignora comillas y diferencias menores
+  const claveInteligente = s => norm(limpiarNombre(s))
+    .replace(/["'”″]/g, '')
+    .replace(/(\d)\s+(mm|cm|m|mt|mts|plg)\b/gi, '$1$2')
+    .replace(/\b(\d+)\s*\/\s*(\d+)\b/g, '$1/$2')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   const ordenados = [...DB.A].sort((a, b) => (a.cod || '').localeCompare(b.cod || ''));
 
   ordenados.forEach(art => {
     art.des = limpiarNombre(art.des);
-    const clave = norm(art.des);
+    const clave = claveInteligente(art.des);
     if (!clave) return;
     if (!maestros[clave]) {
       maestros[clave] = art;
@@ -2235,7 +2203,7 @@ window.unificarArticulos = function() {
   go();
   toast(`✓ Catálogo limpiado: se unificaron ${duplicados} artículo(s) repetido(s).`);
 };
-  
+ 
 const _origGoUnif = window.go;
 window.go = function() {
   if (_origGoUnif) _origGoUnif.apply(this, arguments);
