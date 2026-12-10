@@ -666,7 +666,7 @@ Precio_Con_IVA: Math.round(c.tot * (Math.max(1, nn(c.cant) || 1))), Entrega: c.e
 }));
 const ws = XLSX.utils.json_to_sheet(rows), wb = XLSX.utils.book_new();
 XLSX.utils.book_append_sheet(wb, ws, 'Comparativo_Proveedores');
-XLSX.writeFile(wb, Comparativo_Proveedores_${today()}.xlsx);
+XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
 };
 $('cp-pdf').onclick = () => {
 if (!grupos.length) return toast('Marque al menos un proveedor con cotizaciones para generar el PDF.');
@@ -800,7 +800,7 @@ const resumenGanadores = totalesPv
 .join(' | ');
 const concl = RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores};
 pcell(d, X, y, W, 15, concl, { b: 1, s: 8, top: 1 });
-d.save(Cuadro_Comparativo_${today()}.pdf);
+d.save(`Cuadro_Comparativo_${today()}.pdf`);
 };
 // --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
 const _origGoSoc = go;
