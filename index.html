@@ -583,7 +583,7 @@ window.delCot = (id, cod) => {
       const qAct = Math.max(1, nn(c.cant) || 1);
       return `<tr>
         <td><b>${E(c.cod)}</b></td>
-        <td>${E(c.artDes)} <small style="color:#666">(${E(c.artUnd)})</small> · <a href="#" onclick="event.preventDefault();const n=prompt('Cantidad cotizada para ${E(c.cod)}:', '${qAct}');if(n&&+n>0){const it=DB.COT.find(x=>x.id==='${c.id}');if(it){it.cant=+n;persist();abrirComparativo($('cp-art').value,[...document.querySelectorAll('.cp-chk-pv:checked')].map(e=>e.value),$('cp-solo-com').checked);}}" style="color:#0284c7;font-weight:700">Cant: ${qAct} ✎</a></td>
+        <td>${E(c.artDes)} <small style="color:#666">(${E(c.artUnd)})</small> · <a href="#" onclick="event.preventDefault();const n=prompt('Cantidad cotizada para ${E(c.cod)}:', '${qAct}');if(n&&+n>0){DB.COT.filter(x=>x.cod==='${c.cod}').forEach(x=>{x.cant=+n;x.obs=(x.obs||'')+' Editado';});persist();abrirComparativo($('cp-art').value,[...document.querySelectorAll('.cp-chk-pv:checked')].map(e=>e.value),$('cp-solo-com').checked);}}" style="color:#0284c7;font-weight:700">Cant: ${qAct} ✎</a></td>
         <td class="n">${fmtCOP(c.sub)}</td>
         <td class="n">${((nn(c.iva)) * 100).toFixed(0)}%</td>
         <td class="n"><b>${fmtCOP(c.tot * qAct)}</b></td>
