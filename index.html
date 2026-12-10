@@ -726,8 +726,9 @@ if (y + rowH > 188) {
 d.addPage();
 ({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
 }
-const cotRef = cols.map(g => a.cotsPorPv[g.pv]).find(Boolean);
-const cantReal = cotRef && nn(cotRef.cant) > 0 ? nn(cotRef.cant) : cantDef;
+const cotsItem = cols.map(g => a.cotsPorPv[g.pv]).filter(Boolean);
+const cotEditada = [...cotsItem].reverse().find(c => (c.obs || '').includes('Editado') && nn(c.cant) > 0) || cotsItem.find(c => nn(c.cant) > 0 && nn(c.cant) !== 1) || cotsItem[0];
+const cantReal = cotEditada && nn(cotEditada.cant) > 0 ? nn(cotEditada.cant) : cantDef;
 // Determinar el proveedor ganador de este ítem específico
 let idxMejor = -1, menorUnit = Infinity, cotizantesItem = 0;
 cols.forEach((g, idx) => {
