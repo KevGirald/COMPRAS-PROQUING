@@ -815,11 +815,6 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
 
 pcell(d, X, y - altBloqueTot, wDesc / 2, altBloqueTot, 'VoBo Coord. Compras', { b: 1, s: 8.5, al: 'center', top: 1 });
 pcell(d, X + wDesc / 2, y - altBloqueTot, wDesc / 2, altBloqueTot, 'VoBo Gerente Administrativo', { b: 1, s: 8.5, al: 'center', top: 1 });
-pcell(d, X + W - wGan, y, wGan, 7.5, lbl === 'TOTAL COTIZADO' ? fmtCOP(granTotalOptimo) : '', { b: 1, s: 7.5, al: 'right' });
-y += 7.5;
-});
-pcell(d, X, y - 22.5, wDesc / 2, 22.5, 'VoBo Coord. Compras', { b: 1, s: 8.5, al: 'center', top: 1 });
-pcell(d, X + wDesc / 2, y - 22.5, wDesc / 2, 22.5, 'VoBo Gerente Administrativo', { b: 1, s: 8.5, al: 'center', top: 1 });
 // Resumen de Adjudicación por Ítem (una sola vez, limpio y alineado)
 y += 4;
 pcell(d, X, y, wDesc + wUnd + wCant, 9, 'RESUMEN DE ADJUDICACIÓN ÓPTIMA POR ÍTEM', { b: 1, s: 8.5, al: 'center', ...GRIS });
