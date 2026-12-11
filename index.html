@@ -2336,11 +2336,20 @@ document.addEventListener('change', e => {
         const borrar = ids.has(rowId) || ids.has(String(idx));
         if (borrar && r.cod) codsBorrados.add(r.cod);
         return !borrar;
-        });
-        if (k === 'A' && codsBorrados.size && Array.isArray(DB.COT)) {
-        DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
-        }
+            });
+            if (k === 'A' && codsBorrados.size && Array.isArray(DB.COT)) {
+              DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
+            }
+          }
+          persist();
+          go();
+          toast(`✓ ${chks.length} registro(s) eliminado(s)`);
+        };
+      } else if (btnDel) {
+        btnDel.remove();
       }
+    }, 10);
+  }
 });
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
