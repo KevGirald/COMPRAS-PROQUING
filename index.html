@@ -1437,8 +1437,8 @@ function drawOC(d, id, c) {
   const bl = (x, h, a) => { d.setFont('helvetica', 'bold').setFontSize(11.5).text(h, x, 55); d.setFont('helvetica', 'normal').setFontSize(10.5); a.filter(Boolean).forEach((s, i) => d.text(String(s), x, 61 + i * 4.8)) };
   bl(X, 'PARA:', [pv.nom || o.pv, pv.nit && 'NIT ' + pv.nit, pv.cont, pv.dir, pv.ciu, pv.tel && 'Tel. ' + pv.tel]);
   bl(112, 'ENVIAR A:', [DB.cfg.emp, py.nom && 'Obra: ' + py.nom, py.ubi, o.sol && 'Recibe: ' + o.sol]);
-  let y = 92; const cw = new Array(27, 25, 34, 30, 36, 30), hd = ['FECHA DE O/C', 'REQUISICIÓN', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, rqCod, o.sol, o.ent || 'Por definir', py.nom || o.p, o.fp || ''];
-  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, { ...HD_GRIS, s: 9.5 }); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 10.5, al: 'center' }); x += cw[i] });
+  let y = 92; const cw = new Array(27, 28, 34, 30, 33, 30), hd = ['FECHA DE O/C', 'REQUISICIÓN', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, rqCod, o.sol, o.ent || 'Inmediata', py.nom || '', o.fp || 'Crédito 30d'];
+  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, { ...HD_GRIS, s: 8.5 }); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 10, al: 'center' }); x += cw[i] });
   y += 23;
   const cols = new Array(25, 14, 67, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
   const head = () => { let x = X; ch.forEach((h, i) => { pcell(d, x, y, cols[i], 8.5, h, HD_GRIS); x += cols[i] }); y += 8.5 };
