@@ -2393,14 +2393,13 @@ document.addEventListener('change', e => {
     }, 10);
   }
 });
-/* ---------- REEMPLAZAR BOTÓN "CERRAR" POR "✕" EN ROJO EN TODAS LAS VENTANAS ---------- */
-const _origModalX = modal;
-modal = function() {
-  _origModalX.apply(this, arguments);
+/* ---------- BOTÓN ROJO "✕" EN VENTANAS Y CATÁLOGO LIMPIO EN ARTÍCULOS ---------- */
+// 1. Transformar cualquier botón "Cerrar" en "✕" rojo apenas se abre una ventana
+setInterval(() => {
   const mdCont = document.getElementById('md');
-  if (mdCont) {
+  if (mdCont && mdCont.style.display !== 'none') {
     mdCont.querySelectorAll('button').forEach(btn => {
-      if (btn.dataset.a === 'x' || btn.textContent.trim().toLowerCase() === 'cerrar') {
+      if ((btn.dataset.a === 'x' || btn.textContent.trim().toLowerCase() === 'cerrar') && btn.textContent.trim() !== '✕') {
         btn.className = 'b dg';
         btn.textContent = '✕';
         btn.title = 'Cerrar ventana';
@@ -2408,6 +2407,62 @@ modal = function() {
       }
     });
   }
+}, 120);
+
+// 2. Limpiar información financiera en Artículos: mostrar precio/proveedor SOLO si tiene OC o Factura
+const _origGoCat = window.go;
+window.go = function() {
+  if (_origGoCat) _origGoCat.apply(this, arguments);
+  const tabActiva = document.querySelector('nav button.on')?.dataset?.id;
+  if (tabActiva !== 'A') return;
+
+  const tabla = document.querySelector('#m table');
+  if (!tabla) return;
+
+  // Detectar índices de columnas financieras en la cabecera de Artículos
+  const ths = [...tabla.querySelectorAll('thead th')];
+  const idxPu = ths.findIndex(th => /precio unit/i.test(th.textContent));
+  const idxIva = ths.findIndex(th => /iva %/i.test(th.textContent));
+  const idxPv = ths.findIndex(th => /proveedor/i.test(th.textContent));
+  const idxTot = ths.findIndex(th => /precio con iva/i.test(th.textContent));
+
+  // Ocultar pie de totales del catálogo (tfoot) para que no sume precios referenciales
+  const tfoot = tabla.querySelector('tfoot');
+  if (tfoot) tfoot.style.display = 'none';
+
+  // Buscar compras reales (Órdenes de Compra o Facturas) por código de artículo
+  const comprasReales = {};
+  (DB.L || []).forEach(l => {
+    if (!l.ar || !nn(l.pu)) return;
+    const oc = (DB.OC || []).find(o => o.no === l.oc || o.id === l.oc);
+    const pvObj = oc ? (DB.V || []).find(v => v.id === oc.pv) : null;
+    comprasReales[l.ar] = {
+      pu: nn(l.pu),
+      iva: nn(l.iva),
+      pv: pvObj ? (pvObj.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim() : ''
+    };
+  });
+  (DB.F || []).forEach(f => {
+    if (!f.ar || !nn(f.pu)) return;
+    const pvObj = (DB.V || []).find(v => v.id === f.pv);
+    comprasReales[f.ar] = {
+      pu: nn(f.pu),
+      iva: nn(f.iva),
+      pv: pvObj ? (pvObj.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim() : ''
+    };
+  });
+
+  // Actualizar cada fila de Artículos: si no tiene OC ni Factura, deja "—" en precio y proveedor
+  const fmtC = v => '$ ' + Math.round(v).toLocaleString('es-CO');
+  tabla.querySelectorAll('tbody tr').forEach(tr => {
+    const tds = tr.querySelectorAll('td');
+    const cod = (tds[1]?.textContent || '').trim();
+    const real = comprasReales[cod];
+    if (idxPu > -1 && tds[idxPu]) tds[idxPu].textContent = real ? fmtC(real.pu) : '—';
+    if (idxIva > -1 && tds[idxIva]) tds[idxIva].textContent = real ? Math.round(real.iva * 100) + '%' : '—';
+    if (idxPv > -1 && tds[idxPv]) tds[idxPv].textContent = real && real.pv ? real.pv : '—';
+    if (idxTot > -1 && tds[idxTot]) tds[idxTot].textContent = real ? fmtC(real.pu * (1 + real.iva)) : '—';
+  });
 };
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
