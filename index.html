@@ -1822,11 +1822,13 @@ function abrirImportarCotPDF() {
 
     $('cot-pdf-preview').innerHTML = `
       <datalist id="dl-art-cpdf">${DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('')}</datalist>
+      <datalist id="dl-pv-cpdf">${(DB.V || []).map(v => `<option value="${E(v.nom)}" data-nit="${E(v.nit || '')}" data-tel="${E(v.tel || '')}" data-ciu="${E(v.ciu || 'Cali')}">`).join('')}</datalist>
       <div class="fg" style="margin-bottom:10px">
-        <div class="fl">Razón Social / Proveedor *<input id="cpdf-nom" value="${E(nom)}" placeholder="Ej. FERROMATERIALES GALLEGOS SAS"></div>
-        <div class="fl">NIT<input id="cpdf-nit" value="${E(nit)}" placeholder="Ej. 901401966-9"></div>
-        <div class="fl">Teléfono<input id="cpdf-tel" value="${E(tel)}" placeholder="Opcional"></div>
-        <div class="fl">Ciudad<input id="cpdf-ciu" value="Cali"></div>
+      <div class="f1">Razón Social / Proveedor *<input id="cpdf-nom" list="dl-pv-cpdf" value="${E(nom)}" placeholder="Seleccione o escriba proveedor..." oninput="const o=[...document.querySelectorAll('#dl-pv-cpdf option')].find(x=>x.value.toLowerCase()===this.value.trim().toLowerCase());if(o){if(o.dataset.nit)$('cpdf-nit').value=o.dataset.nit;if(o.dataset.tel)$('cpdf-tel').value=o.dataset.tel;if(o.dataset.ciu)$('cpdf-ciu').value=o.dataset.ciu;}"></div>
+      <div class="f1">NIT<input id="cpdf-nit" value="${E(nit)}" placeholder="Ej. 901401966-9"></div>
+      <div class="f1">Teléfono<input id="cpdf-tel" value="${E(tel)}" placeholder="Opcional"></div>
+      <div class="f1">Ciudad<input id="cpdf-ciu" value="Cali"></div>
+
       </div>
       <h3>2. Artículos y Precios <small style="font-weight:400;color:var(--mut)">(Si el talonario solo trae Total, escríbalo y se calcula el Unitario)</small></h3>
       <div id="cpdf-items">${items.map(renderFila).join('')}</div>
