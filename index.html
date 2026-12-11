@@ -2284,61 +2284,129 @@ window.go = function() {
   };
 
   const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  const docRef = doc(db, "compras", "presupuesto_activo");
+const db = getFirestore(app);
 
-    const auth = getAuth(app);
- document.getElementById('btn-logout').onclick = () => {
+// --- GESTIÓN MULTIEMPRESA (PROQUING S.A.S. / CITY G&R S.A.S.) ---
+const EMPRESAS_DEFAULT = [
+  { id: 'presupuesto_activo', nombre: 'PROQUING S.A.S.', storage: 'cobra3' },
+  { id: 'empresa_city_gr', nombre: 'CITY G&R S.A.S.', storage: 'cobra3_city_gr' }
+];
+let listaEmpresas = EMPRESAS_DEFAULT;
+try {
+  const guardadas = JSON.parse(localStorage.getItem('proquing_empresas_lista') || 'null');
+  if (Array.isArray(guardadas) && guardadas.length) listaEmpresas = guardadas;
+} catch (e) {}
+
+const empActivaId = localStorage.getItem('proquing_empresa_activa') || 'presupuesto_activo';
+const empActiva = listaEmpresas.find(e => e.id === empActivaId) || listaEmpresas[0];
+const docRef = doc(db, "compras", empActiva.id);
+
+// Redirigir persist() al localStorage específico de la empresa activa
+if (empActiva.storage !== 'cobra3' && typeof window.persist === 'function') {
+  const _origPersist = window.persist;
+  window.persist = function() {
+    _origPersist.apply(this, arguments);
+    try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+  };
+}
+
+// Dibujar selector de empresa en la cabecera junto a Cerrar sesión
+const inyectarSelectorEmpresa = () => {
+  const btnOut = document.getElementById('btn-logout');
+  if (!btnOut || document.getElementById('sel-empresa-activa')) return;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-right:8px';
+  const opts = listaEmpresas.map(e => `<option value="${e.id}" ${e.id === empActiva.id ? 'selected' : ''}>🏢 ${e.nombre}</option>`).join('');
+  wrap.innerHTML = `
+    <select id="sel-empresa-activa" title="Cambiar empresa activa" style="padding:5px 8px;border-radius:8px;font-weight:700;font-size:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;cursor:pointer">${opts}</select>
+    <button type="button" id="btn-nueva-empresa" title="Crear nueva empresa" style="padding:4px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer">+</button>
+  `;
+  btnOut.parentElement.insertBefore(wrap, btnOut);
+
+  document.getElementById('sel-empresa-activa').onchange = e => {
+    localStorage.setItem('proquing_empresa_activa', e.target.value);
+    location.reload();
+  };
+
+  document.getElementById('btn-nueva-empresa').onclick = () => {
+    const nom = prompt('Nombre de la nueva empresa (ej. CONSORCIO ABC):');
+    if (!nom || nom.trim().length < 2) return;
+    const slug = 'empresa_' + nom.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    if (!listaEmpresas.find(x => x.id === slug)) {
+      listaEmpresas.push({ id: slug, nombre: nom.trim().toUpperCase(), storage: 'cobra3_' + slug });
+      localStorage.setItem('proquing_empresas_lista', JSON.stringify(listaEmpresas));
+    }
+    localStorage.setItem('proquing_empresa_activa', slug);
+    location.reload();
+  };
+};
+inyectarSelectorEmpresa();
+
+const auth = getAuth(app);
+document.getElementById('btn-logout').onclick = () => {
   signOut(auth).then(() => location.reload());
 };
 
- let bloqueador = false;
-  let escuchando = false;
-  document.getElementById('l-btn').onclick = async () => {
-    const mail = document.getElementById('l-mail').value.trim();
-    const pass = document.getElementById('l-pass').value;
-    document.getElementById('l-err').textContent = 'Verificando...';
-    try {
-      await signInWithEmailAndPassword(auth, mail, pass);
-    } catch (e) {
-      document.getElementById('l-err').textContent = 'Correo o contraseña incorrectos.';
+let bloqueador = false;
+let escuchando = false;
+document.getElementById('l-btn').onclick = async () => {
+  const mail = document.getElementById('l-mail').value.trim();
+  const pass = document.getElementById('l-pass').value;
+  document.getElementById('l-err').textContent = 'Verificando...';
+  try {
+    await signInWithEmailAndPassword(auth, mail, pass);
+  } catch (e) {
+    document.getElementById('l-err').textContent = 'Correo o contraseña incorrectos.';
+  }
+};
+
+// Escribe aquí dentro (entre comillas) los correos reales que SOLO verán Requisiciones:
+const SOLO_REQUISICIONES = [
+  "auxadministrativa@proquing.com"
+];
+
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    document.getElementById('login-box').style.display = 'none';
+    inyectarSelectorEmpresa();
+    const email = user.email.toLowerCase();
+    const esLimitado = SOLO_REQUISICIONES.map(c => c.toLowerCase()).includes(email);
+
+    if (esLimitado) {
+      const estiloRol = document.createElement('style');
+      estiloRol.textContent = `
+        nav button:not([data-id="Requisiciones"]),
+        [data-a="pick"],
+        [data-a="xall"],
+        #ex,
+        [data-a="vac"],
+        [data-a="xt"] { display: none !important; }
+      `;
+      document.head.appendChild(estiloRol);
+      const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
+      if (btnReq) btnReq.click();
     }
-  };
 
-  // Escribe aquí dentro (entre comillas) los correos reales que SOLO verán Requisiciones:
-  const SOLO_REQUISICIONES = [
-  "auxadministrativa@proquing.com"  
-  ];
-
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      document.getElementById('login-box').style.display = 'none';
-      const email = user.email.toLowerCase();
-      const esLimitado = SOLO_REQUISICIONES.map(c => c.toLowerCase()).includes(email);
-
-      if (esLimitado) {
-        const estiloRol = document.createElement('style');
-        estiloRol.textContent = `
-          nav button:not([data-id="Requisiciones"]),
-          [data-a="pick"],
-          [data-a="xall"],
-          #ex,
-          [data-a="vac"],
-          [data-a="xt"] { display: none !important; }
-        `;
-        document.head.appendChild(estiloRol);
-        const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
-        if (btnReq) btnReq.click();
-      }
-
-      if (!escuchando) {
-        escuchando = true;
-        window.borrarNube = async () => { bloqueador = true; try { await setDoc(docRef, window.blank()); } finally { setTimeout(() => bloqueador = false, 1500); } };
-        onSnapshot(docRef, (snapshot) => {
-                  if (snapshot.exists() && !bloqueador) {
-          const data = snapshot.data();
+    if (!escuchando) {
+      escuchando = true;
+      window.borrarNube = async () => {
+        bloqueador = true;
+        try {
+          const baseLimpia = window.blank();
+          if (baseLimpia.cfg) baseLimpia.cfg.emp = empActiva.nombre;
+          await setDoc(docRef, baseLimpia);
+        } finally {
+          setTimeout(() => { bloqueador = false; }, 1500);
+        }
+      };
+      onSnapshot(docRef, (snapshot) => {
+        if (!bloqueador) {
+          const data = snapshot.exists() ? snapshot.data() : { cfg: { emp: empActiva.nombre } };
           Object.assign(window.DB, window.blank(), data);
-          try { localStorage.setItem('cobra3', JSON.stringify(window.DB)); } catch (e) {}
+          if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
+            window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
+          }
+          try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
           const mdEl = document.getElementById('md');
           const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
           if (!hayModalAbierto) {
@@ -2348,27 +2416,27 @@ window.go = function() {
               if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
             }
           }
-          document.getElementById('sv').textContent = '✓ Sincronizado (' + user.email + ')';
+          document.getElementById('sv').textContent = `✓ ${empActiva.nombre} (${user.email})`;
         }
-        });
-      }
-    } else {
-      document.getElementById('login-box').style.display = 'flex';
+      });
     }
-  });
+  } else {
+    document.getElementById('login-box').style.display = 'flex';
+  }
+});
 
-  window.guardarNube = async function() {
-    bloqueador = true;
-    try {
-      await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
-      document.getElementById('sv').textContent = '✓ Guardado y Sincronizado';
-    } catch (e) {
-      console.error("Error Firestore:", e);
-      document.getElementById('sv').textContent = '⚠ Error de permisos o red';
-    } finally {
-      bloqueador = false;
-    }
-  };
+window.guardarNube = async function() {
+  bloqueador = true;
+  try {
+    await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
+    document.getElementById('sv').textContent = `✓ Guardado en ${empActiva.nombre}`;
+  } catch (e) {
+    console.error("Error Firestore:", e);
+    document.getElementById('sv').textContent = '⚠ Error de permisos o red';
+  } finally {
+    bloqueador = false;
+  }
+};
 </script>
 <script>
   if ('serviceWorker' in navigator) {
