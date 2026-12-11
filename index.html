@@ -1531,8 +1531,7 @@ window.pdfRequisicion = function(idReq) {
 });
 
   const pri = (r.pri || '').toLowerCase();
-  const colDisp = /urg|alta|inmed/.test(pri) ? 0 : /med|sem/.test(pri) ? 1 : 2;
-
+  const colDisp = /urg|inmed/.test(pri) ? 0 : /alta|med|sem/.test(pri) ? 1 : 2;
   const totalFilas = Math.max(15, it.length);
   const rowH = 5.4;
   const yTablaInicio = y;
