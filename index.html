@@ -2329,18 +2329,18 @@ document.addEventListener('change', e => {
           const k = chks[0].dataset.k;
           if (!confirm(`¿Eliminar ${chks.length} registro(s) seleccionado(s)?`)) return;
           const ids = new Set(chks.map(c => c.dataset.id));
-          if (Array.isArray(DB[k])) {
-            DB[k] = DB[k].filter(r => !ids.has(String(r.cod ?? r.id ?? r.no ?? '')));
-          }
-          persist();
-          go();
-          toast(`✓ ${chks.length} registro(s) eliminado(s)`);
-        };
-      } else if (btnDel) {
-        btnDel.remove();
+        if (Array.isArray(DB[k])) {
+        const codsBorrados = new Set();
+        DB[k] = DB[k].filter((r, idx) => {
+        const rowId = typeof key === 'function' ? String(key(k, r)) : String(r.cod ?? r.id ?? r.no ?? idx);
+        const borrar = ids.has(rowId) || ids.has(String(idx));
+        if (borrar && r.cod) codsBorrados.add(r.cod);
+        return !borrar;
+        });
+        if (k === 'A' && codsBorrados.size && Array.isArray(DB.COT)) {
+        DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
+        }
       }
-    }, 10);
-  }
 });
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
