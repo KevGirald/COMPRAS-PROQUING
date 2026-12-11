@@ -2303,7 +2303,7 @@ stScroll.textContent = `
   }
 `;
 document.head.appendChild(stScroll);
-/* ---------- ACTUALIZAR BOTÓN ELIMINAR (🗑) AL INSTANTE AL MARCAR/DESMARCAR ---------- */
+/* ---------- ACTUALIZAR Y EJECUTAR BOTÓN ELIMINAR (🗑) AL INSTANTE ---------- */
 document.addEventListener('change', e => {
   if (e.target && e.target.matches('#m table input[type="checkbox"]')) {
     setTimeout(() => {
@@ -2322,6 +2322,20 @@ document.addEventListener('change', e => {
           ft.insertBefore(btnDel, ft.children[1] || null);
         }
         btnDel.textContent = `🗑 (${marcados.length})`;
+        btnDel.onclick = ev => {
+          ev.stopImmediatePropagation();
+          const chks = [...document.querySelectorAll('#m tbody input[data-a="chk"]:checked')];
+          if (!chks.length) return;
+          const k = chks[0].dataset.k;
+          if (!confirm(`¿Eliminar ${chks.length} registro(s) seleccionado(s)?`)) return;
+          const ids = new Set(chks.map(c => c.dataset.id));
+          if (Array.isArray(DB[k])) {
+            DB[k] = DB[k].filter(r => !ids.has(String(r.cod ?? r.id ?? r.no ?? '')));
+          }
+          persist();
+          go();
+          toast(`✓ ${chks.length} registro(s) eliminado(s)`);
+        };
       } else if (btnDel) {
         btnDel.remove();
       }
