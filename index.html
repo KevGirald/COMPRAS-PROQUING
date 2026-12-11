@@ -2485,11 +2485,12 @@ document.addEventListener('change', e => {
         }
       }
     });
-        if (e.target === selPv && actualizados > 0) {
+      if (e.target === selPv && actualizados > 0) {
       toast(`✓ Precios actualizados según cotización de ${selPv.options[selPv.selectedIndex]?.text || pvId} (${actualizados} ítem(s)).`);
     }
   }
 });
+};
 limpiarTablaArticulos();
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
