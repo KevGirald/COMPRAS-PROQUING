@@ -510,23 +510,25 @@ window.delCot = (id, cod) => {
   persist();
   abrirComparativo(cod);
 };
-    function abrirComparativo(codSel, pvsSel = null, soloComunes = false) {
+   function abrirComparativo(codSel, pvsSel = null, soloComunes = false, verArchivadas = false) {
   if (!DB.COT) DB.COT = [];
   if (!DB.A.length) return toast('Primero cree al menos un artículo.');
   const art = DB.A.find(a => a.cod === codSel) || DB.A[0];
   const fmtCOP = v => '$ ' + Math.round(v || 0).toLocaleString('es-CO');
 
-  const todosPvsIds = [...new Set([...DB.V.map(v => v.id), ...DB.COT.map(c => c.pv)])];
-  const activosSet = new Set(Array.isArray(pvsSel) ? pvsSel : todosPvsIds);
+  // Filtrar cotizaciones según estado (activas vs archivadas)
+  const cotsBase = DB.COT.filter(c => verArchivadas ? !!c.arch : !c.arch);
+  const todosPvsIds = [...new Set(cotsBase.map(c => c.pv))];
+  const activosSet = new Set(Array.isArray(pvsSel) ? pvsSel.filter(id => todosPvsIds.includes(id)) : todosPvsIds);
 
   // Contar cuántos proveedores seleccionados cotizaron cada código
   const conteoPorCod = {};
-  DB.COT.filter(c => activosSet.has(c.pv)).forEach(c => {
+  cotsBase.filter(c => activosSet.has(c.pv)).forEach(c => {
     if (!conteoPorCod[c.cod]) conteoPorCod[c.cod] = new Set();
     conteoPorCod[c.cod].add(c.pv);
   });
 
-  const todasCots = DB.COT.filter(c => activosSet.has(c.pv) && (!soloComunes || (conteoPorCod[c.cod] && conteoPorCod[c.cod].size >= 2))).map(c => {
+  const todasCots = cotsBase.filter(c => activosSet.has(c.pv) && (!soloComunes || (conteoPorCod[c.cod] && conteoPorCod[c.cod].size >= 2))).map(c => {
     const pvObj = DB.V.find(v => v.id === c.pv) || { id: c.pv, nom: c.pv };
     const artObj = DB.A.find(a => a.cod === c.cod) || { cod: c.cod, des: c.cod, und: 'UND' };
     const sub = nn(c.pu);
@@ -552,18 +554,20 @@ window.delCot = (id, cod) => {
   const optsArt = DB.A.map(a => `<option value="${E(a.cod)}" ${a.cod === art.cod ? 'selected' : ''}>${E(a.cod + ' · ' + a.des)}</option>`).join('');
   const optsPv = DB.V.map(v => `<option value="${E(v.id)}">${E(v.id + ' · ' + v.nom)}</option>`).join('');
 
-  const checksPvsHtml = todosPvsIds.map(id => {
+  const checksPvsHtml = todosPvsIds.length ? todosPvsIds.map(id => {
     const pvObj = DB.V.find(v => v.id === id) || { id, nom: id };
     const checked = activosSet.has(id) ? 'checked' : '';
-    const cnt = DB.COT.filter(c => c.pv === id).length;
+    const cnt = cotsBase.filter(c => c.pv === id).length;
     return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #cbd5e1;border-radius:16px;background:${checked ? '#e0f2fe' : '#f8fafc'};cursor:pointer;font-size:12px;font-weight:${checked ? '600' : '400'}">
       <input type="checkbox" class="cp-chk-pv" value="${E(id)}" ${checked}>
       <span>${E(id)} · ${E(pvObj.nom)} <small style="color:#64748b">(${cnt})</small></span>
     </label>`;
-  }).join('');
+  }).join('') : `<span style="font-size:12px;color:#64748b">No hay proveedores con cotizaciones ${verArchivadas ? 'archivadas' : 'activas'} en este momento.</span>`;
+
+  const totalArchivadas = DB.COT.filter(c => !!c.arch).length;
 
   const filasHtml = grupos.length ? grupos.map(g => {
-        const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
+    const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
       <td colspan="4" style="font-weight:700;color:#1b365d;padding:7px 8px">
         🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''})</span>
         <span style="margin-left:8px;font-size:11px;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:10px;font-weight:600">✎ Editar cotización</span>
@@ -596,7 +600,7 @@ window.delCot = (id, cod) => {
     return headerPv + rowsIt;
   }).join('') : `<tr><td colspan="9" class="em">No hay ítems que coincidan con el filtro seleccionado.</td></tr>`;
 
-  modal(`<h2>📊 Cuadro Comparativo por Proveedor</h2>
+  modal(`<h2>📊 Cuadro Comparativo por Proveedor ${verArchivadas ? '<span style="font-size:13px;background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px">📂 HISTORIAL ARCHIVADO</span>' : ''}</h2>
     <div class="fg" style="margin-bottom:10px">
       <div class="f1">Artículo a Cotizar<select id="cp-art">${optsArt}</select></div>
       <div class="f1">Cantidad<input id="cp-cant" type="number" min="1" value="1"></div>
@@ -610,11 +614,17 @@ window.delCot = (id, cod) => {
 
     <div style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">
-        <span style="font-size:12px;font-weight:700;color:#334155">🔍 Proveedores a comparar (${activosSet.size} de ${todosPvsIds.length}):</span>
-        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#0f172a;cursor:pointer;background:#fef3c7;padding:3px 9px;border-radius:12px;border:1px solid #fcd34d">
-          <input type="checkbox" id="cp-solo-com" ${soloComunes ? 'checked' : ''}>
-          <span>Mostrar solo ítems cotizados por 2 o más proveedores</span>
-        </label>
+        <span style="font-size:12px;font-weight:700;color:#334155">🔍 Proveedores con cotización (${activosSet.size} de ${todosPvsIds.length}):</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#0f172a;cursor:pointer;background:#fef3c7;padding:3px 9px;border-radius:12px;border:1px solid #fcd34d">
+            <input type="checkbox" id="cp-solo-com" ${soloComunes ? 'checked' : ''}>
+            <span>Solo ítems con 2+ proveedores</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#334155;cursor:pointer;background:#e2e8f0;padding:3px 9px;border-radius:12px">
+            <input type="checkbox" id="cp-ver-arch" ${verArchivadas ? 'checked' : ''}>
+            <span>📂 Ver archivadas (${totalArchivadas})</span>
+          </label>
+        </div>
         <div style="display:flex;gap:6px">
           <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-all">Marcar todos</button>
           <button type="button" class="b" style="padding:2px 8px;font-size:11px" id="cp-pv-none">Desmarcar todos</button>
@@ -627,6 +637,7 @@ window.delCot = (id, cod) => {
       <button class="b pri" id="cp-add">+ Agregar cotización</button>
       <button class="b" id="cp-xls">📥 Descargar Excel</button>
       <button class="b" id="cp-pdf">📄 Descargar Formato PDF</button>
+      <button class="b" id="cp-arch-btn" style="background:#f1f5f9;border-color:#94a3b8">${verArchivadas ? '♻️ Restaurar marcadas' : '📦 Archivar marcadas'}</button>
       <button class="b" data-a="x">Cerrar</button>
     </div>
     <div class="w"><table>
@@ -636,11 +647,28 @@ window.delCot = (id, cod) => {
 
   const leerSeleccionados = () => [...document.querySelectorAll('.cp-chk-pv:checked')].map(el => el.value);
   document.querySelectorAll('.cp-chk-pv').forEach(chk => {
-    chk.onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked);
+    chk.onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked, $('cp-ver-arch').checked);
   });
-  $('cp-solo-com').onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked);
-  $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds, $('cp-solo-com').checked);
-  $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, [], $('cp-solo-com').checked);
+  $('cp-solo-com').onchange = () => abrirComparativo($('cp-art').value, leerSeleccionados(), $('cp-solo-com').checked, $('cp-ver-arch').checked);
+  $('cp-ver-arch').onchange = () => abrirComparativo($('cp-art').value, null, $('cp-solo-com').checked, $('cp-ver-arch').checked);
+  $('cp-pv-all').onclick = () => abrirComparativo($('cp-art').value, todosPvsIds, $('cp-solo-com').checked, $('cp-ver-arch').checked);
+  $('cp-pv-none').onclick = () => abrirComparativo($('cp-art').value, [], $('cp-solo-com').checked, $('cp-ver-arch').checked);
+  $('cp-arch-btn').onclick = () => {
+const selPvs = leerSeleccionados();
+if (!selPvs.length) return toast('Marque al menos un proveedor para ' + (verArchivadas ? 'restaurar.' : 'archivar.'));
+const accion = verArchivadas ? 'restaurar' : 'archivar';
+if (!confirm(`¿Deseas ${accion} todas las cotizaciones de los ${selPvs.length} proveedor(es) marcados?`)) return;
+let movidas = 0;
+DB.COT.forEach(c => {
+if (selPvs.includes(c.pv) && (verArchivadas ? !!c.arch : !c.arch)) {
+c.arch = !verArchivadas;
+movidas++;
+}
+});
+persist();
+toast(`✓ ${movidas} cotización(es) ${verArchivadas ? 'restauradas a activas' : 'archivadas'}.`);
+abrirComparativo($('cp-art').value, null, $('cp-solo-com').checked, verArchivadas);
+};
 
   $('cp-add').onclick = () => {
     const cod = $('cp-art').value;
