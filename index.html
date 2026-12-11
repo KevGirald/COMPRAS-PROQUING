@@ -1821,8 +1821,8 @@ function abrirImportarCotPDF() {
     };
 
     $('cot-pdf-preview').innerHTML = `
-      <datalist id="dl-art-cpdf">${DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('')}</datalist>
-      <datalist id="dl-pv-cpdf">${(DB.V || []).map(v => `<option value="${E(v.nom)}" data-nit="${E(v.nit || '')}" data-tel="${E(v.tel || '')}" data-ciu="${E(v.ciu || 'Cali')}">`).join('')}</datalist>
+      <datalist id="dl-art-cpdf">${DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">`).join('')}</datalist>   
+      <datalist id="dl-pv-cpdf">${(DB.V || []).map(v => { const nomLimpio = (v.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim(); return `<option value="${E(nomLimpio)}">`; }).join('')}</datalist>
       <div class="fg" style="margin-bottom:10px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px;align-items:end">
         <div><label style="display:block;font-size:12px;margin-bottom:3px">Razón Social / Proveedor *</label><input id="cpdf-nom" list="dl-pv-cpdf" value="${E(nom)}" placeholder="Seleccione o escriba proveedor..." style="width:100%"></div>
         <div><label style="display:block;font-size:12px;margin-bottom:3px">NIT</label><input id="cpdf-nit" value="${E(nit)}" placeholder="Ej. 901401966-9" style="width:100%"></div>
@@ -1853,6 +1853,19 @@ function abrirImportarCotPDF() {
         if (p > 0) tot.value = Math.round(p * c * factor);
         else if (t > 0) pu.value = Math.round(t / (c * factor));
       };
+          $('cpdf-nom').oninput = function() {
+        const val = this.value.trim().toLowerCase();
+        if (!val) return;
+        const pv = (DB.V || []).find(v => {
+          const limpio = (v.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim().toLowerCase();
+          return limpio === val || (v.nom || '').trim().toLowerCase() === val;
+        });
+        if (pv) {
+          $('cpdf-nit').value = pv.nit || '';
+          $('cpdf-tel').value = pv.tel || '';
+          $('cpdf-ciu').value = pv.ciu || 'Cali';
+        }
+      };    
     };
 
     document.querySelectorAll('.cot-it-row').forEach(enlazarCalculos);
