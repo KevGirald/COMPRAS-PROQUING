@@ -2410,27 +2410,22 @@ setInterval(() => {
 }, 120);
 
 // 2. Limpiar información financiera en Artículos: mostrar precio/proveedor SOLO si tiene OC o Factura
-const _origGoCat = window.go;
-window.go = function() {
-  if (_origGoCat) _origGoCat.apply(this, arguments);
-  const tabActiva = document.querySelector('nav button.on')?.dataset?.id;
-  if (tabActiva !== 'A') return;
+const limpiarTablaArticulos = () => {
+  const titulo = document.querySelector('#m h2');
+  if (!titulo || !/Art[íi]culos/i.test(titulo.textContent)) return;
 
   const tabla = document.querySelector('#m table');
   if (!tabla) return;
 
-  // Detectar índices de columnas financieras en la cabecera de Artículos
   const ths = [...tabla.querySelectorAll('thead th')];
   const idxPu = ths.findIndex(th => /precio unit/i.test(th.textContent));
   const idxIva = ths.findIndex(th => /iva %/i.test(th.textContent));
   const idxPv = ths.findIndex(th => /proveedor/i.test(th.textContent));
   const idxTot = ths.findIndex(th => /precio con iva/i.test(th.textContent));
 
-  // Ocultar pie de totales del catálogo (tfoot) para que no sume precios referenciales
   const tfoot = tabla.querySelector('tfoot');
   if (tfoot) tfoot.style.display = 'none';
 
-  // Buscar compras reales (Órdenes de Compra o Facturas) por código de artículo
   const comprasReales = {};
   (DB.L || []).forEach(l => {
     if (!l.ar || !nn(l.pu)) return;
@@ -2452,7 +2447,6 @@ window.go = function() {
     };
   });
 
-  // Actualizar cada fila de Artículos: si no tiene OC ni Factura, deja "—" en precio y proveedor
   const fmtC = v => '$ ' + Math.round(v).toLocaleString('es-CO');
   tabla.querySelectorAll('tbody tr').forEach(tr => {
     const tds = tr.querySelectorAll('td');
@@ -2464,6 +2458,13 @@ window.go = function() {
     if (idxTot > -1 && tds[idxTot]) tds[idxTot].textContent = real ? fmtC(real.pu * (1 + real.iva)) : '—';
   });
 };
+
+const _origGoCat = window.go;
+window.go = function() {
+  if (_origGoCat) _origGoCat.apply(this, arguments);
+  limpiarTablaArticulos();
+};
+limpiarTablaArticulos();
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
 <div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
