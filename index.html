@@ -2303,6 +2303,33 @@ stScroll.textContent = `
   }
 `;
 document.head.appendChild(stScroll);
+/* ---------- ACTUALIZAR BOTÓN ELIMINAR (🗑) AL INSTANTE AL MARCAR/DESMARCAR ---------- */
+document.addEventListener('change', e => {
+  if (e.target && e.target.matches('#m table input[type="checkbox"]')) {
+    setTimeout(() => {
+      const marcados = [...document.querySelectorAll('#m tbody input[data-a="chk"]:checked')];
+      sel.clear();
+      marcados.forEach(c => { if (c.dataset.id) sel.add(c.dataset.id); });
+      const ft = document.querySelector('#m .ft');
+      if (!ft) return;
+      let btnDel = ft.querySelector('[data-a="del"]');
+      if (marcados.length > 0) {
+        if (!btnDel) {
+          btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'b dg';
+          btnDel.dataset.a = 'del';
+          btnDel.dataset.k = e.target.dataset.k || '';
+          btnDel.title = 'Eliminar seleccionados';
+          ft.insertBefore(btnDel, ft.children[1] || null);
+        }
+        btnDel.textContent = `🗑 (${marcados.length})`;
+      } else if (btnDel) {
+        btnDel.remove();
+      }
+    }, 10);
+  }
+});
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
 <div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
