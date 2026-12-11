@@ -2417,48 +2417,25 @@ const limpiarTablaArticulos = () => {
   const tabla = document.querySelector('#m table');
   if (!tabla) return;
 
-  const ths = [...tabla.querySelectorAll('thead th')];
-  const idxPu = ths.findIndex(th => /precio unit/i.test(th.textContent));
-  const idxIva = ths.findIndex(th => /iva %/i.test(th.textContent));
-  const idxPv = ths.findIndex(th => /proveedor/i.test(th.textContent));
-  const idxTot = ths.findIndex(th => /precio con iva/i.test(th.textContent));
-
   const tfoot = tabla.querySelector('tfoot');
   if (tfoot) tfoot.style.display = 'none';
 
-  const comprasReales = {};
-  (DB.L || []).forEach(l => {
-    if (!l.ar || !nn(l.pu)) return;
-    const oc = (DB.OC || []).find(o => o.no === l.oc || o.id === l.oc);
-    const pvObj = oc ? (DB.V || []).find(v => v.id === oc.pv) : null;
-    comprasReales[l.ar] = {
-      pu: nn(l.pu),
-      iva: nn(l.iva),
-      pv: pvObj ? (pvObj.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim() : ''
-    };
-  });
-  (DB.F || []).forEach(f => {
-    if (!f.ar || !nn(f.pu)) return;
-    const pvObj = (DB.V || []).find(v => v.id === f.pv);
-    comprasReales[f.ar] = {
-      pu: nn(f.pu),
-      iva: nn(f.iva),
-      pv: pvObj ? (pvObj.nom || '').split(/Tel[ée]fono|NIT|Dir|ORIGINAL|·/i)[0].trim() : ''
-    };
+  // Ocultar por completo las columnas financieras y de proveedor en el catálogo maestro
+  const ths = [...tabla.querySelectorAll('thead th')];
+  const ocultarCols = new Set();
+  ths.forEach((th, i) => {
+    if (/precio|iva|proveedor/i.test(th.textContent)) {
+      ocultarCols.add(i);
+      th.style.display = 'none';
+    }
   });
 
-  const fmtC = v => '$ ' + Math.round(v).toLocaleString('es-CO');
   tabla.querySelectorAll('tbody tr').forEach(tr => {
-    const tds = tr.querySelectorAll('td');
-    const cod = (tds[1]?.textContent || '').trim();
-    const real = comprasReales[cod];
-    if (idxPu > -1 && tds[idxPu]) tds[idxPu].textContent = real ? fmtC(real.pu) : '—';
-    if (idxIva > -1 && tds[idxIva]) tds[idxIva].textContent = real ? Math.round(real.iva * 100) + '%' : '—';
-    if (idxPv > -1 && tds[idxPv]) tds[idxPv].textContent = real && real.pv ? real.pv : '—';
-    if (idxTot > -1 && tds[idxTot]) tds[idxTot].textContent = real ? fmtC(real.pu * (1 + real.iva)) : '—';
+    [...tr.querySelectorAll('td')].forEach((td, i) => {
+      if (ocultarCols.has(i)) td.style.display = 'none';
+    });
   });
 };
-
 const _origGoCat = window.go;
 window.go = function() {
   if (_origGoCat) _origGoCat.apply(this, arguments);
