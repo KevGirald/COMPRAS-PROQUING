@@ -2308,8 +2308,6 @@ document.addEventListener('change', e => {
   if (e.target && e.target.matches('#m table input[type="checkbox"]')) {
     setTimeout(() => {
       const marcados = [...document.querySelectorAll('#m tbody input[data-a="chk"]:checked')];
-      sel.clear();
-      marcados.forEach(c => { if (c.dataset.id) sel.add(c.dataset.id); });
       const ft = document.querySelector('#m .ft');
       if (!ft) return;
       let btnDel = ft.querySelector('[data-a="del"]');
