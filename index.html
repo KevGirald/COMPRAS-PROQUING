@@ -563,12 +563,12 @@ window.delCot = (id, cod) => {
   }).join('');
 
   const filasHtml = grupos.length ? grupos.map(g => {
-    const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
+        const headerPv = `<tr style="background:#eef3f8;cursor:pointer" title="Haz clic para editar todos los ítems de este proveedor" onclick="editarCotizacionProveedor('${E(g.pv)}')">
       <td colspan="4" style="font-weight:700;color:#1b365d;padding:7px 8px">
         🏢 ${E(g.pv)} · ${E(g.pvNom)} <span style="font-weight:400;color:#555">(${g.items.length} ítem${g.items.length > 1 ? 's' : ''})</span>
         <span style="margin-left:8px;font-size:11px;background:#dbeafe;color:#1d4ed8;padding:2px 8px;border-radius:10px;font-weight:600">✎ Editar cotización</span>
       </td>
-      <td class="n" style="font-weight:700;color:#1b365d">Total paquete: ${fmtCOP(g.sumaTot)}</td>
+      <td colspan="3" class="n" style="font-weight:700;color:#1b365d">Total paquete: ${fmtCOP(g.sumaTot)}</td>
       <td colspan="2"></td>
     </tr>`;
     const rowsIt = g.items.map(c => {
@@ -780,9 +780,9 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
         pcell(d, px + wPv * 0.45, y, wPv * 0.55, rowH, c ? (fmtCOP(c.sub * qPv) + tagQ) : '—', { b: esMejor, s: 6.8, al: 'right' });
       }
 
-      const txtGanador = idxMejor === -1 ? '—' : totalesPv[idxMejor].pvNom.slice(0, 26).toUpperCase();
-      pcell(d, X + W - wGan, y, wGan, rowH, txtGanador, { b: cotizantesItem >= 2, s: 6.2, al: 'center' });
-      y += rowH;
+   const txtGanador = idxMejor === -1 ? '—' : totalesPv[idxMejor].pvNom.slice(0, 26).toUpperCase();
+   pcell(d, X + W - wGan, y, wGan, rowH, txtGanador, { b: cotizantesItem >= 2, s: 6.2, al: 'center' });
+   y += rowH;
     });
 
     if (y + 82 > 198) {
@@ -830,6 +830,22 @@ const resumenGanadores = totalesPv
 .filter(t => t.itemsGanados > 0)
 .map(t => `${t.pvNom}: ${t.itemsGanados} ítem(s) (${fmtCOP(t.totalOptimo)})`)
 .join('   |   ');
+ // Fila de Observaciones y Marcas por Proveedor
+ pcell(d, X, y, wDesc + wUnd + wCant, 12, 'OBSERVACIONES / MARCAS COTIZADAS', { b: 1, s: 8, al: 'center', ...GRIS });
+ for (let i = 0; i < nCols; i++) {
+   const px = X + wDesc + wUnd + wCant + i * wPv;
+   const g = cols[i];
+   const obsItems = g
+     ? g.items.filter(it => it.obs && !/^(PDF cargado|Editado|Cotización)\s+\d{4}-\d{2}-\d{2}$/i.test(it.obs.trim()))
+         .map(it => `${it.artDes.slice(0, 18)}: ${it.obs.replace(/^(PDF cargado|Editado|Cotización)\s+\d{4}-\d{2}-\d{2}\s*/i, '').trim()}`)
+         .filter(Boolean)
+         .join(' | ')
+     : '';
+   pcell(d, px, y, wPv, 12, obsItems || '—', { s: 6.8, top: 1 });
+ }
+ pcell(d, X + W - wGan, y, wGan, 12, '', { ...GRIS });
+ y += 12;
+ 
 const concl = `RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores}`;
 pcell(d, X, y, W, 16, concl, { b: 1, s: 8, top: 1 });
 
@@ -2078,20 +2094,25 @@ window.editarCotizacionProveedor = function(pvId) {
  const dto = nn(it.dto) > 0 ? nn(it.dto) : (mDto ? parseFloat(mDto[1].replace(',', '.')) : 0);
  const puBruto = nn(it.puBruto) > 0 ? nn(it.puBruto) : (mDto ? nn(mDto[2]) : nn(it.pu));
  const cant = Math.max(0.01, nn(it.cant) || 1);
- const totNeto = Math.round(cant * puBruto * (1 - dto / 100));
+     const totNeto = Math.round(cant * puBruto * (1 - dto / 100));
+    const obsLimpia = (it.obs || '')
+      .replace(/^(PDF cargado|Editado|Cotización)\s+\d{4}-\d{2}-\d{2}\s*/i, '')
+      .replace(/\(Dto\s+[\d.,]+%\s+sobre\s+\$?[\d.,]+\)/gi, '')
+      .trim();
 
     return `<div class="ln cot-ed-row" data-cot-id="${E(it.id)}">
       <input class="d" list="dl-art-edpv" placeholder="Descripción artículo *" value="${E(art.cod + ' · ' + art.des)}">
-      <input class="c-und" placeholder="Und" value="${E(art.und || 'UND')}" style="max-width:60px">
-      <input class="c-cant" type="number" min="0" step="any" placeholder="Cant." value="${cant}" style="max-width:65px">
-      <input class="c-pu" type="number" min="0" step="any" placeholder="Vr. Unit. *" value="${puBruto}" style="max-width:110px">
-      <input class="c-dto" type="number" min="0" max="100" step="any" placeholder="% Dto" value="${dto || ''}" style="max-width:65px" title="% Descuento">
-      <input class="c-tot" type="number" min="0" step="any" placeholder="0 Vr. Total" value="${totNeto}" style="max-width:115px">
-      <select class="c-iva" style="max-width:70px">
+      <input class="c-und" placeholder="Und" value="${E(art.und || 'UND')}" style="max-width:55px">
+      <input class="c-cant" type="number" min="0" step="any" placeholder="Cant." value="${cant}" style="max-width:60px">
+      <input class="c-pu" type="number" min="0" step="any" placeholder="Vr. Unit. *" value="${puBruto}" style="max-width:105px">
+      <input class="c-dto" type="number" min="0" max="100" step="any" placeholder="% Dto" value="${dto || ''}" style="max-width:60px" title="% Descuento">
+      <input class="c-tot" type="number" min="0" step="any" placeholder="0 Vr. Total" value="${totNeto}" style="max-width:110px">
+      <select class="c-iva" style="max-width:68px">
         <option value="0.19" ${nn(it.iva)===.19?'selected':''}>19%</option>
         <option value="0.05" ${nn(it.iva)===.05?'selected':''}>5%</option>
         <option value="0" ${!nn(it.iva)?'selected':''}>0%</option>
       </select>
+      <input class="c-obs" placeholder="Marca / Obs" value="${E(obsLimpia)}" style="max-width:125px">
       <button type="button" class="b dg" onclick="this.parentElement.remove()">✕</button>
     </div>`;
   };
@@ -2153,8 +2174,10 @@ window.editarCotizacionProveedor = function(pvId) {
         art = { cod: nid('A'), pv: pvId, des, tipo: 'Materiales', und, pu, iva, st: 'ACTIVO' };
         DB.A.push(art);
       }
+      const obsUsr = (row.querySelector('.c-obs')?.value || '').trim();
+      const notaDto = dto > 0 ? `(Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
+      const obsFinal = [obsUsr, notaDto].filter(Boolean).join(' ') || ('Editado ' + today());
 
-      const notaDto = dto > 0 ? ` (Dto ${dto}% sobre $${puBruto.toLocaleString('es-CO')})` : '';
       nuevasCots.push({
         id: row.dataset.cotId || ('COT-' + Date.now() + Math.floor(Math.random() * 999)),
         cod: art.cod,
@@ -2166,8 +2189,9 @@ window.editarCotizacionProveedor = function(pvId) {
         iva,
         ent: 'Inmediata',
         fp: 'Crédito 30d',
-        obs: 'Editado ' + today() + notaDto
+        obs: obsFinal
       });
+
     });
 
     // Reemplazar cotizaciones de este proveedor conservando las de los demás
