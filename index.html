@@ -2394,9 +2394,11 @@ document.addEventListener('change', e => {
   }
 });
 /* ---------- REEMPLAZAR BOTÓN "CERRAR" POR "✕" EN ROJO EN TODAS LAS VENTANAS ---------- */
-const mdCont = document.getElementById('md');
-if (mdCont) {
-  new MutationObserver(() => {
+const _origModalX = modal;
+modal = function() {
+  _origModalX.apply(this, arguments);
+  const mdCont = document.getElementById('md');
+  if (mdCont) {
     mdCont.querySelectorAll('button').forEach(btn => {
       if (btn.dataset.a === 'x' || btn.textContent.trim().toLowerCase() === 'cerrar') {
         btn.className = 'b dg';
@@ -2405,8 +2407,8 @@ if (mdCont) {
         btn.style.fontWeight = '700';
       }
     });
-  }).observe(mdCont, { childList: true, subtree: true });
-} 
+  }
+};
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
 <div id="login-box" style="position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:16px">
