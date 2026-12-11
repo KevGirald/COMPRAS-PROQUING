@@ -2446,7 +2446,50 @@ const _origGoCat = window.go;
 window.go = function() {
   if (_origGoCat) _origGoCat.apply(this, arguments);
   limpiarTablaArticulos();
-};
+/* ---------- AUTOCOMPLETAR PRECIOS DESDE COTIZACIONES AL ELEGIR PROVEEDOR EN OC ---------- */
+document.addEventListener('change', e => {
+  const mdCont = document.getElementById('md');
+  if (!mdCont || mdCont.style.display === 'none') return;
+  const titulo = mdCont.querySelector('h2')?.textContent || '';
+  if (!/[ÓO]rdenes de compra/i.test(titulo)) return;
+
+  // Detectar selector de proveedor dentro del formulario de OC
+  const selPv = [...mdCont.querySelectorAll('select')].find(s => [...s.options].some(o => /^PRV-/i.test(o.value)));
+  if (!selPv) return;
+  const pvId = selPv.value;
+
+  // Si cambió el proveedor o cambió el código de artículo en una línea, buscar su cotización
+  if (e.target === selPv || e.target.closest('.ln')) {
+    let actualizados = 0;
+    mdCont.querySelectorAll('.ln').forEach(ln => {
+      const selArt = ln.querySelector('select');
+      const codArt = selArt ? selArt.value : '';
+      if (!codArt) return;
+
+      // Buscar cotización activa (o más reciente) de este proveedor para este artículo
+      const cot = [...(DB.COT || [])].reverse().find(c => c.pv === pvId && c.cod === codArt && !c.arch)
+               || [...(DB.COT || [])].reverse().find(c => c.pv === pvId && c.cod === codArt);
+
+      if (cot && nn(cot.pu) > 0) {
+        const nums = ln.querySelectorAll('input[type="number"]');
+        const inpPu = nums[1] || nums[0]; // El segundo input numérico suele ser Precio Unitario
+        if (inpPu && (e.target === selPv || e.target === selArt)) {
+          inpPu.value = nn(cot.pu);
+          inpPu.dispatchEvent(new Event('input', { bubbles: true }));
+          actualizados++;
+        }
+        const selIva = [...ln.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === '0.19'));
+        if (selIva && cot.iva !== undefined) {
+          selIva.value = String(nn(cot.iva));
+          selIva.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    });
+        if (e.target === selPv && actualizados > 0) {
+      toast(`✓ Precios actualizados según cotización de ${selPv.options[selPv.selectedIndex]?.text || pvId} (${actualizados} ítem(s)).`);
+    }
+  }
+});
 limpiarTablaArticulos();
 </script>
 <link href="https://googleapis.com" rel="stylesheet">
