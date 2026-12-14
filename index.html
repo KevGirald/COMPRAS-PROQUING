@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<titAle>PROQUING SAS · Compras y presupuesto de obra</title>
+<title>PROQUING SAS · Compras y presupuesto de obra</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1b2326">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap">
@@ -179,7 +179,11 @@ return`<h2>Subir archivo plano</h2><div class="fm"><p>Acepta Excel (.xlsx) o CSV
 <div class="ac"><label><input type="radio" name="md" data-a="mode" data-id="mrg" ${S.mode!=='rep'?'checked':''}> Actualizar (combinar por identificador)</label><label><input type="radio" name="md" data-a="mode" data-id="rep" ${S.mode==='rep'?'checked':''}> Reemplazar las tablas del archivo</label></div>
 <div class="ac"><label>Si es CSV, tabla destino <select id="ct">${opts(KS.map(k=>[k,T[k].n]),S.ct)}</select></label><button class="b pri" data-a="pick">Elegir archivo…</button></div>${S.log.length?`<ul class="lg">${S.log.map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:''}</div>
 <h2>Descargar</h2><div class="fm"><div class="ac"><button class="b pri" data-a="xall">Excel completo (datos + calculados)</button><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xemp">Plantilla vacía</button></div></div>
-<h2>Empresa y parámetros</h2><div class="fm"><div class="fg">${ci('Nombre de la empresa','emp',d.emp)}${ci('NIT','nit',d.nit)}${ci('Dirección','dir',d.dir)}${ci('Teléfono','tel',d.tel)}${ci('Umbral de alerta del presupuesto (%)','um',Math.round(d.um*100))}</div></div>
+<h2>Empresa y parámetros</h2><div class="fm"><div class="fg">${ci('Nombre de la empresa','emp',d.emp)}${ci('NIT','nit',d.nit)}${ci('Dirección','dir',d.dir)}${ci('Teléfono','tel',d.tel)}${ci('Director / Ordena por defecto','ord',d.ord||'DIRECCIÓN DE PROYECTO')}${ci('Gerente / Aprueba OC','apr',d.apr||'GERENCIA GENERAL')}${ci('Umbral de alerta del presupuesto (%)','um',Math.round(d.um*100))}</div>
+<div class="ac" style="margin-top:10px">
+  <label class="b" style="cursor:pointer">✍️ Cargar firma digital (PNG/JPG)<input type="file" accept="image/*" hidden onchange="cargarFirmaDigital(this)"></label>
+  ${d.firma?`<img src="${d.firma}" style="height:36px;border:1px solid var(--line);border-radius:4px;background:#fff;padding:2px"><button type="button" class="b dg" onclick="DB.cfg.firma='';persist();go()">Quitar firma</button>`:'<small style="color:var(--mut)">Opcional: se estampará en el PDF de la Orden de Compra</small>'}
+</div></div>
 <h2>Zona de riesgo</h2><div class="fm"><button class="b dg" data-a="borrar">Borrar todos los datos</button></div>`}};
 function go(){$('t').textContent=DB.cfg.emp+' · Compras y presupuesto de obra';if(S.pr!=='TODOS'&&!DB.P.some(x=>x.id===S.pr))S.pr='TODOS';
 $('pr').innerHTML='<option value="TODOS">Todos los proyectos</option>'+DB.P.map(x=>`<option value="${E(x.id)}">${E(x.id+' · '+x.nom)}</option>`).join('');$('pr').value=S.pr;
@@ -391,6 +395,18 @@ window.blank = blank;
 window.go = go;
 window.toast = toast;
 window.guardarNube = () => {};
+window.cargarFirmaDigital = input => {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    DB.cfg.firma = ev.target.result;
+    persist();
+    go();
+    toast('✓ Firma digital guardada');
+  };
+  r.readAsDataURL(f);
+}; 
 // --- INGRESO MULTIPLE EN LOTE (PROVEEDORES, ARTICULOS Y REQUISICIONES) ---
 const _origGoLote = go;
 go = function() {
@@ -1627,7 +1643,12 @@ function drawOC(d, id, c) {
   box(X, y, W, 5, 'SE SOLICITA LA ENTREGA DE LOS PROTOCOLOS RESPECTIVOS, CADA VEZ QUE SE SUMINISTRE EL MATERIAL.', { b: 1, s: 6.8, al: 'left', fill: [253, 230, 226] });
   y += 5;
 
-  // 5. OBSERVACIONES Y ELABORADA POR
+    // 5. OBSERVACIONES Y ELABORADA POR
+  const usrActual = (document.getElementById('sv')?.textContent || '').replace(/👤|✓.*|\(.*\)|PROQUING S\.A\.S\.|CITY G&R S\.A\.S\.|·/g, '').trim();
+  const elaboroNom = (usrActual || 'COMPRAS PROQUING').toUpperCase();
+  const ordenaNom = (py.res || DB.cfg.ord || 'DIRECCIÓN DE PROYECTO').toUpperCase();
+  const apruebaNom = (DB.cfg.apr || 'GERENCIA GENERAL').toUpperCase();
+
   const txtCot = o.cot ? ` DE ACUERDO A COTIZACIÓN No. ${o.cot.toUpperCase()}` : (o.rq ? ` DE ACUERDO A REQUISICIÓN ${o.rq}` : '');
   const obsTexto = `FACTURAR A NOMBRE DE ${DB.cfg.emp || 'PROQUING SAS'}, ADJUNTO RUT. OC${txtCot}`;
   box(X, y, 110, 16, '', {});
@@ -1636,25 +1657,31 @@ function drawOC(d, id, c) {
 
   box(X + 110, y, 80, 16, '', {});
   d.setFont('helvetica', 'bold').setFontSize(7).text('Elaborada por:', X + 111.5, y + 3.5);
+  if (DB.cfg.firma) {
+    try { d.addImage(DB.cfg.firma, 'PNG', X + 142, y + 1.5, 28, 8.5); } catch (e) {}
+  }
   d.line(X + 135, y + 10.5, X + 178, y + 10.5);
   d.setFont('helvetica', 'normal').setFontSize(6.5).text('Firma', X + 156.5, y + 13, { align: 'center' });
-  d.setFont('helvetica', 'bold').setFontSize(7.5).text((o.sol || 'COMPRAS PROQUING').toUpperCase(), X + 156.5, y + 15.2, { align: 'center' });
+  d.setFont('helvetica', 'bold').setFontSize(7.2).text(elaboroNom, X + 156.5, y + 15.2, { align: 'center' });
   y += 16;
 
   // 6. CUADRO DE 4 FIRMAS (SOLICITÓ, COTIZÓ, ORDENA, APROBÓ)
   const wFirma = W / 4;
   const firmas = [
     ['SOLICITÓ', o.sol || ''],
-    ['COTIZÓ', 'COMPRAS PROQUING'],
-    ['ORDENA', 'DIRECCIÓN DE PROYECTO'],
-    ['APROBÓ', 'GERENCIA GENERAL']
+    ['COTIZÓ', elaboroNom],
+    ['ORDENA', ordenaNom],
+    ['APROBÓ', apruebaNom]
   ];
   firmas.forEach(([tit, nom], i) => {
     const fx = X + i * wFirma;
     box(fx, y, wFirma, 19, '', {});
     d.setFont('helvetica', 'bold').setFontSize(7.5).text(tit + ':', fx + wFirma / 2, y + 3.5, { align: 'center' });
+    if (tit === 'COTIZÓ' && DB.cfg.firma) {
+      try { d.addImage(DB.cfg.firma, 'PNG', fx + wFirma / 2 - 12, y + 4.2, 24, 7.8); } catch (e) {}
+    }
     d.line(fx + 5, y + 12.5, fx + wFirma - 5, y + 12.5);
-    d.setFont('helvetica', 'bold').setFontSize(6.5).text(nom.toUpperCase(), fx + wFirma / 2, y + 15.5, { align: 'center' });
+    d.setFont('helvetica', 'bold').setFontSize(6.5).text(nom, fx + wFirma / 2, y + 15.5, { align: 'center' });
     d.setFont('helvetica', 'normal').setFontSize(6.5).text('Nombre Completo', fx + wFirma / 2, y + 18.2, { align: 'center' });
   });
   y += 19;
