@@ -111,7 +111,7 @@ B:{n:'Presupuesto',s:'PresupuestoObra',key:r=>r.p+'|'+r.cod,kc:['p','cod'],rq:['
  x:[['Presupuesto',r=>nn(r.cant)*nn(r.vu),'m'],['Comprometido',(r,c)=>c.bc[r.p+'|'+r.cod]||0,'m'],['% ejec.',(r,c)=>{const a=nn(r.cant)*nn(r.vu);return a?(c.bc[r.p+'|'+r.cod]||0)/a:0},'b']]},
 V:{n:'Proveedores',s:'Proveedores',id:'id',pf:'PRV-',pd:3,kc:['id'],rq:['id','nom'],c:[['id','ID PROVEEDOR','t'],['nit','NIT','t'],['nom','RAZÓN SOCIAL','t'],['tipo','TIPO','s',['Materiales','Equipos y alquiler','Subcontratista','Servicios','Transporte']],['cont','PERSONA DE CONTACTO','t'],['tel','TELÉFONO','t'],['email','EMAIL','t'],['dir','DIRECCIÓN','t'],['ciu','CIUDAD','t'],['plazo','PLAZO PAGO (DÍAS)','n'],['banco','BANCO','t'],['cta','TIPO Y NO. DE CUENTA','t'],['st','STATUS','e',['ACTIVO','INACTIVO']]],x:[['Comprado (OC)',(r,c)=>c.vp[r.id]||0,'m']]},
 A:{n:'Artículos',s:'ArtProv',id:'cod',pf:'MAT-',pd:4,kc:['cod'],rq:['cod','des'],c:[['cod','CÓD. ARTÍCULO','t'],['pv','ID PROVEEDOR','r','V'],['des','DESCRIPCIÓN','t'],['tipo','TIPO','t'],['und','UNIDAD','t'],['pu','PRECIO UNIT. (SIN IVA)','m'],['iva','IVA %','i'],['st','STATUS','e',['ACTIVO','INACTIVO']]],x:[['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Precio con IVA',r=>nn(r.pu)*(1+nn(r.iva)),'m']]},
-OC:{n:'Órdenes de compra',s:'OrdenesCompra',id:'no',pf:'OC-',pd:4,kc:['no'],rq:['no','p','pv'],lines:1,pj:r=>r.p,c:[['no','NO. OC','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['pv','ID PROVEEDOR','r','V'],['rq','REQUISICIÓN','t'],['sol','SOLICITANTE','t'],['ent','FECHA ENTREGA','d'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Borrador','Emitida','Recibida parcial','Recibida','Cerrada','Anulada']]],
+OC:{n:'Órdenes de compra',s:'OrdenesCompra',id:'no',pf:'OC-',pd:4,kc:['no'],rq:['no','p','pv'],lines:1,pj:r=>r.p,c:[['no','NO. OC','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['pv','ID PROVEEDOR','r','V'],['rq','REQUISICIÓN','t'],['cot','COTIZACIÓN / CÓDIGO','t'],['sol','SOLICITANTE','t'],['ent','FECHA ENTREGA','d'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Borrador','Emitida','Recibida parcial','Recibida','Cerrada','Anulada']]],
  x:[['Proyecto',(r,c)=>c.pn[r.p]||'','t'],['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Subtotal',(r,c)=>c.ot[r.no].s,'m'],['IVA',(r,c)=>c.ot[r.no].i,'m'],['Total',(r,c)=>c.ot[r.no].t,'m'],['Facturado',(r,c)=>c.fo[r.no]||0,'q'],['Por facturar',(r,c)=>c.ot[r.no].t-(c.fo[r.no]||0),'q']]},
 L:{n:'Líneas de OC',s:'OCDetalle',key:r=>r.oc+'|'+r.cod+'|'+r.des,c:[['oc','NO. OC','t'],['cod','CÓD. ARTÍCULO','t'],['des','DESCRIPCIÓN','t'],['und','UNIDAD','t'],['part','ID PARTIDA','t'],['cant','CANTIDAD','n'],['pu','PRECIO UNIT.','m'],['iva','IVA %','i'],['rec','CANT. RECIBIDA','n']],x:[['SUBTOTAL',r=>nn(r.cant)*nn(r.pu),'m'],['VR. IVA',r=>nn(r.cant)*nn(r.pu)*nn(r.iva),'m'],['TOTAL',r=>nn(r.cant)*nn(r.pu)*(1+nn(r.iva)),'m'],['PENDIENTE',r=>nn(r.cant)-nn(r.rec),'n']]},
 F:{n:'Facturas',s:'Facturas',id:'id',pf:'FC-',pd:4,kc:['id'],rq:['id','oc'],pj:(r,c)=>(c.oc[r.oc]||{}).p,c:[['id','ID FACTURA','t'],['no','NO. FACTURA PROVEEDOR','t'],['f','FECHA EMISIÓN','d'],['oc','NO. OC','r','OC'],['ven','FECHA VENCE','d'],['sub','SUBTOTAL','m'],['iva','IVA','m'],['ret','RETENCIONES','m']],
@@ -751,10 +751,12 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
 
     let granTotalOptimo = 0;
 
-    listaArts.forEach(a => {
+        listaArts.forEach(a => {
       const descTxt = `${a.cod} · ${a.des}`;
-      const lineCount = Math.max(1, Math.ceil(descTxt.length / 34));
-      const rowH = Math.max(8, lineCount * 4.2 + 2);
+      d.setFont('helvetica', 'normal');
+      d.setFontSize(7.2);
+      const linesDesc = d.splitTextToSize(descTxt, wDesc - 4);
+      const rowH = Math.max(8, linesDesc.length * 3.6 + 2.8);
 
       if (y + rowH > 188) {
         d.addPage();
@@ -1428,40 +1430,217 @@ function pcell(d, x, y, w, h, txt, o = {}) {
 }
 
 function drawOC(d, id, c) {
-  const o = c.oc[id], pv = DB.V.find(v => v.id === o.pv) || {}, py = DB.P.find(p => p.id === o.p) || {}, ls = DB.L.filter(l => l.oc === id), t = c.ot[id], X = 14, W = 182;
-  const rqObj = DB.R.find(r => r.id === o.rq || r.oc === id) || {};
-  const rqCod = o.rq || rqObj.id || 'N/A';
-  docHead(d, 'OC', 'N.º ' + id);
-  d.setFont('helvetica', 'normal').setFontSize(10).setTextColor(0).text(d.splitTextToSize('El siguiente número debe figurar en toda la correspondencia, papeles de envío y facturas relacionadas:', 135), X, 35);
-  d.setFont('helvetica', 'bold').setFontSize(11.5).text('NÚMERO DE O/C: ' + id + '     |     REQUISICIÓN ASOCIADA: ' + rqCod, X, 46);
-  const bl = (x, h, a) => { d.setFont('helvetica', 'bold').setFontSize(11.5).text(h, x, 55); d.setFont('helvetica', 'normal').setFontSize(10.5); a.filter(Boolean).forEach((s, i) => d.text(String(s), x, 61 + i * 4.8)) };
-  bl(X, 'PARA:', [pv.nom || o.pv, pv.nit && 'NIT ' + pv.nit, pv.cont, pv.dir, pv.ciu, pv.tel && 'Tel. ' + pv.tel]);
-  bl(112, 'ENVIAR A:', [DB.cfg.emp, py.nom && 'Obra: ' + py.nom, py.ubi, o.sol && 'Recibe: ' + o.sol]);
-  let y = 92; const cw = new Array(27, 28, 34, 30, 33, 30), hd = ['FECHA DE O/C', 'REQUISICIÓN', 'SOLICITANTE', 'FECHA ENTREGA', 'PROYECTO', 'FORMA DE PAGO'], vl = [o.f, rqCod, o.sol, o.ent || 'Inmediata', py.nom || '', o.fp || 'Crédito 30d'];
-  let x = X; hd.forEach((h, i) => { pcell(d, x, y, cw[i], 8.5, h, { ...HD_GRIS, s: 8.5 }); pcell(d, x, y + 8.5, cw[i], 9.5, vl[i], { s: 10, al: 'center' }); x += cw[i] });
-  y += 23;
-  const cols = new Array(25, 14, 67, 32, 14, 30), ch = ['CANTIDAD', 'UND', 'DESCRIPCIÓN', 'PRECIO UNITARIO', 'IVA', 'VALOR TOTAL'];
-  const head = () => { let x = X; ch.forEach((h, i) => { pcell(d, x, y, cols[i], 8.5, h, HD_GRIS); x += cols[i] }); y += 8.5 };
-  head();
-  const n = Math.max(10, ls.length);
-  for (let i = 0; i < n; i++) {
-    const l = ls[i] || {}, des = l.des || '', L = d.splitTextToSize(des, cols[2] - 3), h = Math.max(8, L.length * 4 + 3.6);
-    if (y + h > 232) { d.addPage(); y = 20; head() }
-    const v = [l.cant != null ? String(l.cant) : '', l.und || '', des, l.pu != null ? mon(l.pu) : '', l.iva != null ? Math.round(nn(l.iva) * 100) + '%' : '', l.cant != null ? mon(nn(l.cant) * nn(l.pu)) : ''], al = ['center', 'center', 'left', 'right', 'center', 'right'];
-    let x = X; v.forEach((s, k) => { pcell(d, x, y, cols[k], h, s, { s: 11, al: al[k] }); x += cols[k] }); y += h;
-  }
-  if (y > 222) { d.addPage(); y = 20 }
-  [['SUBTOTAL', t.s, 0], ['IVA', t.i, 0], ['TOTAL', t.t, 1]].forEach(([a, b, bo], i) => { pcell(d, X + W - 78, y + i * 8, 46, 8, a, { ...HD_GRIS, al: 'right' }); pcell(d, X + W - 32, y + i * 8, 32, 8, mon(b), { b: bo, s: 11.5, al: 'right' }) });
-  y += 29;
-  d.setFont('helvetica', 'normal').setFontSize(9).setTextColor(0);
-  const nt = ['1. Envíe dos copias de su factura.', '2. Ingrese este pedido de acuerdo con los precios, condiciones y especificaciones mencionadas.', '3. Notifíquenos inmediatamente si no puede enviarlo como se especificó.', '4. Enviar correspondencia a:'];
-  let yy = y + 4; nt.forEach(s => { const L = d.splitTextToSize(s, 96); d.text(L, X, yy); yy += L.length * 3.6 + 1.2 });
-  d.setFont('helvetica', 'bold').text(DB.cfg.emp, X + 8, yy); d.setFont('helvetica', 'normal').text([DB.cfg.dir, DB.cfg.tel && 'Tel. ' + DB.cfg.tel].filter(Boolean), X + 8, yy + 4);
-  pcell(d, X + W - 76, y, 76, 32, 'AUTORIZACIÓN', { ...HD_GRIS, top: 1 });
-  d.setLineWidth(.25).line(X + W - 72, y + 25, X + W - 30, y + 25).line(X + W - 26, y + 25, X + W - 4, y + 25);
-  d.setFont('helvetica', 'normal').setFontSize(9.5).text('Autorizado por', X + W - 51, y + 29, { align: 'center' }).text('Fecha', X + W - 15, y + 29, { align: 'center' });
-}
+  const o = c.oc[id], pv = DB.V.find(v => v.id === o.pv) || {}, py = DB.P.find(p => p.id === o.p) || {}, ls = DB.L.filter(l => l.oc === id), t = c.ot[id];
+  const X = 10, W = 190;
+  let y = 10;
 
+  const box = (x, yy, w, h, txt = '', opt = {}) => {
+    if (opt.fill) {
+      d.setFillColor(...opt.fill);
+      d.rect(x, yy, w, h, 'FD');
+    } else {
+      d.setDrawColor(0);
+      d.setLineWidth(opt.lw || 0.25);
+      d.rect(x, yy, w, h);
+    }
+    if (txt === '' || txt == null) return;
+    const fs = opt.s || 8, lh = fs * 0.38;
+    d.setFont('helvetica', opt.b ? 'bold' : 'normal').setFontSize(fs).setTextColor(...(opt.txt || [0, 0, 0]));
+    const L = d.splitTextToSize(String(txt), w - 2.5);
+    const al = opt.al || 'center';
+    const tx = al === 'center' ? x + w / 2 : al === 'right' ? x + w - 1.5 : x + 1.5;
+    const y0 = opt.top ? yy + 2.2 + fs * 0.25 : yy + h / 2 + fs * 0.12 - (L.length - 1) * lh / 2;
+    d.text(L, tx, y0, { align: al });
+  };
+
+  // 1. ENCABEZADO OFICIAL PROQUING
+  box(X, y, 42, 18);
+  try { d.addImage(LOGO, 'JPEG', X + 4, y + 2, 34, 14); } catch (e) {}
+  box(X + 42, y, 98, 9, 'FORMATO', { b: 1, s: 10 });
+  box(X + 42, y + 9, 98, 9, 'ORDEN DE COMPRA', { b: 1, s: 11 });
+  const meta = [['CODIGO:', 'FO-CMP-02'], ['FECHA:', o.f || today()], ['VERSIÓN:', '01'], ['PAGINA:', '1 de 1']];
+  meta.forEach(([k, v], i) => {
+    box(X + 140, y + i * 4.5, 22, 4.5, k, { b: 1, s: 7, al: 'left' });
+    box(X + 162, y + i * 4.5, 28, 4.5, v, { s: 7, al: 'center' });
+  });
+  y += 20;
+
+  // 2. NÚMERO DE OC, FECHA Y DATOS DEL PROVEEDOR
+  const noClean = String(id).replace(/^OC-0*/i, 'No ');
+  box(X, y, 36, 5.5, 'ORDEN DE COMPRA N°', { b: 1, s: 7.5, al: 'left' });
+  box(X + 36, y, 154, 5.5, noClean, { b: 1, s: 9.5, al: 'center' });
+  y += 5.5;
+  box(X, y, 36, 5.5, 'FECHA:', { b: 1, s: 7.5, al: 'left' });
+  box(X + 36, y, 154, 5.5, o.f || '', { b: 1, s: 9, al: 'center' });
+  y += 5.5;
+
+  const provRows = [
+    ['PROVEEDOR:', pv.nom || o.pv || '', 'E-MAIL:', pv.email || ''],
+    ['NIT:', pv.nit || '', 'CIUDAD:', pv.ciu || ''],
+    ['CONTACTO:', pv.cont || '', 'TELÉFONO:', pv.tel || ''],
+    ['DIRECCIÓN:', pv.dir || '', 'FAX:', 'NO APLICA']
+  ];
+  provRows.forEach(([l1, v1, l2, v2]) => {
+    box(X, y, 36, 5, l1, { b: 1, s: 7.2, al: 'left' });
+    box(X + 36, y, 74, 5, v1, { b: l1 === 'PROVEEDOR:', s: 7.5, al: 'left' });
+    box(X + 110, y, 24, 5, l2, { b: 1, s: 7.2, al: 'left' });
+    box(X + 134, y, 56, 5, v2, { s: 7.5, al: 'left' });
+    y += 5;
+  });
+  y += 1.5;
+
+  // 3. TABLA DE ÍTEMS
+  const cw =;
+  const ch = ['ITEM', 'DESCRIPCIÓN', 'UNIDAD', 'CANTIDAD', 'VR. UNITARIO', 'SUBTOTAL'];
+  const drawHead = () => {
+    let cx_ = X;
+    ch.forEach((h, i) => {
+      box(cx_, y, cw[i], 6, h, { b: 1, s: 7.5, fill: [230, 232, 235] });
+      cx_ += cw[i];
+    });
+    y += 6;
+  };
+  drawHead();
+
+  const totalFilas = Math.max(13, ls.length);
+  for (let i = 0; i < totalFilas; i++) {
+    const l = ls[i];
+    const des = l ? (l.des || '') : '';
+    d.setFont('helvetica', 'normal').setFontSize(7.5);
+    const L = des ? d.splitTextToSize(des, cw[1] - 2.5) : [''];
+    const rowH = Math.max(5.2, L.length * 3.4 + 1.8);
+    if (y + rowH > 195) {
+      d.addPage();
+      y = 14;
+      drawHead();
+    }
+    const vals = l
+      ? [String(i + 1), des, l.und || 'UND', String(l.cant || ''), mon(l.pu), mon(nn(l.cant) * nn(l.pu))]
+      : [String(i + 1), '', '', '', '', ''];
+    const als = ['center', 'left', 'center', 'center', 'right', 'right'];
+    let cx_ = X;
+    vals.forEach((val, k) => {
+      box(cx_, y, cw[k], rowH, val, { s: 7.5, al: als[k] });
+      cx_ += cw[k];
+    });
+    y += rowH;
+  }
+
+  // 4. OBRA / SITIO ENTREGA Y BLOQUE DE TOTALES
+  const subTot = t.s || 0;
+  const ivaTot = t.i || 0;
+  const granTot = t.t || 0;
+  const izqMeta = [
+    ['Código de Obra:', (py.nom || py.id || '').toUpperCase()],
+    ['Fecha de entrega:', o.ent ? o.ent : 'DE ACUERDO A PROGRAMACIÓN'],
+    ['Sitio entrega:', (py.ubi || 'SEGÚN INDICACIÓN EN OBRA').toUpperCase()]
+  ];
+  const derTot = [
+    ['SUBTOTAL:', mon(subTot), 0],
+    ['DESCUENTO:', '$ -', 0],
+    ['IVA 19%:', mon(ivaTot), 0],
+    ['TOTAL:', mon(granTot), 1]
+  ];
+  const hBloque = 21;
+  izqMeta.forEach(([k, v], i) => {
+    box(X, y + i * 7, 36, 7, k, { b: 1, s: 7.5, al: 'left' });
+    box(X + 36, y + i * 7, 102, 7, v, { s: 7.5, al: 'left' });
+  });
+  derTot.forEach(([k, v, negrita], i) => {
+    box(X + 138, y + i * 5.25, 26, 5.25, k, { b: 1, s: 7.5, al: 'right', fill: negrita ? [230, 232, 235] : null });
+    box(X + 164, y + i * 5.25, 26, 5.25, v, { b: negrita, s: negrita ? 8.2 : 7.5, al: 'right', fill: negrita ? [230, 232, 235] : null });
+  });
+  y += hBloque;
+
+  box(X, y, W, 5, 'SE SOLICITA LA ENTREGA DE LOS PROTOCOLOS RESPECTIVOS, CADA VEZ QUE SE SUMINISTRE EL MATERIAL.', { b: 1, s: 6.8, al: 'left', fill: [253, 230, 226] });
+  y += 5;
+
+  // 5. OBSERVACIONES Y ELABORADA POR
+  const txtCot = o.cot ? ` DE ACUERDO A COTIZACIÓN No. ${o.cot.toUpperCase()}` : (o.rq ? ` DE ACUERDO A REQUISICIÓN ${o.rq}` : '');
+  const obsTexto = `FACTURAR A NOMBRE DE ${DB.cfg.emp || 'PROQUING SAS'}, ADJUNTO RUT. OC${txtCot}`;
+  box(X, y, 110, 16, '', {});
+  d.setFont('helvetica', 'bold').setFontSize(7).text('Observaciones:', X + 1.5, y + 3.5);
+  d.setFont('helvetica', 'bold').setFontSize(8).text(d.splitTextToSize(obsTexto, 106), X + 1.5, y + 8);
+
+  box(X + 110, y, 80, 16, '', {});
+  d.setFont('helvetica', 'bold').setFontSize(7).text('Elaborada por:', X + 111.5, y + 3.5);
+  d.line(X + 135, y + 10.5, X + 178, y + 10.5);
+  d.setFont('helvetica', 'normal').setFontSize(6.5).text('Firma', X + 156.5, y + 13, { align: 'center' });
+  d.setFont('helvetica', 'bold').setFontSize(7.5).text((o.sol || 'COMPRAS PROQUING').toUpperCase(), X + 156.5, y + 15.2, { align: 'center' });
+  y += 16;
+
+  // 6. CUADRO DE 4 FIRMAS (SOLICITÓ, COTIZÓ, ORDENA, APROBÓ)
+  const wFirma = W / 4;
+  const firmas = [
+    ['SOLICITÓ', o.sol || ''],
+    ['COTIZÓ', 'COMPRAS PROQUING'],
+    ['ORDENA', 'DIRECCIÓN DE PROYECTO'],
+    ['APROBÓ', 'GERENCIA GENERAL']
+  ];
+  firmas.forEach(([tit, nom], i) => {
+    const fx = X + i * wFirma;
+    box(fx, y, wFirma, 19, '', {});
+    d.setFont('helvetica', 'bold').setFontSize(7.5).text(tit + ':', fx + wFirma / 2, y + 3.5, { align: 'center' });
+    d.line(fx + 5, y + 12.5, fx + wFirma - 5, y + 12.5);
+    d.setFont('helvetica', 'bold').setFontSize(6.5).text(nom.toUpperCase(), fx + wFirma / 2, y + 15.5, { align: 'center' });
+    d.setFont('helvetica', 'normal').setFontSize(6.5).text('Nombre Completo', fx + wFirma / 2, y + 18.2, { align: 'center' });
+  });
+  y += 19;
+
+  box(X, y, W, 5.5, 'Nos reservamos el derecho de rechazo parcial o total de este pedido en caso de que la mercancía o el servicio no llene las especificaciones requeridas y/o entrega sea extemporánea en su destino final.', { s: 6.2, al: 'left' });
+  y += 5.5;
+
+  // 7. PARA USO EXCLUSIVO DE LA EMPRESA (RECEPCIÓN + EVALUACIÓN PROVEEDORES)
+  box(X, y, W, 5, 'PARA USO EXCLUSIVO DE LA EMPRESA', { b: 1, s: 7.5, fill: [230, 232, 235] });
+  y += 5;
+  box(X, y, W, 4.5, 'RECEPCIÓN DEL PEDIDO', { b: 1, s: 7.2 });
+  y += 4.5;
+
+  const hEval = 34;
+  // Izquierda: Recepción
+  box(X, y, 76, hEval, '', {});
+  d.setFont('helvetica', 'bold').setFontSize(6.8);
+  d.text('Fecha recepción:', X + 1.5, y + 3.5);
+  d.text('Recibido por:', X + 1.5, y + 8);
+  d.line(X + 6, y + 21, X + 52, y + 21);
+  d.text('Firma: ________________________', X + 6, y + 24);
+  d.text('C.C.', X + 28, y + 27);
+  d.text('Observaciones de recibo o rechazo:', X + 1.5, y + 30.5);
+
+  // Derecha: Criterios de Evaluación
+  const ex = X + 76, ew = W - 76;
+  box(ex, y, ew - 20, 5, 'CRITERIOS DE EVALUACION DEL DESEMPEÑO DE PROVEEDORES MATERIALES Y EQUIPOS', { b: 1, s: 6 });
+  box(ex + ew - 20, y, 20, 5, 'CALIFICACION', { b: 1, s: 6 });
+  box(ex + ew - 20, y + 5, 20, hEval - 5, '', {});
+
+  const crit = [
+    ['Precio', '>Valor del Mercado (1)', '= Valor del Mercado (3)', '<Valor del Mercado (5)'],
+    ['Cumplimiento en Tiempos\nde Entrega', 'Demora > 6 días (1)', 'En el tiempo 1-6 días (3)', 'Entrega inmediata (5)'],
+    ['Calidad en el servicio,\nentrega de cantidades', 'Incompleto / tardío (1)', 'Solución a tiempo (3)', 'Completo e inmediato (5)'],
+    ['Calidad del producto,\nespecificaciones', 'Devolución por calidad (1)', 'Dentro de requisitos (3)', 'Cumple exactamente (5)']
+  ];
+  const rh = (hEval - 5) / 4;
+  const cwEv = [30, 21.3, 21.3, 21.4];
+  crit.forEach((row, rIdx) => {
+    let cx_ = ex;
+    row.forEach((txt, cIdx) => {
+      box(cx_, y + 5 + rIdx * rh, cwEv[cIdx], rh, txt, { s: 5.5, b: cIdx === 0 });
+      cx_ += cwEv[cIdx];
+    });
+  });
+  y += hEval;
+
+  // 8. INFORMACIÓN TRIBUTARIA AL PIE
+  box(X, y, W, 4.5, 'INFORMACIÓN TRIBUTARIA', { b: 1, s: 7, fill: [230, 232, 235] });
+  y += 4.5;
+  box(X, y, 95, 5, 'Grandes contribuyentes:   SI [   ]     NO [ X ]', { s: 6.8, al: 'left' });
+  box(X + 95, y, W - 95, 5, 'Tarifa industria y comercio:   NO', { s: 6.8, al: 'left' });
+  y += 5;
+  box(X, y, 95, 5, 'Código de la Actividad Económica:   4610', { s: 6.8, al: 'left' });
+  box(X + 95, y, W - 95, 5, 'Régimen de ventas:   Común [ X ]     Simplificado [   ]', { s: 6.8, al: 'left' });
+  y += 5;
+  box(X, y, W, 5, '1. Para agilizar el trámite de su cuenta deberá anexar fotocopia de la orden de compra a la factura o cuenta de cobro.', { s: 6.8, al: 'left' });
+}
 async function pdfOC(ids) {
   const d = new window.jspdf.jsPDF(), c = cx(); let first = 1;
   ids.forEach(id => { if (!c.oc[id]) return; if (!first) d.addPage(); first = 0; drawOC(d, id, c) });
