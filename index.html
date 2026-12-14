@@ -3249,26 +3249,68 @@ onAuthStateChanged(auth, (user) => {
           setTimeout(() => { bloqueador = false; }, 1500);
         }
       };
-      onSnapshot(docRef, (snapshot) => {
-        if (!bloqueador) {
-          const data = snapshot.exists() ? snapshot.data() : { cfg: { emp: empActiva.nombre } };
-          Object.assign(window.DB, window.blank(), data);
-          if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
-            window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
+              const docMaestrosRef = doc(db, "compras", "maestros_compartidos");
+        const ordenarCat = () => {
+          if (Array.isArray(window.DB.A)) {
+            window.DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
           }
-          try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
-          const mdEl = document.getElementById('md');
-          const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
-          if (!hayModalAbierto) {
-            window.go();
-            if (esLimitado) {
-              const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
-              if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
+          if (Array.isArray(window.DB.V)) {
+            window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+          }
+        };
+
+        let cacheMaestros = { A: [], V: [] };
+        onSnapshot(docMaestrosRef, (mSnap) => {
+          if (mSnap.exists()) {
+            const mData = mSnap.data();
+            if (Array.isArray(mData.A)) cacheMaestros.A = mData.A;
+            if (Array.isArray(mData.V)) cacheMaestros.V = mData.V;
+            if (!bloqueador && window.DB) {
+              if (cacheMaestros.A.length) window.DB.A = JSON.parse(JSON.stringify(cacheMaestros.A));
+              if (cacheMaestros.V.length) window.DB.V = JSON.parse(JSON.stringify(cacheMaestros.V));
+              ordenarCat();
+              try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+              const mdEl = document.getElementById('md');
+              const hayModal = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
+              if (!hayModal) window.go();
             }
           }
-          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <b>${empActiva.nombre}</b>`;
-        }
-      });
+        });
+
+        onSnapshot(docRef, (snapshot) => {
+          if (!bloqueador) {
+            const data = snapshot.exists() ? snapshot.data() : { cfg: { emp: empActiva.nombre } };
+            Object.assign(window.DB, window.blank(), data);
+            if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
+              window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
+            }
+
+            // Fusionar siempre con el catálogo compartido (para que City y Proquing tengan exactamente los mismos Artículos y Proveedores)
+            if (cacheMaestros.A.length) {
+              const mapA = new Map(cacheMaestros.A.map(x => [String(x.cod || '').toUpperCase(), x]));
+              (window.DB.A || []).forEach(a => { const k = String(a.cod || '').toUpperCase(); if (k && !mapA.has(k)) mapA.set(k, a); });
+              window.DB.A = Array.from(mapA.values());
+            }
+            if (cacheMaestros.V.length) {
+              const mapV = new Map(cacheMaestros.V.map(x => [String(x.id || '').toUpperCase(), x]));
+              (window.DB.V || []).forEach(v => { const k = String(v.id || '').toUpperCase(); if (k && !mapV.has(k)) mapV.set(k, v); });
+              window.DB.V = Array.from(mapV.values());
+            }
+            ordenarCat();
+
+            try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+            const mdEl = document.getElementById('md');
+            const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
+            if (!hayModalAbierto) {
+              window.go();
+              if (esLimitado) {
+                const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
+                if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
+              }
+            }
+            document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong>`;
+          }
+        });
     }
   } else {
     document.getElementById('login-box').style.display = 'flex';
@@ -3279,6 +3321,11 @@ window.guardarNube = async function() {
   bloqueador = true;
   try {
     await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
+            ordenarCat();
+        await setDoc(doc(db, "compras", "maestros_compartidos"), {
+          A: JSON.parse(JSON.stringify(window.DB.A || [])),
+          V: JSON.parse(JSON.stringify(window.DB.V || []))
+        });
     document.getElementById('sv').textContent = `✓ Guardado en ${empActiva.nombre}`;
   } catch (e) {
     console.error("Error Firestore:", e);
@@ -3779,114 +3826,47 @@ window.importarCotizacionDesdeIA = function() {
     }
   };
 
-  // 2. LIMPIAR EL TEXTO REPETIDO "(✓ Guardado en...)" EN LA BARRA SUPERIOR
-  const limpiarEstadoGuardado = () => {
-    const sv = document.getElementById('sv');
-    if (!sv) return;
-    const partes = sv.textContent.split('·').map(s => s.trim());
-    if (partes.length >= 2) {
-      const emp = partes[1].split('(')[0].trim();
-      const ultMatch = sv.textContent.match(/\([^()]*\)(?=[^()]*$)/);
-      const limpio = `${partes[0]} · ${emp}${ultMatch ? ' ' + ultMatch[0] : ''}`;
-      if (sv.textContent !== limpio) sv.textContent = limpio;
+  <script>
+(() => {
+  let LOGO_PROQUING = '';
+  let LOGO_CITY = '';
+
+  const imgCity = new Image();
+  imgCity.crossOrigin = 'anonymous';
+  imgCity.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = imgCity.naturalWidth;
+    cv.height = imgCity.naturalHeight;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(imgCity, 0, 0);
+    LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
+    window.aplicarLogoEmpresa();
+  };
+  imgCity.src = 'logo-city.png?v=' + Date.now();
+
+  window.esEmpresaCity = function() {
+    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
+    const sel = Array.from(document.querySelectorAll('header select')).map(s => s.selectedOptions[0]?.textContent || '').join(' ').toUpperCase();
+    return h1.includes('CITY') || sel.includes('CITY');
+  };
+
+  window.aplicarLogoEmpresa = function() {
+    const headerImg = document.querySelector('header img');
+    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city')) {
+      LOGO_PROQUING = headerImg.src;
+    }
+    const city = esEmpresaCity();
+    if (headerImg) {
+      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
+      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
     }
   };
 
-  // 3. COMPARTIR EXACTAMENTE LOS MISMOS ARTÍCULOS Y PROVEEDORES EN EL MISMO ORDEN
-  const ordenarMaestros = () => {
-    if (!window.DB) return;
-    if (Array.isArray(DB.A)) {
-      DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
-    }
-    if (Array.isArray(DB.V)) {
-      DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
-    }
-  };
-
-  let maestros = { A: [], V: [] };
-  let inicializado = false;
-
-  const sincronizarConNube = (subirDesdeActual = false) => {
-    if (!window.DB) return;
-    if (!Array.isArray(DB.A)) DB.A = [];
-    if (!Array.isArray(DB.V)) DB.V = [];
-
-    // Fusionar por código/id manteniendo los datos más recientes
-    const mapA = new Map(maestros.A.map(x => [String(x.cod || '').trim().toUpperCase(), x]));
-    const mapV = new Map(maestros.V.map(x => [String(x.id || '').trim().toUpperCase(), x]));
-
-    let cambioNube = false;
-    DB.A.forEach(a => {
-      const k = String(a.cod || '').trim().toUpperCase();
-      if (k && (!mapA.has(k) || subirDesdeActual)) { mapA.set(k, JSON.parse(JSON.stringify(a))); cambioNube = true; }
-    });
-    DB.V.forEach(v => {
-      const k = String(v.id || '').trim().toUpperCase();
-      if (k && (!mapV.has(k) || subirDesdeActual)) { mapV.set(k, JSON.parse(JSON.stringify(v))); cambioNube = true; }
-    });
-
-    const nuevaA = Array.from(mapA.values());
-    const nuevaV = Array.from(mapV.values());
-    const cambioLocal = nuevaA.length !== DB.A.length || nuevaV.length !== DB.V.length;
-
-    DB.A = nuevaA;
-    DB.V = nuevaV;
-    ordenarMaestros();
-
-    maestros.A = JSON.parse(JSON.stringify(DB.A));
-    maestros.V = JSON.parse(JSON.stringify(DB.V));
-
-    if (cambioNube || subirDesdeActual) {
-      try {
-        if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
-        else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros);
-      } catch (e) {}
-    }
-
-    if (cambioLocal && typeof window.go === 'function') window.go();
-    limpiarEstadoGuardado();
-  };
-
-  // Escuchar cambios en Firebase una sola vez
-  const initFirebase = setInterval(() => {
-    if (window.firebase && firebase.database) {
-      clearInterval(initFirebase);
-      firebase.database().ref('maestros_compartidos').on('value', snap => {
-        const val = snap.val();
-        if (val) {
-          if (Array.isArray(val.A)) maestros.A = val.A;
-          if (Array.isArray(val.V)) maestros.V = val.V;
-        }
-        sincronizarConNube(false);
-        inicializado = true;
-      });
-    } else if (window.firebase && firebase.firestore) {
-      clearInterval(initFirebase);
-      firebase.firestore().collection('config_global').doc('maestros_compartidos').onSnapshot(doc => {
-        const val = doc.data();
-        if (val) {
-          if (Array.isArray(val.A)) maestros.A = val.A;
-          if (Array.isArray(val.V)) maestros.V = val.V;
-        }
-        sincronizarConNube(false);
-        inicializado = true;
-      });
-    }
-  }, 500);
-
-  // Al cambiar de empresa en el desplegable
   document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) {
-      setTimeout(() => {
-        aplicarLogoEmpresa();
-        sincronizarConNube(false);
-        limpiarEstadoGuardado();
-      }, 300);
-    }
+    if (e.target && e.target.closest('header')) setTimeout(aplicarLogoEmpresa, 250);
   });
-
-  // Limpiar localStorage antiguo que tenía los 60 artículos viejos
-  localStorage.removeItem('proquing_maestros_compartidos_v1');
 
   window.addEventListener('load', () => {
     aplicarLogoEmpresa();
@@ -3899,18 +3879,6 @@ window.importarCotizacionDesdeIA = function() {
         return origAddImage.call(this, imgData, ...rest);
       };
       window.jspdf.jsPDF.API._cityPatched = true;
-    }
-
-    // Hook limpio en persist() sin llamar de vuelta a persist()
-    if (typeof window.persist === 'function' && !window.persist._v2) {
-      const origPersist = window.persist;
-      window.persist = function(...args) {
-        const res = origPersist.apply(this, args);
-        if (inicializado) sincronizarConNube(true);
-        setTimeout(limpiarEstadoGuardado, 50);
-        return res;
-      };
-      window.persist._v2 = true;
     }
   });
 })();
