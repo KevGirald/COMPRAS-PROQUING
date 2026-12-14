@@ -408,25 +408,43 @@ window.cargarFirmaDigital = input => {
   r.readAsDataURL(f);
 };
 // --- SISTEMA DE FIRMAS REMOTAS Y TÁCTILES POR LINK ---
+window.enviarFirmaWhatsApp = function(ocId, rol, nom) {
+  const o = DB.OC.find(x => x.no === ocId) || {};
+  const py = DB.P.find(p => p.id === o.p) || {};
+  const baseUrl = location.origin + location.pathname;
+  const link = `${baseUrl}?firmar=${encodeURIComponent(ocId)}&rol=${rol}`;
+  const tit = rol === 'ord' ? 'Vo.Bo.' : 'APROBACIÓN';
+  const texto = `Hola ${nom}, por favor revisa y registra tu ${tit} en la Orden de Compra *${ocId}* (${py.nom || 'Proquing'}) en el siguiente enlace:\n${link}`;
+  window.open('https://whatsapp.com' + encodeURIComponent(texto), '_blank', 'noopener');
+};
+
 window.abrirModalFirmasOC = function(ocId) {
   const o = DB.OC.find(x => x.no === ocId);
   if (!o) return toast('Orden no encontrada');
   const py = DB.P.find(p => p.id === o.p) || {};
   const baseUrl = location.origin + location.pathname;
 
+  // Si la OC está asociada a una requisición que ya tiene firma de solicitante, heredarla automáticamente
+  if (!o.firma_sol && o.rq) {
+    const req = DB.R.find(r => r.id === o.rq);
+    if (req && req.firma_sol) { o.firma_sol = req.firma_sol; persist(); }
+  }
+
   const roles = [
-    { k: 'sol', tit: 'SOLICITÓ', nom: o.sol || 'Solicitante', firma: o.firma_sol },
-    { k: 'ord', tit: 'ORDENA', nom: o.nom_ord || py.res || DB.cfg.ord || 'Director de Proyecto', firma: o.firma_ord },
+    { k: 'ord', tit: 'Vo.Bo.', nom: o.nom_ord || py.res || DB.cfg.ord || 'Director de Proyecto', firma: o.firma_ord },
     { k: 'apr', tit: 'APROBÓ', nom: o.nom_apr || DB.cfg.apr || 'Gerencia General', firma: o.firma_apr }
   ];
 
   const html = `
     <h2>✍️ Gestión de Firmas · ${E(ocId)}</h2>
-    <p style="color:var(--mut);font-size:13px;margin-bottom:12px">Envía el enlace por WhatsApp o ábrelo en el celular para dibujar la firma con el dedo:</p>
+    <div style="background:#f1f5f9;padding:8px 10px;border-radius:6px;font-size:12.5px;margin-bottom:10px">
+      <strong>SOLICITÓ (${E(o.sol || 'Sin solicitante')}):</strong>
+      ${o.firma_sol ? '<span style="color:#15803d;font-weight:700">✅ Firma heredada de Requisición</span>' : '<span style="color:#64748b">Sin firma adjunta en requisición</span>'}
+    </div>
+    <p style="color:var(--mut);font-size:13px;margin-bottom:10px">Envía el enlace por WhatsApp o ábrelo en el celular para firmar con el dedo:</p>
     <div style="display:grid;gap:10px">
       ${roles.map(r => {
         const link = `${baseUrl}?firmar=${encodeURIComponent(ocId)}&rol=${r.k}`;
-        const msgWa = encodeURIComponent(`Hola ${r.nom}, por favor revisa y firma la Orden de Compra *${ocId}* (${py.nom || 'Proquing'}) en el siguiente enlace:\n${link}`);
         return `
           <div style="border:1px solid var(--line);border-radius:8px;padding:10px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
             <div>
@@ -435,7 +453,9 @@ window.abrirModalFirmasOC = function(ocId) {
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="b" onclick="navigator.clipboard.writeText('${link}');toast('✓ Enlace copiado')">📋 Copiar link</button>
-              <a class="b" href="https://whatsapp.com{msgWa}" target="_blank" rel="noopener" style="text-decoration:none;background:#25D366;color:#fff;border-color:#25D366;display:inline-flex;align-items:center;gap:5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.625.846 5.059 2.284 7.034L.79 23.486l4.614-1.466A11.944 11.944 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818c-2.16 0-4.167-.698-5.798-1.882l-3.23 1.026 1.045-3.13A9.776 9.776 0 012.182 12c0-5.422 4.396-9.818 9.818-9.818 5.422 0 9.818 4.396 9.818 9.818 0 5.422-4.396 9.818-9.818 9.818z"/></svg> WhatsApp</a>
+              <button type="button" class="b" style="background:#25D366;color:#fff;border-color:#25D366;display:inline-flex;align-items:center;gap:5px" onclick="enviarFirmaWhatsApp('${E(ocId)}','${r.k}','${E(r.nom)}')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.625.846 5.059 2.284 7.034L.79 23.486l4.614-1.466A11.944 11.944 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.818c-2.16 0-4.167-.698-5.798-1.882l-3.23 1.026 1.045-3.13A9.776 9.776 0 012.182 12c0-5.422 4.396-9.818 9.818-9.818 5.422 0 9.818 4.396 9.818 9.818 0 5.422-4.396 9.818-9.818 9.818z"/></svg> WhatsApp
+              </button>
               <button type="button" class="b" onclick="abrirPadFirma('${E(ocId)}','${r.k}')">✍️ Firmar aquí</button>
             </div>
           </div>`;
@@ -458,18 +478,18 @@ window.abrirPadFirma = function(ocId, rol) {
   const ls = DB.L.filter(l => l.oc === ocId);
   const tot = ls.reduce((s, l) => s + nn(l.cant) * nn(l.pu) * (1 + (l.iva != null ? nn(l.iva) : 0.19)), 0);
 
-  const titulos = { sol: 'SOLICITÓ', ord: 'ORDENA', apr: 'APROBÓ' };
-  const defNom = rol === 'sol' ? (o.sol || '') : rol === 'ord' ? (o.nom_ord || py.res || DB.cfg.ord || '') : (o.nom_apr || DB.cfg.apr || '');
+  const titulos = { ord: 'Vo.Bo.', apr: 'APROBÓ' };
+  const defNom = rol === 'ord' ? (o.nom_ord || py.res || DB.cfg.ord || '') : (o.nom_apr || DB.cfg.apr || '');
 
   const html = `
     <div style="max-width:520px;margin:auto">
-      <h2 style="color:#1b365d">✍️ Firma de Orden de Compra · ${E(ocId)}</h2>
+      <h2 style="color:#1b365d">✍️ ${titulos[rol]} · Orden de Compra ${E(ocId)}</h2>
       <div style="background:#f1f5f9;padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px">
-        <div><strong>Rol:</strong> ${titulos[rol]}</div>
+        <div><strong>Casilla a firmar:</strong> ${titulos[rol]}</div>
         <div><strong>Proveedor:</strong> ${E(pv.nom || o.pv || '')}</div>
         <div><strong>Obra:</strong> ${E(py.nom || o.p || '')}</div>
         <div><strong>Total c/IVA:</strong> ${mon(tot)}</div>
-        <div style="margin-top:6px"><button type="button" class="b" onclick="pdfOC(['${E(ocId)}'])">📄 Descargar / Revisar PDF completo</button></div>
+        <div style="margin-top:6px"><button type="button" class="b" onclick="pdfOC(['${E(ocId)}'])">📄 Revisar PDF completo</button></div>
       </div>
 
       <label style="display:block;font-weight:700;font-size:13px;margin-bottom:4px">Nombre completo quien firma:</label>
@@ -491,9 +511,7 @@ window.abrirPadFirma = function(ocId, rol) {
   $('md').style.display = 'flex';
 
   const cv = $('pad_cv'), ctx = cv.getContext('2d');
-  ctx.lineWidth = 2.4;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a';
   let dibujando = false, tieneTrazo = false;
 
   const pos = e => {
@@ -515,10 +533,9 @@ window.abrirPadFirma = function(ocId, rol) {
     if (!tieneTrazo) return toast('Por favor dibuja tu firma en el recuadro');
     const imgFirma = cv.toDataURL('image/png');
     o[`firma_${rol}`] = imgFirma;
-    if (rol === 'sol') o.sol = nom;
     if (rol === 'ord') o.nom_ord = nom;
     if (rol === 'apr') o.nom_apr = nom;
-    if (o.firma_sol && o.firma_ord && o.firma_apr && o.est === 'Borrador') o.est = 'Emitida';
+    if (o.firma_ord && o.firma_apr && o.est === 'Borrador') o.est = 'Emitida';
     persist();
     go();
     closeM();
@@ -526,7 +543,6 @@ window.abrirPadFirma = function(ocId, rol) {
   };
 };
 
-// Detectar automáticamente si entran desde un enlace ?firmar=OC-XXXX&rol=apr
 window.addEventListener('load', () => {
   const params = new URLSearchParams(location.search);
   const fOc = params.get('firmar'), fRol = params.get('rol');
@@ -534,6 +550,40 @@ window.addEventListener('load', () => {
     setTimeout(() => abrirPadFirma(fOc, fRol), 1200);
   }
 });
+// --- FIRMA TÁCTIL AUTOMÁTICA EN FORMULARIO DE REQUISICIÓN ---
+const _origForm = window.form;
+window.form = function(k, id, pre, blank, rq) {
+  _origForm(k, id, pre, blank, rq);
+  if (k !== 'R') return;
+  const bx = document.querySelector('#md .bx');
+  if (!bx || $('rq_pad_cv')) return;
+  const div = document.createElement('div');
+  div.style.cssText = 'margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#f8fafc';
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <strong style="font-size:13px;color:#1b365d">✍️ Firma del Solicitante (se trasladará a la Orden de Compra)</strong>
+      <button type="button" class="b" id="rq_pad_clr" style="padding:2px 8px;font-size:11px">🧹 Limpiar</button>
+    </div>
+    <canvas id="rq_pad_cv" width="460" height="110" style="width:100%;height:110px;border:1.5px dashed #94a3b8;border-radius:6px;background:#fff;touch-action:none;cursor:crosshair"></canvas>`;
+  const ac = bx.querySelector('.ac');
+  if (ac) bx.insertBefore(div, ac); else bx.appendChild(div);
+
+  const cv = $('rq_pad_cv'), ctx = cv.getContext('2d');
+  ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f172a';
+  let dib = false, trazo = false;
+  if (S.ed && S.ed.v && S.ed.v.firma_sol) {
+    const img = new Image();
+    img.onload = () => { ctx.drawImage(img, 0, 0, cv.width, cv.height); trazo = true; };
+    img.src = S.ed.v.firma_sol;
+  }
+  const pos = e => { const r = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return { x: (t.clientX - r.left) * (cv.width / r.width), y: (t.clientY - r.top) * (cv.height / r.height) }; };
+  const ini = e => { dib = true; trazo = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  const mov = e => { if (!dib) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const fin = () => { dib = false; if (trazo && S.ed && S.ed.v) S.ed.v.firma_sol = cv.toDataURL('image/png'); };
+  cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
+  cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
+  $('rq_pad_clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); trazo = false; if (S.ed && S.ed.v) S.ed.v.firma_sol = ''; };
+}; 
 // --- INGRESO MULTIPLE EN LOTE (PROVEEDORES, ARTICULOS Y REQUISICIONES) ---
 const _origGoLote = go;
 go = function() {
@@ -1793,13 +1843,14 @@ function drawOC(d, id, c) {
   y += 16;
 
   // 6. CUADRO DE 4 FIRMAS (SOLICITÓ, COTIZÓ, ORDENA, APROBÓ)
-  const wFirma = W / 4;
-  const firmas = [
-    ['SOLICITÓ', o.sol || ''],
-    ['COTIZÓ', elaboroNom],
-    ['ORDENA', ordenaNom],
-    ['APROBÓ', apruebaNom]
-  ];
+const reqAsociada = o.rq ? (DB.R.find(r => r.id === o.rq) || {}) : {};
+const firmaSolicito = o.firma_sol || reqAsociada.firma_sol || '';
+const firmas = [
+  ['SOLICITÓ', o.sol || '', firmaSolicito],
+  ['COTIZÓ', elaboroNom, DB.cfg.firma],
+  ['Vo.Bo.', (o.nom_ord || ordenaNom).toUpperCase(), o.firma_ord],
+  ['APROBÓ', (o.nom_apr || apruebaNom).toUpperCase(), o.firma_apr]
+];
   firmas.forEach(([tit, nom], i) => {
     const fx = X + i * wFirma;
     box(fx, y, wFirma, 19, '', {});
