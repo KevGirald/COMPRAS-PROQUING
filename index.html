@@ -406,7 +406,134 @@ window.cargarFirmaDigital = input => {
     toast('✓ Firma digital guardada');
   };
   r.readAsDataURL(f);
-}; 
+};
+// --- SISTEMA DE FIRMAS REMOTAS Y TÁCTILES POR LINK ---
+window.abrirModalFirmasOC = function(ocId) {
+  const o = DB.OC.find(x => x.no === ocId);
+  if (!o) return toast('Orden no encontrada');
+  const py = DB.P.find(p => p.id === o.p) || {};
+  const baseUrl = location.origin + location.pathname;
+
+  const roles = [
+    { k: 'sol', tit: 'SOLICITÓ', nom: o.sol || 'Solicitante', firma: o.firma_sol },
+    { k: 'ord', tit: 'ORDENA', nom: o.nom_ord || py.res || DB.cfg.ord || 'Director de Proyecto', firma: o.firma_ord },
+    { k: 'apr', tit: 'APROBÓ', nom: o.nom_apr || DB.cfg.apr || 'Gerencia General', firma: o.firma_apr }
+  ];
+
+  const html = `
+    <h2>✍️ Gestión de Firmas · ${E(ocId)}</h2>
+    <p style="color:var(--mut);font-size:13px;margin-bottom:12px">Envía el enlace por WhatsApp o ábrelo en el celular para dibujar la firma con el dedo:</p>
+    <div style="display:grid;gap:10px">
+      ${roles.map(r => {
+        const link = `${baseUrl}?firmar=${encodeURIComponent(ocId)}&rol=${r.k}`;
+        const msgWa = encodeURIComponent(`Hola ${r.nom}, por favor revisa y firma la Orden de Compra *${ocId}* (${py.nom || 'Proquing'}) en el siguiente enlace:\n${link}`);
+        return `
+          <div style="border:1px solid var(--line);border-radius:8px;padding:10px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <strong style="color:#1b365d">${r.tit}:</strong> ${E(r.nom)}
+              <div style="font-size:12px;margin-top:3px">${r.firma ? '<span style="color:#15803d;font-weight:700">✅ Firmado</span>' : '<span style="color:#b45309">⏳ Pendiente de firma</span>'}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="b" onclick="navigator.clipboard.writeText('${link}');toast('✓ Enlace copiado')">📋 Copiar link</button>
+              <a class="b pri" href="https://wa.me{msgWa}" target="_blank" style="text-decoration:none">📲 WhatsApp</a>
+              <button type="button" class="b" onclick="abrirPadFirma('${E(ocId)}','${r.k}')">✍️ Firmar aquí</button>
+            </div>
+          </div>`;
+      }).join('')}
+    </div>
+    <div class="ac" style="margin-top:14px">
+      <button type="button" class="b pri" onclick="pdfOC(['${E(ocId)}'])">📄 Ver PDF con firmas</button>
+      <button type="button" class="b" onclick="closeM()">Cerrar</button>
+    </div>`;
+
+  $('md').innerHTML = `<div class="bx" style="max-width:600px">${html}</div>`;
+  $('md').style.display = 'flex';
+};
+
+window.abrirPadFirma = function(ocId, rol) {
+  const o = DB.OC.find(x => x.no === ocId);
+  if (!o) return toast('Orden de Compra no encontrada (verifica conexión)');
+  const py = DB.P.find(p => p.id === o.p) || {};
+  const pv = DB.V.find(v => v.id === o.pv) || {};
+  const ls = DB.L.filter(l => l.oc === ocId);
+  const tot = ls.reduce((s, l) => s + nn(l.cant) * nn(l.pu) * (1 + (l.iva != null ? nn(l.iva) : 0.19)), 0);
+
+  const titulos = { sol: 'SOLICITÓ', ord: 'ORDENA', apr: 'APROBÓ' };
+  const defNom = rol === 'sol' ? (o.sol || '') : rol === 'ord' ? (o.nom_ord || py.res || DB.cfg.ord || '') : (o.nom_apr || DB.cfg.apr || '');
+
+  const html = `
+    <div style="max-width:520px;margin:auto">
+      <h2 style="color:#1b365d">✍️ Firma de Orden de Compra · ${E(ocId)}</h2>
+      <div style="background:#f1f5f9;padding:10px;border-radius:8px;font-size:13px;margin-bottom:12px">
+        <div><strong>Rol:</strong> ${titulos[rol]}</div>
+        <div><strong>Proveedor:</strong> ${E(pv.nom || o.pv || '')}</div>
+        <div><strong>Obra:</strong> ${E(py.nom || o.p || '')}</div>
+        <div><strong>Total c/IVA:</strong> ${mon(tot)}</div>
+        <div style="margin-top:6px"><button type="button" class="b" onclick="pdfOC(['${E(ocId)}'])">📄 Descargar / Revisar PDF completo</button></div>
+      </div>
+
+      <label style="display:block;font-weight:700;font-size:13px;margin-bottom:4px">Nombre completo quien firma:</label>
+      <input id="pad_nom" type="text" value="${E(defNom)}" placeholder="Escribe tu nombre completo" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;margin-bottom:10px">
+
+      <label style="display:block;font-weight:700;font-size:13px;margin-bottom:4px">Dibuja tu firma con el dedo o mouse:</label>
+      <canvas id="pad_cv" width="460" height="160" style="width:100%;height:160px;border:2px dashed #94a3b8;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair"></canvas>
+
+      <div class="ac" style="margin-top:10px;justify-content:space-between">
+        <button type="button" class="b" id="pad_clr">🧹 Limpiar trazo</button>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="b" onclick="closeM()">Cancelar</button>
+          <button type="button" class="b pri" id="pad_ok">✅ Guardar Firma</button>
+        </div>
+      </div>
+    </div>`;
+
+  $('md').innerHTML = `<div class="bx" style="max-width:560px">${html}</div>`;
+  $('md').style.display = 'flex';
+
+  const cv = $('pad_cv'), ctx = cv.getContext('2d');
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#0f172a';
+  let dibujando = false, tieneTrazo = false;
+
+  const pos = e => {
+    const r = cv.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: (t.clientX - r.left) * (cv.width / r.width), y: (t.clientY - r.top) * (cv.height / r.height) };
+  };
+  const ini = e => { dibujando = true; tieneTrazo = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  const mov = e => { if (!dibujando) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const fin = () => { dibujando = false; };
+
+  cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
+  cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
+
+  $('pad_clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); tieneTrazo = false; };
+  $('pad_ok').onclick = () => {
+    const nom = $('pad_nom').value.trim();
+    if (!nom) return toast('Escribe tu nombre completo');
+    if (!tieneTrazo) return toast('Por favor dibuja tu firma en el recuadro');
+    const imgFirma = cv.toDataURL('image/png');
+    o[`firma_${rol}`] = imgFirma;
+    if (rol === 'sol') o.sol = nom;
+    if (rol === 'ord') o.nom_ord = nom;
+    if (rol === 'apr') o.nom_apr = nom;
+    if (o.firma_sol && o.firma_ord && o.firma_apr && o.est === 'Borrador') o.est = 'Emitida';
+    persist();
+    go();
+    closeM();
+    toast(`✅ Firma de ${titulos[rol]} guardada correctamente`);
+  };
+};
+
+// Detectar automáticamente si entran desde un enlace ?firmar=OC-XXXX&rol=apr
+window.addEventListener('load', () => {
+  const params = new URLSearchParams(location.search);
+  const fOc = params.get('firmar'), fRol = params.get('rol');
+  if (fOc && fRol) {
+    setTimeout(() => abrirPadFirma(fOc, fRol), 1200);
+  }
+});
 // --- INGRESO MULTIPLE EN LOTE (PROVEEDORES, ARTICULOS Y REQUISICIONES) ---
 const _origGoLote = go;
 go = function() {
