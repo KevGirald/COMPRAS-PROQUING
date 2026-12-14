@@ -2507,25 +2507,35 @@ document.addEventListener('change', e => {
 /* ---------- DISEÑO LIMPIO: BARRA DESPEJADA Y PANTALLA COMPLETA AL OCULTAR MENÚ ---------- */
 const stDash = document.createElement('style');
 stDash.textContent = `
-  /* 1. Cuando se oculta el menú lateral (body.nav-hidden), eliminar por completo el hueco izquierdo */
+  /* 1. Eliminar por completo el hueco izquierdo al ocultar el menú lateral */
   body.nav-hidden aside,
   body.nav-hidden nav,
-  body.nav-hidden .sidebar {
+  body.nav-hidden .sidebar,
+  body.nav-hidden [class*="side"],
+  body.nav-hidden [class*="nav"] {
     display: none !important;
+    width: 0 !important;
+    min-width: 0 !important;
   }
+  body.nav-hidden > div,
   body.nav-hidden #app,
+  body.nav-hidden .app,
+  body.nav-hidden .wrap,
   body.nav-hidden .layout,
-  body.nav-hidden body > div:first-of-type {
+  body.nav-hidden .cnt {
     display: block !important;
     grid-template-columns: 1fr !important;
-    margin-left: 0 !important;
     padding-left: 0 !important;
+    margin-left: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
   }
   body.nav-hidden main,
-  body.nav-hidden #m {
+  body.nav-hidden #m,
+  body.nav-hidden section {
     margin-left: 0 !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
     width: 100% !important;
     max-width: 100% !important;
   }
