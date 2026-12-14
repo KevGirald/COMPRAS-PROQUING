@@ -2504,59 +2504,44 @@ document.addEventListener('change', e => {
     _bloqueoAutoOC = false;
   }
 });
-/* ---------- MEJORA VISUAL COMPLETA DE DASHBOARD Y MENÚ ---------- */
+/* ---------- ESTILOS DE TABLERO MODERNO, BARRA OCULTABLE Y MODO OSCURO ---------- */
 const stDash = document.createElement('style');
 stDash.textContent = `
-  /* 1. Barra superior de filtros moderna y limpia */
-  header, .top-bar {
-    background: #ffffff !important;
-    border-bottom: 1px solid #e2e8f0 !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
-  }
+  /* Esconder barra lateral completa al hacer clic en ☰ */
+  body.nav-hidden nav { display: none !important; }
+  body.nav-hidden main, body.nav-hidden #app > div:last-child { width: 100% !important; max-width: 100% !important; margin-left: 0 !important; }
 
-  /* 2. Todas las tarjetas KPI del Resumen con elevación, bordes limpios y tamaño uniforme */
-  #m .card, #m [class*="kpi"], #m > div > div {
+  /* Tarjetas del tablero más modernas y con sombra suave */
+  #m .k, #m > div > div {
     border-radius: 14px !important;
-    border: 1px solid #e2e8f0 !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
-    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    transition: transform 0.18s ease, box-shadow 0.18s ease !important;
   }
-  #m .card:hover, #m [class*="kpi"]:hover, #m > div > div:hover {
-    transform: translateY(-3px) !important;
-    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08) !important;
+  #m .k:hover, #m > div > div:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08) !important;
   }
 
-  /* 3. Menú lateral oscuro elegante con efecto hover y botón activo luminoso */
-  nav {
-    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+  /* MODO OSCURO COMPLETO (body.dark-mode) */
+  body.dark-mode { background: #0b1120 !important; color: #e2e8f0 !important; }
+  body.dark-mode header, body.dark-mode main, body.dark-mode #m { background: #0b1120 !important; color: #e2e8f0 !important; }
+  body.dark-mode #m .k, body.dark-mode #m > div > div, body.dark-mode .w, body.dark-mode #fm {
+    background: #1e293b !important;
+    border-color: #334155 !important;
+    color: #f8fafc !important;
   }
-  nav button {
-    border-radius: 10px !important;
-    margin: 3px 10px !important;
-    padding: 9px 12px !important;
-    font-weight: 500 !important;
-    transition: all 0.18s ease !important;
+  body.dark-mode table th { background: #0f172a !important; color: #94a3b8 !important; border-color: #334155 !important; }
+  body.dark-mode table td { border-color: #334155 !important; color: #e2e8f0 !important; }
+  body.dark-mode table tr:hover td { background: #263349 !important; }
+  body.dark-mode input, body.dark-mode select, body.dark-mode textarea {
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #475569 !important;
   }
-  nav button:hover:not(.on) {
-    background: rgba(255, 255, 255, 0.08) !important;
-    transform: translateX(3px);
-  }
-  nav button.on {
-    background: linear-gradient(90deg, #0284c7, #0ea5e9) !important;
-    color: #ffffff !important;
-    font-weight: 700 !important;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4) !important;
-  }
-
-  /* 4. Estado contraído del menú lateral */
-  body.nav-mini nav { width: 62px !important; min-width: 62px !important; }
-  body.nav-mini nav h2, body.nav-mini nav .brand-txt { display: none !important; }
-  body.nav-mini nav button { font-size: 0 !important; justify-content: center !important; padding: 11px 0 !important; }
-  body.nav-mini nav button svg, body.nav-mini nav button i { width: 20px !important; height: 20px !important; margin: 0 !important; }
+  body.dark-mode .b:not(.pri):not(.dg) { background: #334155 !important; color: #f8fafc !important; border-color: #475569 !important; }
 `;
 document.head.appendChild(stDash);
 
-// Botón hamburguesa (☰) en la barra lateral para contraer/expandir
+  // Botón hamburguesa (☰) en la barra lateral para contraer/expandir
 const navEl = document.querySelector('nav');
 if (navEl && !document.getElementById('btn-toggle-nav')) {
   const btnNav = document.createElement('button');
@@ -2623,18 +2608,32 @@ if (empActiva.storage !== 'cobra3' && typeof window.persist === 'function') {
   };
 }
 
-// Dibujar selector de empresa en la cabecera junto a Cerrar sesión
+// Dibujar controles fijos en la cabecera (Menú lateral, Modo Oscuro y Empresa)
 const inyectarSelectorEmpresa = () => {
   const btnOut = document.getElementById('btn-logout');
   if (!btnOut || document.getElementById('sel-empresa-activa')) return;
   const wrap = document.createElement('div');
-  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:5px;margin-right:8px';
+  wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin-right:8px';
   const opts = listaEmpresas.map(e => `<option value="${e.id}" ${e.id === empActiva.id ? 'selected' : ''}>🏢 ${e.nombre}</option>`).join('');
   wrap.innerHTML = `
+    <button type="button" id="btn-toggle-nav" title="Esconder / Mostrar menú lateral" style="padding:5px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;font-size:13px">☰</button>
+    <button type="button" id="btn-toggle-dark" title="Cambiar Modo Claro / Oscuro" style="padding:5px 9px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;font-size:13px">🌓</button>
     <select id="sel-empresa-activa" title="Cambiar empresa activa" style="padding:5px 8px;border-radius:8px;font-weight:700;font-size:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;cursor:pointer">${opts}</select>
     <button type="button" id="btn-nueva-empresa" title="Crear nueva empresa" style="padding:4px 8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer">+</button>
   `;
   btnOut.parentElement.insertBefore(wrap, btnOut);
+
+  // Acción botón esconder barra lateral (☰)
+  document.getElementById('btn-toggle-nav').onclick = () => {
+    document.body.classList.toggle('nav-hidden');
+  };
+
+  // Acción botón Modo Oscuro / Claro (🌓)
+  if (localStorage.getItem('proquing_dark') === '1') document.body.classList.add('dark-mode');
+  document.getElementById('btn-toggle-dark').onclick = () => {
+    document.body.classList.toggle('dark-mode');
+    localStorage.setItem('proquing_dark', document.body.classList.contains('dark-mode') ? '1' : '0');
+  };
 
   document.getElementById('sel-empresa-activa').onchange = e => {
     localStorage.setItem('proquing_empresa_activa', e.target.value);
