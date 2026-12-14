@@ -2507,23 +2507,18 @@ document.addEventListener('change', e => {
 /* ---------- DISEÑO LIMPIO: BARRA DESPEJADA Y PANTALLA COMPLETA AL OCULTAR MENÚ ---------- */
 const stDash = document.createElement('style');
 stDash.textContent = `
-  /* 1. Eliminar por completo el hueco izquierdo al ocultar el menú lateral */
+    /* 1. Eliminar por completo el hueco izquierdo al ocultar el menú lateral (sin afectar el login) */
   body.nav-hidden aside,
   body.nav-hidden nav,
-  body.nav-hidden .sidebar,
-  body.nav-hidden [class*="side"],
-  body.nav-hidden [class*="nav"] {
+  body.nav-hidden .sidebar {
     display: none !important;
     width: 0 !important;
     min-width: 0 !important;
   }
-  body.nav-hidden > div,
+  body.nav-hidden > div:not(#login-box),
   body.nav-hidden #app,
   body.nav-hidden .app,
-  body.nav-hidden .wrap,
-  body.nav-hidden .layout,
-  body.nav-hidden .cnt {
-    display: block !important;
+  body.nav-hidden .layout {
     grid-template-columns: 1fr !important;
     padding-left: 0 !important;
     margin-left: 0 !important;
@@ -2531,13 +2526,11 @@ stDash.textContent = `
     max-width: 100% !important;
   }
   body.nav-hidden main,
-  body.nav-hidden #m,
-  body.nav-hidden section {
+  body.nav-hidden #m {
     margin-left: 0 !important;
-    padding-left: 16px !important;
-    padding-right: 16px !important;
     width: 100% !important;
     max-width: 100% !important;
+    flex: 1 1 100% !important;
   }
 
   /* 2. MODO OSCURO COMPLETO */
