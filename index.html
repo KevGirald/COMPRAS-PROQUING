@@ -2830,6 +2830,46 @@ window.guardarNube = async function() {
     bloqueador = false;
   }
 };
+/* ---------- TOTALES EN TIEMPO REAL AL ABRIR Y EDITAR COTIZACIÓN DE PROVEEDOR ---------- */
+const actualizarResumenEdicionCot = () => {
+  const mdCont = document.getElementById('md');
+  if (!mdCont || mdCont.style.display === 'none') return;
+  const titulo = mdCont.querySelector('h2')?.textContent || '';
+  if (!/Editar Cotizaci[óo]n:/i.test(titulo)) return;
+
+  const btnSave = document.getElementById('ed-pv-save');
+  if (!btnSave) return;
+
+  let boxTot = document.getElementById('ed-pv-totales');
+  if (!boxTot) {
+    boxTot = document.createElement('div');
+    boxTot.id = 'ed-pv-totales';
+    boxTot.style.cssText = 'display:flex;justify-content:flex-end;gap:18px;align-items:center;padding:10px 14px;margin:10px 0 6px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:13px;flex-wrap:wrap';
+    btnSave.parentElement.parentElement.insertBefore(boxTot, btnSave.parentElement);
+  }
+
+  let subNeto = 0, totIva = 0;
+  mdCont.querySelectorAll('.cot-ed-row').forEach(row => {
+    const cant = parseFloat(row.querySelector('.c-cant')?.value) || 0;
+    const pu = parseFloat(row.querySelector('.c-pu')?.value) || 0;
+    const dto = Math.min(100, Math.max(0, parseFloat(row.querySelector('.c-dto')?.value) || 0));
+    const iva = parseFloat(row.querySelector('.c-iva')?.value) || 0;
+    const linSub = cant * pu * (1 - dto / 100);
+    subNeto += linSub;
+    totIva += linSub * iva;
+  });
+
+  const granTotal = subNeto + totIva;
+  const fmt = v => '$ ' + Math.round(v).toLocaleString('es-CO');
+  boxTot.innerHTML = `
+    <span>Subtotal Neto: <b>${fmt(subNeto)}</b></span>
+    <span>IVA: <b>${fmt(totIva)}</b></span>
+    <span style="font-size:15px;color:#0f172a;background:#dcfce7;padding:4px 10px;border-radius:8px;border:1px solid #86efac">Total Cotización: <b>${fmt(granTotal)}</b></span>
+  `;
+};
+
+setInterval(actualizarResumenEdicionCot, 250);
+  
 </script>
 <script>
   if ('serviceWorker' in navigator) {
