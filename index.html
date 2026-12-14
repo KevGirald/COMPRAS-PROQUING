@@ -3312,7 +3312,8 @@ onAuthStateChanged(auth, (user) => {
           }
         });
     }
-  } else {
+    } else {
+    document.documentElement.classList.remove('auth-previa');
     document.getElementById('login-box').style.display = 'flex';
   }
 });
@@ -3789,6 +3790,8 @@ window.importarCotizacionDesdeIA = function() {
 };
 </script>
 <style>
+ /* Evitar destello de pantalla de login mientras Firebase verifica sesión */
+html.auth-previa #login-box { display: none !important; }
   /* Transición suave al cargar o cambiar de empresa */
   body { opacity: 0; transition: opacity 0.22s ease-in-out; }
   body.listo { opacity: 1; }
@@ -3796,6 +3799,9 @@ window.importarCotizacionDesdeIA = function() {
 </style>
 
 <script>
+ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
+  document.documentElement.classList.add('auth-previa');
+} 
 (() => {
   let LOGO_PROQUING = '';
   let LOGO_CITY = localStorage.getItem('cache_logo_city_b64') || '';
