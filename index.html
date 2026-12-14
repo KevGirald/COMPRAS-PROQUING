@@ -417,7 +417,6 @@ window.enviarFirmaWhatsApp = function(ocId, rol, nom) {
   const texto = `Hola ${nom}, por favor revisa y registra tu ${tit} en la Orden de Compra *${ocId}* (${py.nom || 'Proquing'}) en el siguiente enlace:\n${link}`;
   const urlWa = ['https://', 'web.', 'whatsapp.com', '/send?text=', encodeURIComponent(texto)].join('');
   window.open(urlWa, '_blank', 'noopener');
-
 };
 
 window.abrirModalFirmasOC = function(ocId) {
