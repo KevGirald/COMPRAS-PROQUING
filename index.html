@@ -2651,22 +2651,32 @@ const inyectarSelectorEmpresa = () => {
     btnMenu.textContent = '☰';
     btnMenu.title = 'Mostrar / Ocultar menú lateral';
     btnMenu.style.cssText = 'padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;font-size:15px;margin-right:10px';
-    btnMenu.onclick = () => {
+        btnMenu.onclick = () => {
       document.body.classList.toggle('nav-hidden');
       const ocultar = document.body.classList.contains('nav-hidden');
       const lateral = document.querySelector('aside, nav, .sidebar');
-      if (lateral) {
-        lateral.style.display = ocultar ? 'none' : '';
-        const contenedorPadre = lateral.parentElement;
-        if (contenedorPadre) {
-          if (ocultar) {
-            contenedorPadre.dataset.origGrid = contenedorPadre.style.gridTemplateColumns || getComputedStyle(contenedorPadre).gridTemplateColumns;
-            contenedorPadre.style.gridTemplateColumns = '1fr';
-          } else {
-            contenedorPadre.style.gridTemplateColumns = contenedorPadre.dataset.origGrid || '';
+      if (lateral) lateral.style.display = ocultar ? 'none' : '';
+
+      // Buscar automáticamente cualquier contenedor que tenga espacio reservado a la izquierda (>100px)
+      document.querySelectorAll('body, header, main, #m, .hd, .cnt, #app, body > div:not(#login-box)').forEach(el => {
+        if (ocultar) {
+          const st = getComputedStyle(el);
+          if (parseFloat(st.marginLeft) > 80) { el.dataset.origMl = el.style.marginLeft; el.style.marginLeft = '0px'; }
+          if (parseFloat(st.paddingLeft) > 80) { el.dataset.origPl = el.style.paddingLeft; el.style.paddingLeft = '16px'; }
+          if (st.gridTemplateColumns && st.gridTemplateColumns.split(' ').length > 1) {
+            el.dataset.origGrid = el.style.gridTemplateColumns;
+            el.style.gridTemplateColumns = '1fr';
           }
+          if (st.position === 'fixed' || st.position === 'absolute') {
+            if (parseFloat(st.left) > 80) { el.dataset.origLeft = el.style.left; el.style.left = '0px'; }
+          }
+        } else {
+          if ('origMl' in el.dataset) { el.style.marginLeft = el.dataset.origMl; delete el.dataset.origMl; }
+          if ('origPl' in el.dataset) { el.style.paddingLeft = el.dataset.origPl; delete el.dataset.origPl; }
+          if ('origGrid' in el.dataset) { el.style.gridTemplateColumns = el.dataset.origGrid; delete el.dataset.origGrid; }
+          if ('origLeft' in el.dataset) { el.style.left = el.dataset.origLeft; delete el.dataset.origLeft; }
         }
-      }
+      });
     };
     headerIzq.insertBefore(btnMenu, headerIzq.firstChild);
   }
