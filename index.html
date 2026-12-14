@@ -3800,5 +3800,115 @@ window.importarCotizacionDesdeIA = function() {
   setInterval(aplicarLogoEmpresa, 800);
 })();
 </script>
+<script>
+(() => {
+  // --- CATÁLOGO COMPARTIDO DE ARTÍCULOS (DB.A) Y PROVEEDORES (DB.V) ENTRE EMPRESAS ---
+  const KEY_LOCAL = 'proquing_maestros_compartidos_v1';
+  let maestros = { A: [], V: [] };
+  try {
+    const cache = JSON.parse(localStorage.getItem(KEY_LOCAL) || 'null');
+    if (cache && Array.isArray(cache.A)) maestros = cache;
+  } catch (e) {}
 
+  const fusionarLista = (destino, origen, clave) => {
+    if (!Array.isArray(destino) || !Array.isArray(origen)) return false;
+    let huboCambio = false;
+    const mapa = new Map(destino.map(item => [String(item[clave] || '').trim().toUpperCase(), item]));
+    origen.forEach(item => {
+      const k = String(item[clave] || '').trim().toUpperCase();
+      if (!k) return;
+      if (!mapa.has(k)) {
+        destino.push(JSON.parse(JSON.stringify(item)));
+        mapa.set(k, item);
+        huboCambio = true;
+      }
+    });
+    return huboCambio;
+  };
+
+  window.sincronizarMaestrosGlobales = function(forzarSubida = false) {
+    if (!window.DB) return;
+    if (!Array.isArray(DB.A)) DB.A = [];
+    if (!Array.isArray(DB.V)) DB.V = [];
+
+    // 1. Traer hacia DB actual los artículos/proveedores guardados en el maestro global
+    const c1 = fusionarLista(DB.A, maestros.A, 'cod');
+    const c2 = fusionarLista(DB.V, maestros.V, 'id');
+
+    // 2. Actualizar el maestro global con cualquier artículo/proveedor nuevo de la empresa actual
+    const s1 = fusionarLista(maestros.A, DB.A, 'cod');
+    const s2 = fusionarLista(maestros.V, DB.V, 'id');
+
+    if (s1 || s2 || forzarSubida) {
+      localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
+      // Guardar en Firebase Realtime Database / Firestore si está disponible en window.firebase
+      try {
+        if (window.firebase && firebase.database) {
+          firebase.database().ref('maestros_compartidos').set(maestros);
+        } else if (window.firebase && firebase.firestore) {
+          firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros, { merge: true });
+        }
+      } catch (e) {}
+    }
+
+    if ((c1 || c2) && typeof window.go === 'function') {
+      window.go();
+    }
+  };
+
+  // Conectar listener en tiempo real con Firebase para recibir cambios entre empresas
+  const conectarFirebaseMaestros = setInterval(() => {
+    if (window.firebase && firebase.database) {
+      clearInterval(conectarFirebaseMaestros);
+      firebase.database().ref('maestros_compartidos').on('value', snap => {
+        const val = snap.val();
+        if (val) {
+          if (Array.isArray(val.A)) maestros.A = val.A;
+          if (Array.isArray(val.V)) maestros.V = val.V;
+          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
+        }
+        sincronizarMaestrosGlobales(false);
+      });
+    } else if (window.firebase && firebase.firestore) {
+      clearInterval(conectarFirebaseMaestros);
+      firebase.firestore().collection('config_global').doc('maestros_compartidos').onSnapshot(doc => {
+        const val = doc.data();
+        if (val) {
+          if (Array.isArray(val.A)) maestros.A = val.A;
+          if (Array.isArray(val.V)) maestros.V = val.V;
+          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
+        }
+        sincronizarMaestrosGlobales(false);
+      });
+    }
+  }, 500);
+
+  // Interceptar persist() para propagar inmediatamente cualquier artículo o proveedor creado/editado
+  const hookPersist = setInterval(() => {
+    if (typeof window.persist === 'function' && !window.persist._globalHooked) {
+      clearInterval(hookPersist);
+      const origPersist = window.persist;
+      window.persist = function(...args) {
+        if (window.DB) {
+          maestros.A = JSON.parse(JSON.stringify(DB.A || []));
+          maestros.V = JSON.parse(JSON.stringify(DB.V || []));
+          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
+          try {
+            if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
+            else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros);
+          } catch (e) {}
+        }
+        return origPersist.apply(this, args);
+      };
+      window.persist._globalHooked = true;
+    }
+  }, 400);
+
+  // Ejecutar sincronización al cargar y al cambiar de empresa en el encabezado
+  document.addEventListener('change', e => {
+    if (e.target && e.target.closest('header')) setTimeout(() => sincronizarMaestrosGlobales(false), 350);
+  });
+  setInterval(() => sincronizarMaestrosGlobales(false), 1500);
+})();
+</script>
 </body></html>
