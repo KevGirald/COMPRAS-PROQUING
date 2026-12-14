@@ -3533,7 +3533,8 @@ tfoot td{background:var(--bg)!important;font-weight:600}
 
 <script>
 window.toggleCopilotProquing = function() {
-  const b = $('cp-ai-box');
+  const b = document.getElementById('cp-ai-box');
+  if (!b) return;
   const abriendo = b.style.display !== 'flex';
   b.style.display = abriendo ? 'flex' : 'none';
   if (abriendo) {
@@ -3550,85 +3551,82 @@ window.tabCopilot = function(idx, btn) {
 };
 
 window.configurarUrlCopilot = function() {
-  const actual = DB.cfg.copilotUrl || '';
-  const nueva = prompt('Pega aquí la URL de inserción (iframe / WebChat) de tu agente en Microsoft Copilot Studio:', actual);
-  if (nueva !== null) {
+  const actual = (window.DB && DB.cfg && DB.cfg.copilotUrl) || 'https://cloud.microsoft';
+  const nueva = prompt('Pega aquí la URL directa de tu agente en Microsoft Copilot:', actual);
+  if (nueva !== null && window.DB && DB.cfg) {
     DB.cfg.copilotUrl = nueva.trim();
-    persist();
+    if (typeof persist === 'function') persist();
     renderChatCopilot();
-    toast('✓ Enlace de Microsoft Copilot guardado');
+    if (typeof toast === 'function') toast('✓ Enlace de Microsoft Copilot guardado');
   }
 };
 
 window.renderChatCopilot = function() {
-  const wrap = $('cp-chat-wrap');
+  const wrap = document.getElementById('cp-chat-wrap');
   if (!wrap) return;
-  const urlAgente = DB.cfg.copilotUrl || 'https://cloud.microsoft';
-  const resumen = `Proyectos: ${(DB.P||[]).length} | Requisiciones abiertas: ${(DB.R||[]).filter(r=>r.est==='Pendiente'||r.est==='Aprobada').length} | Órdenes de Compra: ${(DB.OC||[]).length}`;
+  const db = window.DB || { P: [], R: [], OC: [], cfg: {} };
+  const urlAgente = (db.cfg && db.cfg.copilotUrl) || 'https://cloud.microsoft';
+  const resumen = `Proyectos: ${(db.P||[]).length} | Requisiciones abiertas: ${(db.R||[]).filter(r=>r.est==='Pendiente'||r.est==='Aprobada').length} | Órdenes de Compra: ${(db.OC||[]).length}`;
 
   wrap.innerHTML = `
     <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
       <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;font-size:12.5px;color:#1e3a8a">
         <strong>✨ Agente conectado: Copilot Compras Proquing</strong><br>
-        ${DB.cfg.copilotUrl ? 'Enlace directo configurado con tu licencia Microsoft 365.' : 'Haz clic en <b>⚙️</b> arriba para guardar el link directo de tu agente (botón <i>Compartir</i> en Copilot).'}
+        Conectado directamente a tu licencia Microsoft 365.
       </div>
-
-      <a class="b pri" href="${E(urlAgente)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;padding:10px;font-size:13px">
+      <a class="b pri" href="${urlAgente}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;padding:10px;font-size:13px">
         🚀 Abrir Copilot Compras Proquing
       </a>
-
       <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;font-size:12px">
         <strong>1. Enviar datos en vivo a Copilot:</strong>
         <div style="margin-top:4px;color:#334155">${resumen}</div>
         <button type="button" class="b" style="margin-top:8px;width:100%" onclick="copiarContextoCopilot()">📋 Copiar contexto de compras para Copilot</button>
       </div>
-
       <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;font-size:12px;color:#334155">
         <strong>2. Extraer cotizaciones PDF o foto:</strong><br>
         Abre tu agente, pulsa <b>+</b> para subir la cotización del proveedor, copia el JSON que te devuelve y pégalo en la pestaña <b>📥 Cargar Cotización</b>.
       </div>
     </div>`;
 };
+
 window.copiarContextoCopilot = function() {
-  const reqs = (DB.R||[]).filter(r => r.est === 'Pendiente' || r.est === 'Aprobada').map(r => `- ${r.id} | Obra: ${r.p} | Material: ${r.mat} | Solicitante: ${r.sol}`).join('\n');
-  const ocs = (DB.OC||[]).slice(-10).map(o => `- ${o.no} | Prov: ${o.pv} | Obra: ${o.p} | Estado: ${o.est} | Cot: ${o.cot||'N/A'}`).join('\n');
-  const txt = `CONTEXTO COMPRAS PROQUING (${today()}):\n\nREQUISICIONES ABIERTAS:\n${reqs||'Ninguna'}\n\nÚLTIMAS ÓRDENES DE COMPRA:\n${ocs||'Ninguna'}\n\nSi te subo una cotización en PDF o imagen, devuélveme los ítems en formato JSON con las claves: [{"cod":"","des":"","cant":1,"pu":0,"iva":0.19}]`;
+  const db = window.DB || { R: [], OC: [] };
+  const reqs = (db.R||[]).filter(r => r.est === 'Pendiente' || r.est === 'Aprobada').map(r => `- ${r.id} | Obra: ${r.p} | Material: ${r.mat} | Solicitante: ${r.sol}`).join('\n');
+  const ocs = (db.OC||[]).slice(-10).map(o => `- ${o.no} | Prov: ${o.pv} | Obra: ${o.p} | Estado: ${o.est} | Cot: ${o.cot||'N/A'}`).join('\n');
+  const txt = `CONTEXTO COMPRAS PROQUING:\n\nREQUISICIONES ABIERTAS:\n${reqs||'Ninguna'}\n\nÚLTIMAS ÓRDENES DE COMPRA:\n${ocs||'Ninguna'}\n\nSi te subo una cotización en PDF o imagen, devuélveme los ítems en formato JSON con las claves: [{"cod":"","des":"","und":"UND","cant":1,"pu":0,"iva":0.19}]`;
   navigator.clipboard.writeText(txt);
-  toast('✓ Contexto de compras copiado al portapapeles');
+  if (typeof toast === 'function') toast('✓ Contexto de compras copiado al portapapeles');
 };
 
 window.ejecutarAuditoriaIA = function() {
-  const box = $('cp-aud-res');
+  const box = document.getElementById('cp-aud-res');
   if (!box) return;
+  const db = window.DB || { R: [], OC: [], L: [] };
   const alertas = [];
 
-  // 1. Requisiciones aprobadas sin OC
-  const reqSinOC = (DB.R||[]).filter(r => r.est === 'Aprobada' && !(DB.OC||[]).some(o => o.rq === r.id));
+  const reqSinOC = (db.R||[]).filter(r => r.est === 'Aprobada' && !(db.OC||[]).some(o => o.rq === r.id));
   if (reqSinOC.length) alertas.push(`<b>${reqSinOC.length} requisición(es) aprobada(s) sin OC:</b> ${reqSinOC.map(r=>r.id).join(', ')}.`);
 
-  // 2. Órdenes emitidas sin número de cotización
-  const ocSinCot = (DB.OC||[]).filter(o => o.est !== 'Anulada' && !o.cot);
+  const ocSinCot = (db.OC||[]).filter(o => o.est !== 'Anulada' && !o.cot);
   if (ocSinCot.length) alertas.push(`<b>${ocSinCot.length} Orden(es) sin código de cotización:</b> ${ocSinCot.slice(0,5).map(o=>o.no).join(', ')}.`);
 
-  // 3. Variación de precios > 10% frente al histórico
   const hist = {};
-  (DB.L||[]).forEach(l => {
+  (db.L||[]).forEach(l => {
     if (!l.cod || !l.pu) return;
     if (!hist[l.cod]) hist[l.cod] = [];
-    hist[l.cod].push(nn(l.pu));
+    hist[l.cod].push(Number(l.pu) || 0);
   });
   Object.entries(hist).forEach(([cod, arr]) => {
     if (arr.length >= 2) {
       const ult = arr[arr.length - 1], prev = arr[arr.length - 2];
       if (prev > 0 && (ult - prev) / prev > 0.10) {
         const pct = Math.round(((ult - prev) / prev) * 100);
-        alertas.push(`<b>Sobreprecio detectado (${cod}):</b> subió +${pct}% (${mon(prev)} → ${mon(ult)}).`);
+        alertas.push(`<b>Sobreprecio detectado (${cod}):</b> subió +${pct}% ($${prev.toLocaleString()} → $${ult.toLocaleString()}).`);
       }
     }
   });
 
-  // 4. Órdenes pendientes de Vo.Bo. o Aprobación
-  const pendFirma = (DB.OC||[]).filter(o => o.est !== 'Anulada' && (!o.firma_ord || !o.firma_apr));
+  const pendFirma = (db.OC||[]).filter(o => o.est !== 'Anulada' && (!o.firma_ord || !o.firma_apr));
   if (pendFirma.length) alertas.push(`<b>${pendFirma.length} OC(s) pendientes de Vo.Bo. o Aprobación:</b> ${pendFirma.slice(0,5).map(o=>o.no).join(', ')}.`);
 
   box.innerHTML = alertas.length
@@ -3637,43 +3635,45 @@ window.ejecutarAuditoriaIA = function() {
 };
 
 window.cargarSelectPvCopilot = function() {
-  const s = $('cp-imp-pv');
+  const s = document.getElementById('cp-imp-pv');
   if (!s) return;
+  const db = window.DB || { V: [] };
   s.innerHTML = '<option value="">— Selecciona el Proveedor de la cotización —</option>' +
-    (DB.V||[]).map(v => `<option value="${E(v.id)}">${E(v.nom || v.id)}</option>`).join('');
+    (db.V||[]).map(v => `<option value="${v.id}">${v.nom || v.id}</option>`).join('');
 };
 
 window.importarCotizacionDesdeIA = function() {
-  const pv = $('cp-imp-pv')?.value;
-  const raw = $('cp-imp-json')?.value.trim();
-  if (!pv) return toast('Selecciona primero el proveedor');
-  if (!raw) return toast('Pega el JSON extraído por Copilot');
+  const pv = document.getElementById('cp-imp-pv')?.value;
+  const raw = document.getElementById('cp-imp-json')?.value.trim();
+  if (!pv) return alert('Selecciona primero el proveedor');
+  if (!raw) return alert('Pega el JSON extraído por Copilot');
   try {
     const limpio = raw.replace(/```json|```/gi, '').trim();
     const items = JSON.parse(limpio);
- if (!Array.isArray(items) || !items.length) return toast('El formato no contiene ítems válidos');
-if (!DB.COT) DB.COT = [];
-items.forEach(it => {
-const cod = it.cod || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase());
-if (!DB.A.some(a => a.cod === cod)) {
-DB.A.push({ cod, des: it.des || cod, und: it.und || 'UND', cat: 'General', pu: nn(it.pu) });
-}
-DB.COT.push({
-id: 'COT-' + Date.now() + Math.floor(Math.random()*99),
-pv,
-cod,
-cant: Math.max(0.01, nn(it.cant) || 1),
-pu: nn(it.pu),
-iva: it.iva != null ? nn(it.iva) : 0.19,
-obs: 'Importado con Copilot IA'
-});
-});
-persist();
-go();
-$('cp-imp-json').value = '';
-toast(✅ ${items.length} ítem(s) cargados al Cuadro Comparativo);
-} catch (e) {
-toast('❌ Error leyendo el JSON. Pídele a Copilot solo el bloque JSON.');
-}
-};   
+    if (!Array.isArray(items) || !items.length) return alert('El formato no contiene ítems válidos');
+    if (!DB.COT) DB.COT = [];
+    items.forEach(it => {
+      const cod = it.cod || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase());
+      if (!DB.A.some(a => a.cod === cod)) {
+        DB.A.push({ cod, des: it.des || cod, und: it.und || 'UND', cat: 'General', pu: Number(it.pu) || 0 });
+      }
+      DB.COT.push({
+        id: 'COT-' + Date.now() + Math.floor(Math.random()*99),
+        pv,
+        cod,
+        cant: Math.max(0.01, Number(it.cant) || 1),
+        pu: Number(it.pu) || 0,
+        iva: it.iva != null ? Number(it.iva) : 0.19,
+        obs: 'Importado con Copilot IA'
+      });
+    });
+    if (typeof persist === 'function') persist();
+    if (typeof go === 'function') go();
+    document.getElementById('cp-imp-json').value = '';
+    if (typeof toast === 'function') toast(`✅ ${items.length} ítem(s) cargados al Cuadro Comparativo`);
+  } catch (e) {
+    alert('❌ Error leyendo el JSON. Pídele a Copilot solo el bloque JSON.');
+  }
+};
+</script>
 </body></html>
