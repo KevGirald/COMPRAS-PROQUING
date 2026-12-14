@@ -3525,7 +3525,15 @@ tfoot td{background:var(--bg)!important;font-weight:600}
   <!-- PESTAÑA 3: CARGAR COTIZACIÓN EXTRAÍDA POR COPILOT -->
   <div class="cp-ai-pane" id="cp-pane-2">
     <p style="margin:0;color:#475569;font-size:12px">1. Sube el PDF/foto de la cotización en la pestaña <b>Chat Copilot</b> y pídele: <i>"Extrae proveedor e ítems en JSON Proquing"</i>.<br>2. Pega el resultado aquí para cargarlo directo al Cuadro Comparativo:</p>
-    <select id="cp-imp-pv" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></select>
+        <select id="cp-imp-pv" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></select>
+    <select id="cp-imp-tipo" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px">
+      <option value="Materiales">Tipo: Materiales (MAT-)</option>
+      <option value="Mano de obra">Tipo: Mano de obra (MO-)</option>
+      <option value="Equipos">Tipo: Equipos (EQ-)</option>
+      <option value="Subcontratos">Tipo: Subcontratos (SUB-)</option>
+      <option value="Transporte">Tipo: Transporte (TRA-)</option>
+      <option value="Otros">Tipo: Otros (OTR-)</option>
+    </select>
     <textarea id="cp-imp-json" rows="8" placeholder='[{"cod":"MAT-01","des":"CABLE THHN #12","cant":100,"pu":1850,"iva":0.19}]' style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-family:monospace;font-size:11.5px"></textarea>
     <button type="button" class="b pri" onclick="importarCotizacionDesdeIA()">⚡ Cargar al Cuadro Comparativo</button>
   </div>
@@ -3642,8 +3650,36 @@ window.cargarSelectPvCopilot = function() {
     (db.V||[]).map(v => `<option value="${v.id}">${v.nom || v.id}</option>`).join('');
 };
 
+window.siguienteCodigoPorTipo = function(tipo) {
+  const prefijos = {
+    'Materiales': 'MAT-',
+    'Mano de obra': 'MO-',
+    'Equipos': 'EQ-',
+    'Subcontratos': 'SUB-',
+    'Transporte': 'TRA-',
+    'Otros': 'OTR-'
+  };
+  const pf = prefijos[tipo] || 'MAT-';
+  const rx = new RegExp('^' + pf + '(\\d+)$', 'i');
+  let max = 0;
+  (DB.A || []).forEach(a => {
+    const m = String(a.cod || '').match(rx);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return pf + String(max + 1).padStart(4, '0');
+};
+
+// Actualizar automáticamente el código en "Nuevo · Artículos" al cambiar el desplegable Tipo
+document.addEventListener('change', e => {
+  if (e.target && e.target.id === 'f_cat' && window.S && S.ed && S.ed.k === 'A' && !S.ed.id) {
+    const codInp = document.getElementById('f_cod');
+    if (codInp) codInp.value = siguienteCodigoPorTipo(e.target.value);
+  }
+});
+
 window.importarCotizacionDesdeIA = function() {
   const pv = document.getElementById('cp-imp-pv')?.value;
+  const tipo = document.getElementById('cp-imp-tipo')?.value || 'Materiales';
   const raw = document.getElementById('cp-imp-json')?.value.trim();
   if (!pv) return alert('Selecciona primero el proveedor');
   if (!raw) return alert('Pega el JSON extraído por Copilot');
@@ -3651,7 +3687,6 @@ window.importarCotizacionDesdeIA = function() {
     const limpio = raw.replace(/```json|```/gi, '').trim();
     const parsed = JSON.parse(limpio);
 
-    // Aceptar tanto arreglo directo [...] como objeto { items: [...] }
     const items = Array.isArray(parsed)
       ? parsed
       : (parsed.items || parsed.productos || parsed.articulos || parsed.detalle || Object.values(parsed).find(Array.isArray));
@@ -3659,21 +3694,32 @@ window.importarCotizacionDesdeIA = function() {
     if (!Array.isArray(items) || !items.length) return alert('El formato no contiene ítems válidos');
     if (!DB.COT) DB.COT = [];
 
-    // Extraer número de cotización si Copilot lo incluyó en el objeto
     const numCot = !Array.isArray(parsed) ? (parsed.cotizacion || parsed.numero_cotizacion || parsed.numero || '') : '';
+    const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 
     items.forEach(it => {
-      const cod = String(it.cod || it.codigo || it.referencia || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase())).trim();
-      const des = String(it.des || it.descripcion || it.nombre || it.item || cod).trim();
+      const des = String(it.des || it.descripcion || it.nombre || it.item || '').trim();
       const und = String(it.und || it.unidad || 'UND').trim().toUpperCase();
       const cant = Math.max(0.01, Number(it.cant ?? it.cantidad ?? 1) || 1);
       const pu = Number(String(it.pu ?? it.valor_unitario ?? it.precio_unitario ?? it.precio ?? 0).replace(/[^0-9.-]/g, '')) || 0;
       const ivaRaw = it.iva ?? it.porcentaje_iva ?? 0.19;
       const iva = Number(ivaRaw) > 1 ? Number(ivaRaw) / 100 : (Number(ivaRaw) || 0.19);
+      const tipoItem = it.tipo || tipo;
 
-      if (!DB.A.some(a => a.cod === cod)) {
-        DB.A.push({ cod, des, und, cat: 'General', pu });
+      // Buscar si el artículo ya existe en el catálogo para evitar duplicados
+      let artExistente = (DB.A || []).find(a =>
+        (it.cod && String(a.cod).toLowerCase() === String(it.cod).trim().toLowerCase()) ||
+        (des && normTxt(a.des) === normTxt(des))
+      );
+
+      let cod;
+      if (artExistente) {
+        cod = artExistente.cod;
+      } else {
+        cod = (it.cod && String(it.cod).trim()) ? String(it.cod).trim() : siguienteCodigoPorTipo(tipoItem);
+        DB.A.push({ cod, des: des || cod, und, cat: tipoItem, pu, st: 'Activo' });
       }
+
       DB.COT.push({
         id: 'COT-' + Date.now() + Math.floor(Math.random() * 999),
         pv,
@@ -3688,7 +3734,7 @@ window.importarCotizacionDesdeIA = function() {
     if (typeof persist === 'function') persist();
     if (typeof go === 'function') go();
     document.getElementById('cp-imp-json').value = '';
-    if (typeof toast === 'function') toast(`✅ ${items.length} ítem(s) cargados al Cuadro Comparativo`);
+    if (typeof toast === 'function') toast(`✅ ${items.length} ítem(s) cargados como ${tipo}`);
   } catch (e) {
     alert('❌ Error leyendo el JSON. Asegúrate de copiar desde { hasta } o desde [ hasta ].');
   }
