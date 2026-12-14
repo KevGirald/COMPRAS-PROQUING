@@ -3740,4 +3740,53 @@ window.importarCotizacionDesdeIA = function() {
   }
 };
 </script>
+<script>
+(() => {
+  const LOGO_PROQUING = window.LOGO || '';
+  let LOGO_CITY = '';
+
+  // Precargar logo-city.png en Base64 para que jsPDF lo estampe sin errores en los PDFs
+  const imgCity = new Image();
+  imgCity.crossOrigin = 'anonymous';
+  imgCity.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = imgCity.naturalWidth;
+    cv.height = imgCity.naturalHeight;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(imgCity, 0, 0);
+    LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
+    actualizarLogoActivo();
+  };
+  imgCity.src = 'logo-city.png';
+
+  window.actualizarLogoActivo = function() {
+    const empTxt = (
+      document.querySelector('header select')?.selectedOptions?.[0]?.textContent ||
+      document.getElementById('ht')?.textContent ||
+      (window.DB && DB.cfg && DB.cfg.emp) ||
+      ''
+    ).toUpperCase();
+
+    const esCity = empTxt.includes('CITY');
+    const logoElegido = (esCity && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
+
+    // 1. Actualizar variable global usada por drawOC, pdfRequisicion y Cuadro Comparativo
+    if (logoElegido) window.LOGO = logoElegido;
+
+    // 2. Actualizar el logo visible en la barra superior de la interfaz
+    const headerImg = document.querySelector('header img');
+    if (headerImg && logoElegido) headerImg.src = logoElegido;
+  };
+
+  // Detectar cambio de empresa en el desplegable o actualización de pantalla
+  document.addEventListener('change', e => {
+    if (e.target && e.target.closest('header')) setTimeout(actualizarLogoActivo, 80);
+  });
+  const obs = new MutationObserver(() => actualizarLogoActivo());
+  const ht = document.getElementById('ht');
+  if (ht) obs.observe(ht, { childList: true, subtree: true, characterData: true });
+})();
+</script> 
 </body></html>
