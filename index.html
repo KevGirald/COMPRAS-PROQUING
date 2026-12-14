@@ -3742,10 +3742,10 @@ window.importarCotizacionDesdeIA = function() {
 </script>
 <script>
 (() => {
+  // 1. LOGO DINÁMICO ENTRE PROQUING Y CITY G&R S.A.S. (SIN BUCLES)
   let LOGO_PROQUING = '';
   let LOGO_CITY = '';
 
-  // 1. Precargar logo-city.png desde tu repositorio
   const imgCity = new Image();
   imgCity.crossOrigin = 'anonymous';
   imgCity.onload = () => {
@@ -3757,7 +3757,7 @@ window.importarCotizacionDesdeIA = function() {
     ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(imgCity, 0, 0);
     LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
-    aplicarLogoEmpresa();
+    window.aplicarLogoEmpresa();
   };
   imgCity.src = 'logo-city.png?v=' + Date.now();
 
@@ -3774,15 +3774,15 @@ window.importarCotizacionDesdeIA = function() {
     }
     const city = esEmpresaCity();
     if (headerImg) {
-      if (city && LOGO_CITY) headerImg.src = LOGO_CITY;
-      else if (!city && LOGO_PROQUING) headerImg.src = LOGO_PROQUING;
+      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
+      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
     }
   };
 
-  // 2. Interceptar jsPDF.addImage para cambiar el logo en todos los PDFs automáticamente
-  const parcharPDF = setInterval(() => {
-    if (window.jspdf && window.jspdf.jsPDF) {
-      clearInterval(parcharPDF);
+  // Interceptar jsPDF.addImage una sola vez al cargar
+  window.addEventListener('load', () => {
+    aplicarLogoEmpresa();
+    if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.API._cityPatched) {
       const origAddImage = window.jspdf.jsPDF.API.addImage;
       window.jspdf.jsPDF.API.addImage = function(imgData, ...rest) {
         if (esEmpresaCity() && LOGO_CITY && typeof imgData === 'string' && imgData.startsWith('data:image/jpeg')) {
@@ -3790,19 +3790,11 @@ window.importarCotizacionDesdeIA = function() {
         }
         return origAddImage.call(this, imgData, ...rest);
       };
+      window.jspdf.jsPDF.API._cityPatched = true;
     }
-  }, 300);
+  });
 
-  // 3. Vigilar cambios de empresa en el encabezado
-  document.addEventListener('change', () => setTimeout(aplicarLogoEmpresa, 60));
-  const ht = document.getElementById('ht');
-  if (ht) new MutationObserver(aplicarLogoEmpresa).observe(ht, { childList: true, subtree: true, characterData: true });
-  setInterval(aplicarLogoEmpresa, 800);
-})();
-</script>
-<script>
-(() => {
-  // --- CATÁLOGO COMPARTIDO DE ARTÍCULOS (DB.A) Y PROVEEDORES (DB.V) ENTRE EMPRESAS ---
+  // 2. CATÁLOGO COMPARTIDO DE ARTÍCULOS Y PROVEEDORES (SOLO AL CAMBIAR EMPRESA O GUARDAR)
   const KEY_LOCAL = 'proquing_maestros_compartidos_v1';
   let maestros = { A: [], V: [] };
   try {
@@ -3810,83 +3802,52 @@ window.importarCotizacionDesdeIA = function() {
     if (cache && Array.isArray(cache.A)) maestros = cache;
   } catch (e) {}
 
-  const fusionarLista = (destino, origen, clave) => {
+  const fusionarSinDuplicar = (destino, origen, clave) => {
     if (!Array.isArray(destino) || !Array.isArray(origen)) return false;
-    let huboCambio = false;
-    const mapa = new Map(destino.map(item => [String(item[clave] || '').trim().toUpperCase(), item]));
+    let cambio = false;
+    const mapa = new Map(destino.map(x => [String(x[clave] || '').trim().toUpperCase(), x]));
     origen.forEach(item => {
       const k = String(item[clave] || '').trim().toUpperCase();
-      if (!k) return;
-      if (!mapa.has(k)) {
+      if (k && !mapa.has(k)) {
         destino.push(JSON.parse(JSON.stringify(item)));
         mapa.set(k, item);
-        huboCambio = true;
+        cambio = true;
       }
     });
-    return huboCambio;
+    return cambio;
   };
 
-  window.sincronizarMaestrosGlobales = function(forzarSubida = false) {
+  window.sincronizarMaestrosUnaVez = function() {
     if (!window.DB) return;
     if (!Array.isArray(DB.A)) DB.A = [];
     if (!Array.isArray(DB.V)) DB.V = [];
 
-    // 1. Traer hacia DB actual los artículos/proveedores guardados en el maestro global
-    const c1 = fusionarLista(DB.A, maestros.A, 'cod');
-    const c2 = fusionarLista(DB.V, maestros.V, 'id');
+    const trajo = fusionarSinDuplicar(DB.A, maestros.A, 'cod') || fusionarSinDuplicar(DB.V, maestros.V, 'id');
+    const subio = fusionarSinDuplicar(maestros.A, DB.A, 'cod') || fusionarSinDuplicar(maestros.V, DB.V, 'id');
 
-    // 2. Actualizar el maestro global con cualquier artículo/proveedor nuevo de la empresa actual
-    const s1 = fusionarLista(maestros.A, DB.A, 'cod');
-    const s2 = fusionarLista(maestros.V, DB.V, 'id');
-
-    if (s1 || s2 || forzarSubida) {
+    if (subio) {
       localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
-      // Guardar en Firebase Realtime Database / Firestore si está disponible en window.firebase
       try {
-        if (window.firebase && firebase.database) {
-          firebase.database().ref('maestros_compartidos').set(maestros);
-        } else if (window.firebase && firebase.firestore) {
-          firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros, { merge: true });
-        }
+        if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
+        else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros, { merge: true });
       } catch (e) {}
     }
-
-    if ((c1 || c2) && typeof window.go === 'function') {
-      window.go();
-    }
+    if (trajo && typeof window.go === 'function') window.go();
   };
 
-  // Conectar listener en tiempo real con Firebase para recibir cambios entre empresas
-  const conectarFirebaseMaestros = setInterval(() => {
-    if (window.firebase && firebase.database) {
-      clearInterval(conectarFirebaseMaestros);
-      firebase.database().ref('maestros_compartidos').on('value', snap => {
-        const val = snap.val();
-        if (val) {
-          if (Array.isArray(val.A)) maestros.A = val.A;
-          if (Array.isArray(val.V)) maestros.V = val.V;
-          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
-        }
-        sincronizarMaestrosGlobales(false);
-      });
-    } else if (window.firebase && firebase.firestore) {
-      clearInterval(conectarFirebaseMaestros);
-      firebase.firestore().collection('config_global').doc('maestros_compartidos').onSnapshot(doc => {
-        const val = doc.data();
-        if (val) {
-          if (Array.isArray(val.A)) maestros.A = val.A;
-          if (Array.isArray(val.V)) maestros.V = val.V;
-          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
-        }
-        sincronizarMaestrosGlobales(false);
-      });
+  // Escuchar solo eventos reales: cambio de empresa o guardado manual
+  document.addEventListener('change', e => {
+    if (e.target && e.target.closest('header')) {
+      setTimeout(() => {
+        aplicarLogoEmpresa();
+        sincronizarMaestrosUnaVez();
+      }, 250);
     }
-  }, 500);
+  });
 
-  // Interceptar persist() para propagar inmediatamente cualquier artículo o proveedor creado/editado
-  const hookPersist = setInterval(() => {
-    if (typeof window.persist === 'function' && !window.persist._globalHooked) {
-      clearInterval(hookPersist);
+  window.addEventListener('load', () => {
+    setTimeout(sincronizarMaestrosUnaVez, 1200);
+    if (typeof window.persist === 'function' && !window.persist._cleanHook) {
       const origPersist = window.persist;
       window.persist = function(...args) {
         if (window.DB) {
@@ -3900,15 +3861,9 @@ window.importarCotizacionDesdeIA = function() {
         }
         return origPersist.apply(this, args);
       };
-      window.persist._globalHooked = true;
+      window.persist._cleanHook = true;
     }
-  }, 400);
-
-  // Ejecutar sincronización al cargar y al cambiar de empresa en el encabezado
-  document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) setTimeout(() => sincronizarMaestrosGlobales(false), 350);
   });
-  setInterval(() => sincronizarMaestrosGlobales(false), 1500);
 })();
 </script>
 </body></html>
