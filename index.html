@@ -3321,11 +3321,12 @@ window.guardarNube = async function() {
   bloqueador = true;
   try {
     await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
-            ordenarCat();
-        await setDoc(doc(db, "compras", "maestros_compartidos"), {
-          A: JSON.parse(JSON.stringify(window.DB.A || [])),
-          V: JSON.parse(JSON.stringify(window.DB.V || []))
-        });
+if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
+if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+await setDoc(doc(db, "compras", "maestros_compartidos"), {
+    A: JSON.parse(JSON.stringify(window.DB.A || [])),
+    V: JSON.parse(JSON.stringify(window.DB.V || []))
+    });
     document.getElementById('sv').textContent = `✓ Guardado en ${empActiva.nombre}`;
   } catch (e) {
     console.error("Error Firestore:", e);
@@ -3788,45 +3789,6 @@ window.importarCotizacionDesdeIA = function() {
 };
 </script>
 <script>
-(() => {
-  // 1. LOGO DINÁMICO ENTRE PROQUING Y CITY G&R S.A.S.
-  let LOGO_PROQUING = '';
-  let LOGO_CITY = '';
-
-  const imgCity = new Image();
-  imgCity.crossOrigin = 'anonymous';
-  imgCity.onload = () => {
-    const cv = document.createElement('canvas');
-    cv.width = imgCity.naturalWidth;
-    cv.height = imgCity.naturalHeight;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.drawImage(imgCity, 0, 0);
-    LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
-    window.aplicarLogoEmpresa();
-  };
-  imgCity.src = 'logo-city.png?v=' + Date.now();
-
-  window.esEmpresaCity = function() {
-    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
-    const sel = Array.from(document.querySelectorAll('header select')).map(s => s.selectedOptions[0]?.textContent || '').join(' ').toUpperCase();
-    return h1.includes('CITY') || sel.includes('CITY');
-  };
-
-  window.aplicarLogoEmpresa = function() {
-    const headerImg = document.querySelector('header img');
-    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city')) {
-      LOGO_PROQUING = headerImg.src;
-    }
-    const city = esEmpresaCity();
-    if (headerImg) {
-      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
-      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
-    }
-  };
-
-  <script>
 (() => {
   let LOGO_PROQUING = '';
   let LOGO_CITY = '';
