@@ -3742,10 +3742,10 @@ window.importarCotizacionDesdeIA = function() {
 </script>
 <script>
 (() => {
-  const LOGO_PROQUING = window.LOGO || '';
+  let LOGO_PROQUING = '';
   let LOGO_CITY = '';
 
-  // Precargar logo-city.png en Base64 para que jsPDF lo estampe sin errores en los PDFs
+  // 1. Precargar logo-city.png desde tu repositorio
   const imgCity = new Image();
   imgCity.crossOrigin = 'anonymous';
   imgCity.onload = () => {
@@ -3757,36 +3757,48 @@ window.importarCotizacionDesdeIA = function() {
     ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(imgCity, 0, 0);
     LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
-    actualizarLogoActivo();
+    aplicarLogoEmpresa();
   };
-  imgCity.src = 'logo-city.png';
+  imgCity.src = 'logo-city.png?v=' + Date.now();
 
-  window.actualizarLogoActivo = function() {
-    const empTxt = (
-      document.querySelector('header select')?.selectedOptions?.[0]?.textContent ||
-      document.getElementById('ht')?.textContent ||
-      (window.DB && DB.cfg && DB.cfg.emp) ||
-      ''
-    ).toUpperCase();
+  window.esEmpresaCity = function() {
+    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
+    const sel = Array.from(document.querySelectorAll('header select')).map(s => s.selectedOptions[0]?.textContent || '').join(' ').toUpperCase();
+    return h1.includes('CITY') || sel.includes('CITY');
+  };
 
-    const esCity = empTxt.includes('CITY');
-    const logoElegido = (esCity && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
-
-    // 1. Actualizar variable global usada por drawOC, pdfRequisicion y Cuadro Comparativo
-    if (logoElegido) window.LOGO = logoElegido;
-
-    // 2. Actualizar el logo visible en la barra superior de la interfaz
+  window.aplicarLogoEmpresa = function() {
     const headerImg = document.querySelector('header img');
-    if (headerImg && logoElegido) headerImg.src = logoElegido;
+    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city')) {
+      LOGO_PROQUING = headerImg.src;
+    }
+    const city = esEmpresaCity();
+    if (headerImg) {
+      if (city && LOGO_CITY) headerImg.src = LOGO_CITY;
+      else if (!city && LOGO_PROQUING) headerImg.src = LOGO_PROQUING;
+    }
   };
 
-  // Detectar cambio de empresa en el desplegable o actualización de pantalla
-  document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) setTimeout(actualizarLogoActivo, 80);
-  });
-  const obs = new MutationObserver(() => actualizarLogoActivo());
+  // 2. Interceptar jsPDF.addImage para cambiar el logo en todos los PDFs automáticamente
+  const parcharPDF = setInterval(() => {
+    if (window.jspdf && window.jspdf.jsPDF) {
+      clearInterval(parcharPDF);
+      const origAddImage = window.jspdf.jsPDF.API.addImage;
+      window.jspdf.jsPDF.API.addImage = function(imgData, ...rest) {
+        if (esEmpresaCity() && LOGO_CITY && typeof imgData === 'string' && imgData.startsWith('data:image/jpeg')) {
+          imgData = LOGO_CITY;
+        }
+        return origAddImage.call(this, imgData, ...rest);
+      };
+    }
+  }, 300);
+
+  // 3. Vigilar cambios de empresa en el encabezado
+  document.addEventListener('change', () => setTimeout(aplicarLogoEmpresa, 60));
   const ht = document.getElementById('ht');
-  if (ht) obs.observe(ht, { childList: true, subtree: true, characterData: true });
+  if (ht) new MutationObserver(aplicarLogoEmpresa).observe(ht, { childList: true, subtree: true, characterData: true });
+  setInterval(aplicarLogoEmpresa, 800);
 })();
-</script> 
+</script>
+
 </body></html>
