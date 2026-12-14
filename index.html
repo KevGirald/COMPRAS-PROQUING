@@ -3788,11 +3788,43 @@ window.importarCotizacionDesdeIA = function() {
   }
 };
 </script>
+<style>
+  /* Transición suave al cargar o cambiar de empresa */
+  body { opacity: 0; transition: opacity 0.22s ease-in-out; }
+  body.listo { opacity: 1; }
+  header img { transition: opacity 0.18s ease, transform 0.18s ease; }
+</style>
+
 <script>
 (() => {
   let LOGO_PROQUING = '';
-  let LOGO_CITY = '';
+  let LOGO_CITY = localStorage.getItem('cache_logo_city_b64') || '';
 
+  // Detectar de inmediato desde localStorage si la empresa activa es CITY antes de que termine de pintar
+  window.esEmpresaCity = function() {
+    const selVal = (localStorage.getItem('proquing_emp_activa') || '').toUpperCase();
+    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
+    const sel = Array.from(document.querySelectorAll('header select')).map(s => (s.value + ' ' + (s.selectedOptions[0]?.textContent || ''))).join(' ').toUpperCase();
+    return selVal.includes('CITY') || h1.includes('CITY') || sel.includes('CITY');
+  };
+
+  window.aplicarLogoEmpresa = function() {
+    const headerImg = document.querySelector('header img');
+    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city') && !headerImg.src.startsWith('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD')) {
+      LOGO_PROQUING = headerImg.src;
+    }
+    const city = esEmpresaCity();
+    if (headerImg) {
+      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
+      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
+    }
+  };
+
+  // Aplicar logo de inmediato si ya está en caché para evitar salto visual
+  aplicarLogoEmpresa();
+  requestAnimationFrame(() => document.body.classList.add('listo'));
+
+  // Precargar / actualizar logo-city.png en segundo plano
   const imgCity = new Image();
   imgCity.crossOrigin = 'anonymous';
   imgCity.onload = () => {
@@ -3804,34 +3836,22 @@ window.importarCotizacionDesdeIA = function() {
     ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.drawImage(imgCity, 0, 0);
     LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
-    window.aplicarLogoEmpresa();
+    try { localStorage.setItem('cache_logo_city_b64', LOGO_CITY); } catch (e) {}
+    aplicarLogoEmpresa();
   };
-  imgCity.src = 'logo-city.png?v=' + Date.now();
+  imgCity.src = 'logo-city.png?v=2';
 
-  window.esEmpresaCity = function() {
-    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
-    const sel = Array.from(document.querySelectorAll('header select')).map(s => s.selectedOptions[0]?.textContent || '').join(' ').toUpperCase();
-    return h1.includes('CITY') || sel.includes('CITY');
-  };
-
-  window.aplicarLogoEmpresa = function() {
-    const headerImg = document.querySelector('header img');
-    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city')) {
-      LOGO_PROQUING = headerImg.src;
-    }
-    const city = esEmpresaCity();
-    if (headerImg) {
-      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
-      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
-    }
-  };
-
+  // Suavizar la salida justo antes de recargar al cambiar de empresa
   document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) setTimeout(aplicarLogoEmpresa, 250);
+    if (e.target && e.target.closest('header')) {
+      document.body.classList.remove('listo');
+      setTimeout(aplicarLogoEmpresa, 80);
+    }
   });
 
   window.addEventListener('load', () => {
     aplicarLogoEmpresa();
+    document.body.classList.add('listo');
     if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.API._cityPatched) {
       const origAddImage = window.jspdf.jsPDF.API.addImage;
       window.jspdf.jsPDF.API.addImage = function(imgData, ...rest) {
