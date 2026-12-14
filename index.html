@@ -3477,4 +3477,203 @@ tfoot td{background:var(--bg)!important;font-weight:600}
 .mnl .b:hover{background:var(--bg)}
 #nav::before { content: "DASHBOARD" !important; }
 </style>
+<!-- === COPILOT PROQUING (ASISTENTE + AUDITORÍA + IMPORTADOR DE COTIZACIONES) === -->
+<style>
+  #cp-ai-btn{position:fixed;right:20px;bottom:20px;z-index:9990;background:linear-gradient(135deg,#1b365d,#2563eb);color:#fff;border:none;border-radius:999px;padding:11px 18px;font-weight:700;font-size:13px;box-shadow:0 6px 20px rgba(27,54,93,.35);cursor:pointer;display:flex;align-items:center;gap:8px}
+  #cp-ai-btn:hover{transform:translateY(-1px);filter:brightness(1.06)}
+  #cp-ai-box{position:fixed;right:20px;bottom:74px;z-index:9991;width:390px;max-width:calc(100vw - 32px);height:540px;max-height:calc(100vh - 100px);background:#fff;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 16px 40px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden}
+  #cp-ai-hd{background:#1b365d;color:#fff;padding:11px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13.5px}
+  #cp-ai-tabs{display:flex;background:#f1f5f9;border-bottom:1px solid #e2e8f0}
+  #cp-ai-tabs button{flex:1;border:none;background:none;padding:8px;font-size:12px;font-weight:700;color:#475569;cursor:pointer}
+  #cp-ai-tabs button.act{background:#fff;color:#1b365d;border-bottom:2px solid #2563eb}
+  .cp-ai-pane{flex:1;overflow-y:auto;padding:12px;font-size:13px;display:none;flex-direction:column;gap:8px}
+  .cp-ai-pane.act{display:flex}
+  .cp-alerta{background:#fef3c7;border-left:4px solid #d97706;padding:8px 10px;border-radius:6px;font-size:12px;color:#78350f}
+  .cp-ok{background:#dcfce7;border-left:4px solid #16a34a;padding:8px 10px;border-radius:6px;font-size:12px;color:#14532d}
+</style>
+
+<button type="button" id="cp-ai-btn" onclick="toggleCopilotProquing()">✨ Copilot Proquing</button>
+
+<div id="cp-ai-box">
+  <div id="cp-ai-hd">
+    <span>✨ Copilot · Compras Proquing</span>
+    <div style="display:flex;gap:6px">
+      <button type="button" onclick="configurarUrlCopilot()" title="Configurar URL de Microsoft Copilot Studio" style="background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:6px;padding:3px 7px;cursor:pointer">⚙️</button>
+      <button type="button" onclick="toggleCopilotProquing()" style="background:none;border:none;color:#fff;font-size:16px;cursor:pointer">✕</button>
+    </div>
+  </div>
+  <div id="cp-ai-tabs">
+    <button type="button" class="act" onclick="tabCopilot(0,this)">💬 Chat Copilot</button>
+    <button type="button" onclick="tabCopilot(1,this)">🛡️ Auditoría</button>
+    <button type="button" onclick="tabCopilot(2,this)">📥 Cargar Cotización</button>
+  </div>
+
+  <!-- PESTAÑA 1: CHAT MICROSOFT COPILOT STUDIO -->
+  <div class="cp-ai-pane act" id="cp-pane-0" style="padding:0">
+    <div id="cp-chat-wrap" style="flex:1;display:flex;flex-direction:column;height:100%"></div>
+  </div>
+
+  <!-- PESTAÑA 2: AUDITORÍA AUTOMÁTICA DE COMPRAS Y PRECIOS -->
+  <div class="cp-ai-pane" id="cp-pane-1">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <strong>Diagnóstico en tiempo real</strong>
+      <button type="button" class="b" style="padding:3px 8px;font-size:11px" onclick="ejecutarAuditoriaIA()">🔄 Analizar</button>
+    </div>
+    <div id="cp-aud-res"></div>
+  </div>
+
+  <!-- PESTAÑA 3: CARGAR COTIZACIÓN EXTRAÍDA POR COPILOT -->
+  <div class="cp-ai-pane" id="cp-pane-2">
+    <p style="margin:0;color:#475569;font-size:12px">1. Sube el PDF/foto de la cotización en la pestaña <b>Chat Copilot</b> y pídele: <i>"Extrae proveedor e ítems en JSON Proquing"</i>.<br>2. Pega el resultado aquí para cargarlo directo al Cuadro Comparativo:</p>
+    <select id="cp-imp-pv" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></select>
+    <textarea id="cp-imp-json" rows="8" placeholder='[{"cod":"MAT-01","des":"CABLE THHN #12","cant":100,"pu":1850,"iva":0.19}]' style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-family:monospace;font-size:11.5px"></textarea>
+    <button type="button" class="b pri" onclick="importarCotizacionDesdeIA()">⚡ Cargar al Cuadro Comparativo</button>
+  </div>
+</div>
+
+<script>
+window.toggleCopilotProquing = function() {
+  const b = $('cp-ai-box');
+  const abriendo = b.style.display !== 'flex';
+  b.style.display = abriendo ? 'flex' : 'none';
+  if (abriendo) {
+    renderChatCopilot();
+    ejecutarAuditoriaIA();
+    cargarSelectPvCopilot();
+  }
+};
+
+window.tabCopilot = function(idx, btn) {
+  document.querySelectorAll('#cp-ai-tabs button').forEach(x => x.classList.remove('act'));
+  btn.classList.add('act');
+  document.querySelectorAll('.cp-ai-pane').forEach((p, i) => p.classList.toggle('act', i === idx));
+};
+
+window.configurarUrlCopilot = function() {
+  const actual = DB.cfg.copilotUrl || '';
+  const nueva = prompt('Pega aquí la URL de inserción (iframe / WebChat) de tu agente en Microsoft Copilot Studio:', actual);
+  if (nueva !== null) {
+    DB.cfg.copilotUrl = nueva.trim();
+    persist();
+    renderChatCopilot();
+    toast('✓ Enlace de Microsoft Copilot guardado');
+  }
+};
+
+window.renderChatCopilot = function() {
+  const wrap = $('cp-chat-wrap');
+  if (!wrap) return;
+  const urlAgente = DB.cfg.copilotUrl || 'https://cloud.microsoft';
+  const resumen = `Proyectos: ${(DB.P||[]).length} | Requisiciones abiertas: ${(DB.R||[]).filter(r=>r.est==='Pendiente'||r.est==='Aprobada').length} | Órdenes de Compra: ${(DB.OC||[]).length}`;
+
+  wrap.innerHTML = `
+    <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;font-size:12.5px;color:#1e3a8a">
+        <strong>✨ Agente conectado: Copilot Compras Proquing</strong><br>
+        ${DB.cfg.copilotUrl ? 'Enlace directo configurado con tu licencia Microsoft 365.' : 'Haz clic en <b>⚙️</b> arriba para guardar el link directo de tu agente (botón <i>Compartir</i> en Copilot).'}
+      </div>
+
+      <a class="b pri" href="${E(urlAgente)}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;padding:10px;font-size:13px">
+        🚀 Abrir Copilot Compras Proquing
+      </a>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;font-size:12px">
+        <strong>1. Enviar datos en vivo a Copilot:</strong>
+        <div style="margin-top:4px;color:#334155">${resumen}</div>
+        <button type="button" class="b" style="margin-top:8px;width:100%" onclick="copiarContextoCopilot()">📋 Copiar contexto de compras para Copilot</button>
+      </div>
+
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;font-size:12px;color:#334155">
+        <strong>2. Extraer cotizaciones PDF o foto:</strong><br>
+        Abre tu agente, pulsa <b>+</b> para subir la cotización del proveedor, copia el JSON que te devuelve y pégalo en la pestaña <b>📥 Cargar Cotización</b>.
+      </div>
+    </div>`;
+};
+window.copiarContextoCopilot = function() {
+  const reqs = (DB.R||[]).filter(r => r.est === 'Pendiente' || r.est === 'Aprobada').map(r => `- ${r.id} | Obra: ${r.p} | Material: ${r.mat} | Solicitante: ${r.sol}`).join('\n');
+  const ocs = (DB.OC||[]).slice(-10).map(o => `- ${o.no} | Prov: ${o.pv} | Obra: ${o.p} | Estado: ${o.est} | Cot: ${o.cot||'N/A'}`).join('\n');
+  const txt = `CONTEXTO COMPRAS PROQUING (${today()}):\n\nREQUISICIONES ABIERTAS:\n${reqs||'Ninguna'}\n\nÚLTIMAS ÓRDENES DE COMPRA:\n${ocs||'Ninguna'}\n\nSi te subo una cotización en PDF o imagen, devuélveme los ítems en formato JSON con las claves: [{"cod":"","des":"","cant":1,"pu":0,"iva":0.19}]`;
+  navigator.clipboard.writeText(txt);
+  toast('✓ Contexto de compras copiado al portapapeles');
+};
+
+window.ejecutarAuditoriaIA = function() {
+  const box = $('cp-aud-res');
+  if (!box) return;
+  const alertas = [];
+
+  // 1. Requisiciones aprobadas sin OC
+  const reqSinOC = (DB.R||[]).filter(r => r.est === 'Aprobada' && !(DB.OC||[]).some(o => o.rq === r.id));
+  if (reqSinOC.length) alertas.push(`<b>${reqSinOC.length} requisición(es) aprobada(s) sin OC:</b> ${reqSinOC.map(r=>r.id).join(', ')}.`);
+
+  // 2. Órdenes emitidas sin número de cotización
+  const ocSinCot = (DB.OC||[]).filter(o => o.est !== 'Anulada' && !o.cot);
+  if (ocSinCot.length) alertas.push(`<b>${ocSinCot.length} Orden(es) sin código de cotización:</b> ${ocSinCot.slice(0,5).map(o=>o.no).join(', ')}.`);
+
+  // 3. Variación de precios > 10% frente al histórico
+  const hist = {};
+  (DB.L||[]).forEach(l => {
+    if (!l.cod || !l.pu) return;
+    if (!hist[l.cod]) hist[l.cod] = [];
+    hist[l.cod].push(nn(l.pu));
+  });
+  Object.entries(hist).forEach(([cod, arr]) => {
+    if (arr.length >= 2) {
+      const ult = arr[arr.length - 1], prev = arr[arr.length - 2];
+      if (prev > 0 && (ult - prev) / prev > 0.10) {
+        const pct = Math.round(((ult - prev) / prev) * 100);
+        alertas.push(`<b>Sobreprecio detectado (${cod}):</b> subió +${pct}% (${mon(prev)} → ${mon(ult)}).`);
+      }
+    }
+  });
+
+  // 4. Órdenes pendientes de Vo.Bo. o Aprobación
+  const pendFirma = (DB.OC||[]).filter(o => o.est !== 'Anulada' && (!o.firma_ord || !o.firma_apr));
+  if (pendFirma.length) alertas.push(`<b>${pendFirma.length} OC(s) pendientes de Vo.Bo. o Aprobación:</b> ${pendFirma.slice(0,5).map(o=>o.no).join(', ')}.`);
+
+  box.innerHTML = alertas.length
+    ? alertas.map(a => `<div class="cp-alerta">⚠️ ${a}</div>`).join('')
+    : `<div class="cp-ok">✅ Todo en orden: sin sobrecostos >10%, requisiciones al día y cotizaciones completas.</div>`;
+};
+
+window.cargarSelectPvCopilot = function() {
+  const s = $('cp-imp-pv');
+  if (!s) return;
+  s.innerHTML = '<option value="">— Selecciona el Proveedor de la cotización —</option>' +
+    (DB.V||[]).map(v => `<option value="${E(v.id)}">${E(v.nom || v.id)}</option>`).join('');
+};
+
+window.importarCotizacionDesdeIA = function() {
+  const pv = $('cp-imp-pv')?.value;
+  const raw = $('cp-imp-json')?.value.trim();
+  if (!pv) return toast('Selecciona primero el proveedor');
+  if (!raw) return toast('Pega el JSON extraído por Copilot');
+  try {
+    const limpio = raw.replace(/```json|```/gi, '').trim();
+    const items = JSON.parse(limpio);
+ if (!Array.isArray(items) || !items.length) return toast('El formato no contiene ítems válidos');
+if (!DB.COT) DB.COT = [];
+items.forEach(it => {
+const cod = it.cod || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase());
+if (!DB.A.some(a => a.cod === cod)) {
+DB.A.push({ cod, des: it.des || cod, und: it.und || 'UND', cat: 'General', pu: nn(it.pu) });
+}
+DB.COT.push({
+id: 'COT-' + Date.now() + Math.floor(Math.random()*99),
+pv,
+cod,
+cant: Math.max(0.01, nn(it.cant) || 1),
+pu: nn(it.pu),
+iva: it.iva != null ? nn(it.iva) : 0.19,
+obs: 'Importado con Copilot IA'
+});
+});
+persist();
+go();
+$('cp-imp-json').value = '';
+toast(✅ ${items.length} ítem(s) cargados al Cuadro Comparativo);
+} catch (e) {
+toast('❌ Error leyendo el JSON. Pídele a Copilot solo el bloque JSON.');
+}
+};   
 </body></html>
