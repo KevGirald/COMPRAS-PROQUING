@@ -3742,7 +3742,7 @@ window.importarCotizacionDesdeIA = function() {
 </script>
 <script>
 (() => {
-  // 1. LOGO DINÁMICO ENTRE PROQUING Y CITY G&R S.A.S. (SIN BUCLES)
+  // 1. LOGO DINÁMICO ENTRE PROQUING Y CITY G&R S.A.S.
   let LOGO_PROQUING = '';
   let LOGO_CITY = '';
 
@@ -3779,7 +3779,115 @@ window.importarCotizacionDesdeIA = function() {
     }
   };
 
-  // Interceptar jsPDF.addImage una sola vez al cargar
+  // 2. LIMPIAR EL TEXTO REPETIDO "(✓ Guardado en...)" EN LA BARRA SUPERIOR
+  const limpiarEstadoGuardado = () => {
+    const sv = document.getElementById('sv');
+    if (!sv) return;
+    const partes = sv.textContent.split('·').map(s => s.trim());
+    if (partes.length >= 2) {
+      const emp = partes[1].split('(')[0].trim();
+      const ultMatch = sv.textContent.match(/\([^()]*\)(?=[^()]*$)/);
+      const limpio = `${partes[0]} · ${emp}${ultMatch ? ' ' + ultMatch[0] : ''}`;
+      if (sv.textContent !== limpio) sv.textContent = limpio;
+    }
+  };
+
+  // 3. COMPARTIR EXACTAMENTE LOS MISMOS ARTÍCULOS Y PROVEEDORES EN EL MISMO ORDEN
+  const ordenarMaestros = () => {
+    if (!window.DB) return;
+    if (Array.isArray(DB.A)) {
+      DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
+    }
+    if (Array.isArray(DB.V)) {
+      DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+    }
+  };
+
+  let maestros = { A: [], V: [] };
+  let inicializado = false;
+
+  const sincronizarConNube = (subirDesdeActual = false) => {
+    if (!window.DB) return;
+    if (!Array.isArray(DB.A)) DB.A = [];
+    if (!Array.isArray(DB.V)) DB.V = [];
+
+    // Fusionar por código/id manteniendo los datos más recientes
+    const mapA = new Map(maestros.A.map(x => [String(x.cod || '').trim().toUpperCase(), x]));
+    const mapV = new Map(maestros.V.map(x => [String(x.id || '').trim().toUpperCase(), x]));
+
+    let cambioNube = false;
+    DB.A.forEach(a => {
+      const k = String(a.cod || '').trim().toUpperCase();
+      if (k && (!mapA.has(k) || subirDesdeActual)) { mapA.set(k, JSON.parse(JSON.stringify(a))); cambioNube = true; }
+    });
+    DB.V.forEach(v => {
+      const k = String(v.id || '').trim().toUpperCase();
+      if (k && (!mapV.has(k) || subirDesdeActual)) { mapV.set(k, JSON.parse(JSON.stringify(v))); cambioNube = true; }
+    });
+
+    const nuevaA = Array.from(mapA.values());
+    const nuevaV = Array.from(mapV.values());
+    const cambioLocal = nuevaA.length !== DB.A.length || nuevaV.length !== DB.V.length;
+
+    DB.A = nuevaA;
+    DB.V = nuevaV;
+    ordenarMaestros();
+
+    maestros.A = JSON.parse(JSON.stringify(DB.A));
+    maestros.V = JSON.parse(JSON.stringify(DB.V));
+
+    if (cambioNube || subirDesdeActual) {
+      try {
+        if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
+        else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros);
+      } catch (e) {}
+    }
+
+    if (cambioLocal && typeof window.go === 'function') window.go();
+    limpiarEstadoGuardado();
+  };
+
+  // Escuchar cambios en Firebase una sola vez
+  const initFirebase = setInterval(() => {
+    if (window.firebase && firebase.database) {
+      clearInterval(initFirebase);
+      firebase.database().ref('maestros_compartidos').on('value', snap => {
+        const val = snap.val();
+        if (val) {
+          if (Array.isArray(val.A)) maestros.A = val.A;
+          if (Array.isArray(val.V)) maestros.V = val.V;
+        }
+        sincronizarConNube(false);
+        inicializado = true;
+      });
+    } else if (window.firebase && firebase.firestore) {
+      clearInterval(initFirebase);
+      firebase.firestore().collection('config_global').doc('maestros_compartidos').onSnapshot(doc => {
+        const val = doc.data();
+        if (val) {
+          if (Array.isArray(val.A)) maestros.A = val.A;
+          if (Array.isArray(val.V)) maestros.V = val.V;
+        }
+        sincronizarConNube(false);
+        inicializado = true;
+      });
+    }
+  }, 500);
+
+  // Al cambiar de empresa en el desplegable
+  document.addEventListener('change', e => {
+    if (e.target && e.target.closest('header')) {
+      setTimeout(() => {
+        aplicarLogoEmpresa();
+        sincronizarConNube(false);
+        limpiarEstadoGuardado();
+      }, 300);
+    }
+  });
+
+  // Limpiar localStorage antiguo que tenía los 60 artículos viejos
+  localStorage.removeItem('proquing_maestros_compartidos_v1');
+
   window.addEventListener('load', () => {
     aplicarLogoEmpresa();
     if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.API._cityPatched) {
@@ -3792,76 +3900,17 @@ window.importarCotizacionDesdeIA = function() {
       };
       window.jspdf.jsPDF.API._cityPatched = true;
     }
-  });
 
-  // 2. CATÁLOGO COMPARTIDO DE ARTÍCULOS Y PROVEEDORES (SOLO AL CAMBIAR EMPRESA O GUARDAR)
-  const KEY_LOCAL = 'proquing_maestros_compartidos_v1';
-  let maestros = { A: [], V: [] };
-  try {
-    const cache = JSON.parse(localStorage.getItem(KEY_LOCAL) || 'null');
-    if (cache && Array.isArray(cache.A)) maestros = cache;
-  } catch (e) {}
-
-  const fusionarSinDuplicar = (destino, origen, clave) => {
-    if (!Array.isArray(destino) || !Array.isArray(origen)) return false;
-    let cambio = false;
-    const mapa = new Map(destino.map(x => [String(x[clave] || '').trim().toUpperCase(), x]));
-    origen.forEach(item => {
-      const k = String(item[clave] || '').trim().toUpperCase();
-      if (k && !mapa.has(k)) {
-        destino.push(JSON.parse(JSON.stringify(item)));
-        mapa.set(k, item);
-        cambio = true;
-      }
-    });
-    return cambio;
-  };
-
-  window.sincronizarMaestrosUnaVez = function() {
-    if (!window.DB) return;
-    if (!Array.isArray(DB.A)) DB.A = [];
-    if (!Array.isArray(DB.V)) DB.V = [];
-
-    const trajo = fusionarSinDuplicar(DB.A, maestros.A, 'cod') || fusionarSinDuplicar(DB.V, maestros.V, 'id');
-    const subio = fusionarSinDuplicar(maestros.A, DB.A, 'cod') || fusionarSinDuplicar(maestros.V, DB.V, 'id');
-
-    if (subio) {
-      localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
-      try {
-        if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
-        else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros, { merge: true });
-      } catch (e) {}
-    }
-    if (trajo && typeof window.go === 'function') window.go();
-  };
-
-  // Escuchar solo eventos reales: cambio de empresa o guardado manual
-  document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) {
-      setTimeout(() => {
-        aplicarLogoEmpresa();
-        sincronizarMaestrosUnaVez();
-      }, 250);
-    }
-  });
-
-  window.addEventListener('load', () => {
-    setTimeout(sincronizarMaestrosUnaVez, 1200);
-    if (typeof window.persist === 'function' && !window.persist._cleanHook) {
+    // Hook limpio en persist() sin llamar de vuelta a persist()
+    if (typeof window.persist === 'function' && !window.persist._v2) {
       const origPersist = window.persist;
       window.persist = function(...args) {
-        if (window.DB) {
-          maestros.A = JSON.parse(JSON.stringify(DB.A || []));
-          maestros.V = JSON.parse(JSON.stringify(DB.V || []));
-          localStorage.setItem(KEY_LOCAL, JSON.stringify(maestros));
-          try {
-            if (window.firebase && firebase.database) firebase.database().ref('maestros_compartidos').set(maestros);
-            else if (window.firebase && firebase.firestore) firebase.firestore().collection('config_global').doc('maestros_compartidos').set(maestros);
-          } catch (e) {}
-        }
-        return origPersist.apply(this, args);
+        const res = origPersist.apply(this, args);
+        if (inicializado) sincronizarConNube(true);
+        setTimeout(limpiarEstadoGuardado, 50);
+        return res;
       };
-      window.persist._cleanHook = true;
+      window.persist._v2 = true;
     }
   });
 })();
