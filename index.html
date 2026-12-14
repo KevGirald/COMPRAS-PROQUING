@@ -2652,23 +2652,23 @@ const inyectarSelectorEmpresa = () => {
     btnMenu.title = 'Mostrar / Ocultar menú lateral';
     btnMenu.style.cssText = 'padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;font-size:15px;margin-right:10px';
     btnMenu.onclick = () => {
-      document.body.classList.toggle('nav-hidden');
-      const ocultar = document.body.classList.contains('nav-hidden');
-      const lateral = document.querySelector('aside, nav, .sidebar');
-      if (lateral) {
-        lateral.style.display = ocultar ? 'none' : '';
-        const contenedorPadre = lateral.parentElement;
-        if (contenedorPadre) {
-          if (ocultar) {
-            contenedorPadre.dataset.origGrid = contenedorPadre.style.gridTemplateColumns || getComputedStyle(contenedorPadre).gridTemplateColumns;
-            contenedorPadre.style.gridTemplateColumns = '1fr';
-          } else {
-            contenedorPadre.style.gridTemplateColumns = contenedorPadre.dataset.origGrid || '';
-          }
-        }
-      }
+   document.body.classList.toggle('nav-hidden');
+   const ocultar = document.body.classList.contains('nav-hidden');
+   const lateral = document.querySelector('aside, nav, .sidebar');
+   if (lateral) {
+     lateral.style.display = ocultar ? 'none' : '';
+     const contenedorPadre = lateral.parentElement;
+     if (contenedorPadre) {
+       if (ocultar) {
+         contenedorPadre.dataset.origGrid = contenedorPadre.style.gridTemplateColumns || getComputedStyle(contenedorPadre).gridTemplateColumns;
+         contenedorPadre.style.gridTemplateColumns = '1fr';
+       } else {
+         contenedorPadre.style.gridTemplateColumns = contenedorPadre.dataset.origGrid || '';
+       }
+     }
+   }
     };
-
+ }
   // 2. Selector de empresa limpio + menú desplegable de ajustes (Modo oscuro / Nueva empresa)
   const wrap = document.createElement('div');
   wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin-right:6px';
