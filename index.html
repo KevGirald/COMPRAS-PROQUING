@@ -3649,30 +3649,48 @@ window.importarCotizacionDesdeIA = function() {
   if (!raw) return alert('Pega el JSON extraído por Copilot');
   try {
     const limpio = raw.replace(/```json|```/gi, '').trim();
-    const items = JSON.parse(limpio);
+    const parsed = JSON.parse(limpio);
+
+    // Aceptar tanto arreglo directo [...] como objeto { items: [...] }
+    const items = Array.isArray(parsed)
+      ? parsed
+      : (parsed.items || parsed.productos || parsed.articulos || parsed.detalle || Object.values(parsed).find(Array.isArray));
+
     if (!Array.isArray(items) || !items.length) return alert('El formato no contiene ítems válidos');
     if (!DB.COT) DB.COT = [];
+
+    // Extraer número de cotización si Copilot lo incluyó en el objeto
+    const numCot = !Array.isArray(parsed) ? (parsed.cotizacion || parsed.numero_cotizacion || parsed.numero || '') : '';
+
     items.forEach(it => {
-      const cod = it.cod || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase());
+      const cod = String(it.cod || it.codigo || it.referencia || ('ART-' + Math.random().toString(36).slice(2, 6).toUpperCase())).trim();
+      const des = String(it.des || it.descripcion || it.nombre || it.item || cod).trim();
+      const und = String(it.und || it.unidad || 'UND').trim().toUpperCase();
+      const cant = Math.max(0.01, Number(it.cant ?? it.cantidad ?? 1) || 1);
+      const pu = Number(String(it.pu ?? it.valor_unitario ?? it.precio_unitario ?? it.precio ?? 0).replace(/[^0-9.-]/g, '')) || 0;
+      const ivaRaw = it.iva ?? it.porcentaje_iva ?? 0.19;
+      const iva = Number(ivaRaw) > 1 ? Number(ivaRaw) / 100 : (Number(ivaRaw) || 0.19);
+
       if (!DB.A.some(a => a.cod === cod)) {
-        DB.A.push({ cod, des: it.des || cod, und: it.und || 'UND', cat: 'General', pu: Number(it.pu) || 0 });
+        DB.A.push({ cod, des, und, cat: 'General', pu });
       }
       DB.COT.push({
-        id: 'COT-' + Date.now() + Math.floor(Math.random()*99),
+        id: 'COT-' + Date.now() + Math.floor(Math.random() * 999),
         pv,
         cod,
-        cant: Math.max(0.01, Number(it.cant) || 1),
-        pu: Number(it.pu) || 0,
-        iva: it.iva != null ? Number(it.iva) : 0.19,
-        obs: 'Importado con Copilot IA'
+        cant,
+        pu,
+        iva,
+        obs: numCot ? `Cotización ${numCot} (Copilot IA)` : 'Importado con Copilot IA'
       });
     });
+
     if (typeof persist === 'function') persist();
     if (typeof go === 'function') go();
     document.getElementById('cp-imp-json').value = '';
     if (typeof toast === 'function') toast(`✅ ${items.length} ítem(s) cargados al Cuadro Comparativo`);
   } catch (e) {
-    alert('❌ Error leyendo el JSON. Pídele a Copilot solo el bloque JSON.');
+    alert('❌ Error leyendo el JSON. Asegúrate de copiar desde { hasta } o desde [ hasta ].');
   }
 };
 </script>
