@@ -2504,52 +2504,67 @@ document.addEventListener('change', e => {
     _bloqueoAutoOC = false;
   }
 });
-/* ---------- MEJORA VISUAL DE DASHBOARD, TARJETAS Y MENÚ COLAPSABLE ---------- */
+/* ---------- MEJORA VISUAL COMPLETA DE DASHBOARD Y MENÚ ---------- */
 const stDash = document.createElement('style');
 stDash.textContent = `
-  /* Cuadrar tarjetas KPI en filas simétricas de 3 o 4 sin huecos */
-  #m > div:first-child {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)) !important;
-    gap: 14px !important;
+  /* 1. Barra superior de filtros moderna y limpia */
+  header, .top-bar {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
   }
-  #m > div:first-child > div {
-    width: auto !important;
-    max-width: none !important;
-    margin: 0 !important;
-    transition: transform 0.18s ease, box-shadow 0.18s ease !important;
-    border-radius: 12px !important;
+
+  /* 2. Todas las tarjetas KPI del Resumen con elevación, bordes limpios y tamaño uniforme */
+  #m .card, #m [class*="kpi"], #m > div > div {
+    border-radius: 14px !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
   }
-  #m > div:first-child > div:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08) !important;
+  #m .card:hover, #m [class*="kpi"]:hover, #m > div > div:hover {
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.08) !important;
   }
-  /* Estilo moderno para el menú lateral */
+
+  /* 3. Menú lateral oscuro elegante con efecto hover y botón activo luminoso */
+  nav {
+    background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+  }
   nav button {
-    border-radius: 8px !important;
-    margin: 3px 8px !important;
+    border-radius: 10px !important;
+    margin: 3px 10px !important;
+    padding: 9px 12px !important;
+    font-weight: 500 !important;
     transition: all 0.18s ease !important;
   }
-  nav button.on {
-    background: linear-gradient(90deg, #0284c7, #0369a1) !important;
-    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.35) !important;
+  nav button:hover:not(.on) {
+    background: rgba(255, 255, 255, 0.08) !important;
+    transform: translateX(3px);
   }
-  /* Modo menú lateral contraído */
-  body.nav-mini nav { width: 58px !important; min-width: 58px !important; overflow: hidden; }
-  body.nav-mini nav h1, body.nav-mini nav span:not(:first-child) { display: none !important; }
-  body.nav-mini nav button { justify-content: center !important; padding: 10px 0 !important; }
+  nav button.on {
+    background: linear-gradient(90deg, #0284c7, #0ea5e9) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.4) !important;
+  }
+
+  /* 4. Estado contraído del menú lateral */
+  body.nav-mini nav { width: 62px !important; min-width: 62px !important; }
+  body.nav-mini nav h2, body.nav-mini nav .brand-txt { display: none !important; }
+  body.nav-mini nav button { font-size: 0 !important; justify-content: center !important; padding: 11px 0 !important; }
+  body.nav-mini nav button svg, body.nav-mini nav button i { width: 20px !important; height: 20px !important; margin: 0 !important; }
 `;
 document.head.appendChild(stDash);
 
-// Botón hamburguesa (☰) en la barra lateral para contraer/expandir el menú
+// Botón hamburguesa (☰) en la barra lateral para contraer/expandir
 const navEl = document.querySelector('nav');
 if (navEl && !document.getElementById('btn-toggle-nav')) {
   const btnNav = document.createElement('button');
   btnNav.id = 'btn-toggle-nav';
   btnNav.type = 'button';
-  btnNav.textContent = '☰';
+  btnNav.innerHTML = '☰';
   btnNav.title = 'Contraer / Expandir menú lateral';
-  btnNav.style.cssText = 'background:rgba(255,255,255,0.1);color:#fff;border:none;border-radius:6px;padding:4px 9px;cursor:pointer;font-size:15px;margin:8px auto 4px;display:block';
+  btnNav.style.cssText = 'background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:15px;margin:10px auto 6px;display:block';
   btnNav.onclick = () => document.body.classList.toggle('nav-mini');
   navEl.insertBefore(btnNav, navEl.firstChild);
 }
