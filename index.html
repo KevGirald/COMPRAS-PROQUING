@@ -4288,7 +4288,8 @@ if (mainEl) {
 
     const bytes = new Blob([JSON.stringify(window.DB || {})]).size;
     const kb = (bytes / 1024).toFixed(1);
-    const pct = Math.min(100, (bytes / 1048576) * 100);
+    const limiteTotal = 9 * 1048576; // 9 MB distribuidos en 9 módulos independientes
+    const pct = Math.min(100, (bytes / limiteTotal) * 100);
     const color = pct >= 80 ? '#dc2626' : pct >= 55 ? '#d97706' : '#16a34a';
 
     const box = document.createElement('div');
