@@ -1395,19 +1395,43 @@ form = function(k, id, pre, blank, rq) {
     // 2. Desplegable limpio de Artículo + Campo propio de Cantidad antes de Observaciones
     const matEl = $('f_mat');
     if (matEl) {
-      const prevSel = matEl.parentElement.querySelector('select, div');
-      if (prevSel) prevSel.remove();
-      matEl.style.display = 'none';
+              const prevSel = matEl.parentElement.querySelector('select, div, input.busc-art-req');
+        if (prevSel) prevSel.remove();
+        matEl.style.display = 'none';
 
-      const sel = document.createElement('select');
-      sel.style.cssText = 'width:100%;max-width:100%';
-      sel.innerHTML = '<option value="">📋 Elegir artículo...</option>' +
-        DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('') +
-        '<option value="__NUEVO__">➕ Escribir artículo nuevo...</option>';
+        let dl = document.getElementById('dl-articulos-req');
+        if (!dl) {
+          dl = document.createElement('datalist');
+          dl.id = 'dl-articulos-req';
+          document.body.appendChild(dl);
+        }
+        dl.innerHTML = (DB.A || []).map(a =>
+          `<option value="${E(a.cod + ' · ' + a.des)}"></option>`
+        ).join('');
 
-      const nuevoIn = document.createElement('input');
-      nuevoIn.placeholder = 'Nombre del material nuevo *';
-      nuevoIn.style.cssText = 'display:none;width:100%;margin-top:6px';
+        const inpBusc = document.createElement('input');
+        inpBusc.type = 'text';
+        inpBusc.className = 'busc-art-req';
+        inpBusc.setAttribute('list', 'dl-articulos-req');
+        inpBusc.setAttribute('autocomplete', 'off');
+        inpBusc.placeholder = '🔍 Escribe código o material para filtrar...';
+        inpBusc.style.cssText = 'width:100%;max-width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;background:#fff;box-sizing:border-box';
+        if (matEl.value) inpBusc.value = matEl.value;
+
+        const sincronizarArt = () => {
+          const val = inpBusc.value.trim();
+          const encontrado = (DB.A || []).find(a =>
+            (a.cod + ' · ' + a.des).toUpperCase() === val.toUpperCase() ||
+            String(a.des || '').toUpperCase() === val.toUpperCase() ||
+            String(a.cod || '').toUpperCase() === val.toUpperCase()
+          );
+          matEl.value = encontrado ? (encontrado.cod + ' · ' + encontrado.des) : '';
+          matEl.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+
+        inpBusc.addEventListener('input', sincronizarArt);
+        inpBusc.addEventListener('change', sincronizarArt);
+        matEl.parentElement.appendChild(inpBusc);
 
       // Crear celda propia para "Cantidad *" justo antes de Observaciones
       const cantFl = document.createElement('div');
