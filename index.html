@@ -3134,8 +3134,9 @@ const db = getFirestore(app);
 
 // --- GESTIÓN MULTIEMPRESA (PROQUING S.A.S. / CITY G&R S.A.S.) ---
 const EMPRESAS_DEFAULT = [
-  { id: 'presupuesto_activo', nombre: 'PROQUING S.A.S.', storage: 'cobra3' },
-  { id: 'empresa_city_gr', nombre: 'CITY G&R S.A.S.', storage: 'cobra3_city_gr' }
+   { id: 'presupuesto_activo', nombre: 'PROQUING S.A.S.', storage: 'cobra3' },
+  { id: 'empresa_city_gr', nombre: 'CITY G&R S.A.S.', storage: 'cobra3_city_gr' },
+  { id: 'consorcio_s_cali_2026', nombre: 'CONSORCIO S. CALI 2026', storage: 'cobra3_consorcio_cali' }
 ];
 let listaEmpresas = EMPRESAS_DEFAULT;
 try {
@@ -3875,48 +3876,121 @@ html.auth-previa #login-box { display: none !important; }
   document.documentElement.classList.add('auth-previa');
 } 
 (() => {
-  let LOGO_PROQUING = '';
+    let LOGO_PROQUING = '';
   let LOGO_CITY = localStorage.getItem('cache_logo_city_b64') || '';
+  let LOGO_CONSORCIO = localStorage.getItem('cache_logo_consorcio_b64') || '';
 
-  // Detectar de inmediato desde localStorage si la empresa activa es CITY antes de que termine de pintar
-  window.esEmpresaCity = function() {
-    const selVal = (localStorage.getItem('proquing_emp_activa') || '').toUpperCase();
-    const h1 = (document.getElementById('ht')?.textContent || '').toUpperCase();
-    const sel = Array.from(document.querySelectorAll('header select')).map(s => (s.value + ' ' + (s.selectedOptions[0]?.textContent || ''))).join(' ').toUpperCase();
-    return selVal.includes('CITY') || h1.includes('CITY') || sel.includes('CITY');
+  const precargarLogo = (url, cacheKey, cb) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0);
+      const b64 = cv.toDataURL('image/jpeg', 0.92);
+      try { localStorage.setItem(cacheKey, b64); } catch (e) {}
+      cb(b64);
+    // --- CREACIÓN AUTOMÁTICA DE PROYECTOS POR EMPRESA / CONSORCIO ---
+  const precargarProyectosPorEmpresa = () => {
+    if (!window.DB || !Array.isArray(DB.P) || typeof window.persist !== 'function') return;
+
+    const grupo = detectarGrupoLogo();
+    const catalogoProyectos = {
+      CONSORCIO: [
+        { id: 'PRY-001', nom: 'LOTE 1', cli: 'CONSORCIO S. CALI 2026', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' },
+        { id: 'PRY-002', nom: 'VILLA CARMELO', cli: 'CONSORCIO S. CALI 2026', ubi: 'Villa Carmelo, Cali', est: 'En ejecución' }
+      ],
+      CITY: [
+        { id: 'PRY-001', nom: 'GOLONDRINAS', cli: 'CITY G&R S.A.S.', ubi: 'Golondrinas, Cali', est: 'En ejecución' },
+        { id: 'PRY-002', nom: 'LOTE 2', cli: 'CITY G&R S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
+      ],
+      PROQUING: [
+        { id: 'PRY-001', nom: 'LA BUITRERA', cli: 'PROQUING S.A.S.', ubi: 'La Buitrera, Cali', est: 'En ejecución' },
+        { id: 'PRY-002', nom: 'RAMPAS', cli: 'PROQUING S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
+      ]
+    };
+
+    const lista = catalogoProyectos[grupo] || [];
+    const norm = s => String(s || '').trim().toUpperCase();
+    let agrego = false;
+
+    lista.forEach(pNuevo => {
+      const yaExiste = DB.P.some(p => norm(p.nom) === norm(pNuevo.nom));
+      if (!yaExiste) {
+        // Evitar colisión de ID si ya existe PRY-001 en esa empresa
+        let idFinal = pNuevo.id;
+        let n = 1;
+        while (DB.P.some(p => norm(p.id) === norm(idFinal))) {
+          n++;
+          idFinal = 'PRY-' + String(n).padStart(3, '0');
+        }
+        DB.P.push({
+          id: idFinal,
+          nom: pNuevo.nom,
+          cli: pNuevo.cli,
+          ubi: pNuevo.ubi,
+          res: DB.cfg?.ord || '',
+          fi: new Date().toISOString().slice(0, 10),
+          est: pNuevo.est
+        });
+        agrego = true;
+      }
+    });
+
+    if (agrego) {
+      persist();
+      if (typeof window.go === 'function') window.go();
+      if (typeof window.toast === 'function') toast(`✓ Proyectos cargados automáticamente para ${grupo}`);
+    }
+  };
+
+  setTimeout(precargarProyectosPorEmpresa, 1800);
+    
+      aplicarLogoEmpresa();
+    };
+    img.src = url + '?v=' + Date.now();
+  };
+
+  precargarLogo('logo-city.png', 'cache_logo_city_b64', b => LOGO_CITY = b);
+  precargarLogo('logo-consorcio.png', 'cache_logo_consorcio_b64', b => LOGO_CONSORCIO = b);
+
+  window.detectarGrupoLogo = function(textoProyecto = '') {
+    const ref = (
+      textoProyecto + ' ' +
+      (localStorage.getItem('proquing_emp_activa') || '') + ' ' +
+      (document.getElementById('ht')?.textContent || '') + ' ' +
+      Array.from(document.querySelectorAll('header select')).map(s => s.value + ' ' + (s.selectedOptions[0]?.textContent || '')).join(' ')
+    ).toUpperCase();
+
+    if (ref.includes('CONSORCIO') || ref.includes('LOTE 1') || ref.includes('VILLA CARMELO')) return 'CONSORCIO';
+    if (ref.includes('CITY') || ref.includes('GOLONDRINAS') || ref.includes('LOTE 2')) return 'CITY';
+    return 'PROQUING';
+  };
+
+  window.obtenerLogoPorContexto = function(textoProyecto = '') {
+    const grupo = detectarGrupoLogo(textoProyecto);
+    if (grupo === 'CONSORCIO' && LOGO_CONSORCIO) return LOGO_CONSORCIO;
+    if (grupo === 'CITY' && LOGO_CITY) return LOGO_CITY;
+    return LOGO_PROQUING;
   };
 
   window.aplicarLogoEmpresa = function() {
     const headerImg = document.querySelector('header img');
-    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city') && !headerImg.src.startsWith('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD')) {
+    if (headerImg && !LOGO_PROQUING && headerImg.src && !headerImg.src.includes('logo-city') && !headerImg.src.includes('logo-consorcio')) {
       LOGO_PROQUING = headerImg.src;
     }
-    const city = esEmpresaCity();
-    if (headerImg) {
-      const targetSrc = (city && LOGO_CITY) ? LOGO_CITY : LOGO_PROQUING;
-      if (targetSrc && headerImg.src !== targetSrc) headerImg.src = targetSrc;
+    const targetSrc = obtenerLogoPorContexto();
+    if (headerImg && targetSrc && headerImg.src !== targetSrc) {
+      headerImg.src = targetSrc;
     }
   };
 
-  // Aplicar logo de inmediato si ya está en caché para evitar salto visual
   aplicarLogoEmpresa();
   requestAnimationFrame(() => document.body.classList.add('listo'));
-
-  // Precargar / actualizar logo-city.png en segundo plano
-  const imgCity = new Image();
-  imgCity.crossOrigin = 'anonymous';
-  imgCity.onload = () => {
-    const cv = document.createElement('canvas');
-    cv.width = imgCity.naturalWidth;
-    cv.height = imgCity.naturalHeight;
-    const ctx = cv.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.drawImage(imgCity, 0, 0);
-    LOGO_CITY = cv.toDataURL('image/jpeg', 0.92);
-    try { localStorage.setItem('cache_logo_city_b64', LOGO_CITY); } catch (e) {}
-    aplicarLogoEmpresa();
-  };
   imgCity.src = 'logo-city.png?v=2';
 
   // Suavizar la salida justo antes de recargar al cambiar de empresa
@@ -3954,8 +4028,9 @@ html.auth-previa #login-box { display: none !important; }
     if (window.jspdf && window.jspdf.jsPDF && !window.jspdf.jsPDF.API._cityPatched) {
       const origAddImage = window.jspdf.jsPDF.API.addImage;
       window.jspdf.jsPDF.API.addImage = function(imgData, ...rest) {
-        if (esEmpresaCity() && LOGO_CITY && typeof imgData === 'string' && imgData.startsWith('data:image/jpeg')) {
-          imgData = LOGO_CITY;
+                const logoCtx = obtenerLogoPorContexto();
+        if (logoCtx && typeof imgData === 'string' && imgData.startsWith('data:image/jpeg')) {
+          imgData = logoCtx;
         }
         return origAddImage.call(this, imgData, ...rest);
       };
@@ -3989,14 +4064,14 @@ html.auth-previa #login-box { display: none !important; }
       const esMia = yo && String(req.sol || '').trim().toUpperCase() === yo;
       const esPendiente = !req.est || req.est === 'Pendiente';
 
-      // Si NO es suya o YA fue aprobada/comprada, mostrar indicador limpio de Solo lectura
+   // Si NO es suya o YA fue aprobada/comprada, mostrar indicador limpio de Solo lectura
       if (!esMia || !esPendiente) {
-        const tdAc = (btnEdit || btnDel)?.closest('td');
-        if (tdAc) {
-          tdAc.innerHTML = `<span style="font-size:11.5px;color:#64748b;background:#f1f5f9;padding:3px 8px;border-radius:10px;white-space:nowrap;display:inline-block">🔒 Solo lectura</span>`;
-          tdAc.style.background = 'inherit';
-        }
-      }
+      const tdAc = (btnEdit || btnDel)?.closest('td');
+      if (tdAc) {
+      tdAc.innerHTML = `<span style="font-size:11.5px;color:#64748b;background:#f1f5f9;padding:3px 8px;border-radius:10px;white-space:nowrap;display:inline-block">🔒 Solo lectura</span>`;
+      tdAc.style.background = 'inherit';
+     }
+    }
 
   // Vigilar cambios en la tabla para aplicar la protección al instante
   const mainEl = document.getElementById('m');
