@@ -3254,14 +3254,19 @@ document.getElementById('l-btn').onclick = async () => {
 
 // Escribe aquí dentro (entre comillas) los correos reales que SOLO verán Requisiciones:
 const SOLO_REQUISICIONES = [
-  "auxadministrativa@proquing.com"
+  "auxadministrativa@proquing.com",
+  "alejomaocho@gmail.com",
+  "ingeniero.residente@proquing.com"
 ];
-// Directorio de nombres por correo electrónico
+
 const NOMBRES_USUARIOS = {
   "coordinadordecomprasjunior@gmail.com": "Kevin Gonzalo Giraldo",
   "auxadministrativa@proquing.com": "Auxiliar Administrativa",
-  "compras@proquing.com": "Jairo Ramirez"
+  "compras@proquing.com": "Jairo Ramirez",
+  "alejomaocho@gmail.com": "Alejandro Madroñero",
+  "ingeniero.residente@proquing.com": "Gabriela Ospina"
 };
+
 const obtenerNombreUsuario = email => {
   const clave = (email || '').toLowerCase().trim();
   return NOMBRES_USUARIOS[clave] || clave.split('@')[0];
