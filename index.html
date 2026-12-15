@@ -4365,6 +4365,107 @@ if (mainEl) {
 })();
   
 </script>
+<script>
+window.cargarArticulosObra2026 = function() {
+  if (!window.DB || !Array.isArray(DB.A) || typeof window.persist !== 'function') {
+    return setTimeout(window.cargarArticulosObra2026, 800);
+  }
+  if (localStorage.getItem('lote_articulos_obra_2026_cargado') === '1') return;
+
+  const nuevosArticulos = [
+    { des: 'ALAMBRE DE AMARRE', tipo: 'Materiales', und: 'KG' },
+    { des: 'ANTISOL PIMPINA DE 55 GALONES', tipo: 'Materiales', und: 'UND' },
+    { des: 'ARENA', tipo: 'Materiales', und: 'M3' },
+    { des: 'BALDE PARA MEZCLA DE CONCRETO', tipo: 'Equipos', und: 'UND' },
+    { des: 'BARRA', tipo: 'Equipos', und: 'UND' },
+    { des: 'BASTIDORES 2,5"', tipo: 'Materiales', und: 'UND' },
+    { des: 'BASTIDORES X3M', tipo: 'Materiales', und: 'UND' },
+    { des: 'BOTIQUIN DE PRIMEROS AUXILIOS', tipo: 'Materiales', und: 'UND' },
+    { des: 'BROCAL CON TAPA PARA CAMARA TIPO B', tipo: 'Materiales', und: 'UND' },
+    { des: 'BUGUI', tipo: 'Equipos', und: 'UND' },
+    { des: 'CABLE ENCAUCHETADO 10X3', tipo: 'Materiales', und: 'ML' },
+    { des: 'CAMILLAS DE EMERGENCIA CON INMOVILIZADOR DE CUELLO', tipo: 'Equipos', und: 'UND' },
+    { des: 'CARTERAS (10 CM) CEPILLADAS POR UNA CARA', tipo: 'Materiales', und: 'UND' },
+    { des: 'CEMENTO', tipo: 'Materiales', und: 'BULTO' },
+    { des: 'CINCEL', tipo: 'Equipos', und: 'UND' },
+    { des: 'CLAVIJA PARA TOMA 110', tipo: 'Materiales', und: 'UND' },
+    { des: 'CODAL 6X8', tipo: 'Materiales', und: 'UND' },
+    { des: 'CONCRETO MR-42', tipo: 'Materiales', und: 'M3' },
+    { des: 'CUARTONES', tipo: 'Materiales', und: 'UND' },
+    { des: 'DISCO DE CORTE DE 9" PARA TRONZADORA', tipo: 'Materiales', und: 'UND' },
+    { des: 'DISCO DE CORTE PARA CONCRETO (PARA CORTADORA AMARILLA)', tipo: 'Materiales', und: 'UND' },
+    { des: 'ESCOBILLONES', tipo: 'Materiales', und: 'UND' },
+    { des: 'ESTOPAS', tipo: 'Materiales', und: 'KG' },
+    { des: 'EXTENCION PARA 110 V', tipo: 'Equipos', und: 'UND' },
+    { des: 'EXTINTORES MULTIPROPOSITOS', tipo: 'Equipos', und: 'UND' },
+    { des: 'FORMALETA PARA VIA DE 3 METROS x 20cms', tipo: 'Equipos', und: 'UND' },
+    { des: 'GRASA PARA VARILLA DE 1" LISA', tipo: 'Materiales', und: 'KG' },
+    { des: 'GRAVA', tipo: 'Materiales', und: 'M3' },
+    { des: 'LAMINAS DE ICOPOR DE 1CM', tipo: 'Materiales', und: 'UND' },
+    { des: 'LOSA DE CAMARA TIPO B CON TAPA', tipo: 'Materiales', und: 'UND' },
+    { des: 'MADONA', tipo: 'Equipos', und: 'UND' },
+    { des: 'MARTILLO', tipo: 'Equipos', und: 'UND' },
+    { des: 'PALA', tipo: 'Equipos', und: 'UND' },
+    { des: 'PALUSTRE', tipo: 'Equipos', und: 'UND' },
+    { des: 'PANELA PARA SUMIDERO', tipo: 'Materiales', und: 'UND' },
+    { des: 'PICAS', tipo: 'Equipos', und: 'UND' },
+    { des: 'PORRA DE 4"', tipo: 'Equipos', und: 'UND' },
+    { des: 'PUNTILLA DE 2"', tipo: 'Materiales', und: 'CAJA' },
+    { des: 'PUNTILLA DE 2 1/2"', tipo: 'Materiales', und: 'CAJA' },
+    { des: 'PUNTILLA DE 3"', tipo: 'Materiales', und: 'CAJA' },
+    { des: 'PUNTILLA DE 4"', tipo: 'Materiales', und: 'CAJA' },
+    { des: 'RASTRILLO', tipo: 'Equipos', und: 'UND' },
+    { des: 'REJILLA PARA SUMIDERO', tipo: 'Materiales', und: 'UND' },
+    { des: 'ROLLO DE TUBO PF 1/2"', tipo: 'Materiales', und: 'ROLLO' },
+    { des: 'SELLASTIL SOPORTE 3/8"', tipo: 'Materiales', und: 'UND' },
+    { des: 'SOLDADURA 6011', tipo: 'Materiales', und: 'KG' },
+    { des: 'SOLDADURA 6013', tipo: 'Materiales', und: 'KG' },
+    { des: 'TABLA CEPILLADA POR UN LADO DE 3MTS*20CMS', tipo: 'Materiales', und: 'UND' },
+    { des: 'TABLAS CEPILLADAS POR UNA CARA', tipo: 'Materiales', und: 'UND' },
+    { des: 'TABLAS X3M', tipo: 'Materiales', und: 'UND' },
+    { des: 'TOMA PARA CLAVIJA', tipo: 'Materiales', und: 'UND' },
+    { des: 'TOMA PARA EXTENCION 110', tipo: 'Materiales', und: 'UND' },
+    { des: 'TUBO DE 2" PARA CABLEADO ELECTRICO SUBTERRANEO', tipo: 'Materiales', und: 'UND' },
+    { des: 'TUBO DE 4" PARA CABLEADO ELECTRICO SUBTERRANEO', tipo: 'Materiales', und: 'UND' },
+    { des: 'UNIONES DE REPARACION 1/2" TUBO PF', tipo: 'Materiales', und: 'UND' },
+    { des: 'VARILLA CORRUGADA DE 1/2"X6M', tipo: 'Materiales', und: 'UND' },
+    { des: 'VARILLA CORRUGADA DE 1/4"X6M', tipo: 'Materiales', und: 'UND' },
+    { des: 'VARILLA CORRUGADA DE 3/8"X6M', tipo: 'Materiales', und: 'UND' },
+    { des: 'VARILLA LISA DE 1"X6M', tipo: 'Materiales', und: 'UND' },
+    { des: 'VULKEM', tipo: 'Materiales', und: 'UND' }
+  ];
+
+  const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  let agregados = 0;
+
+  nuevosArticulos.forEach(item => {
+    const yaExiste = DB.A.some(a => normTxt(a.des) === normTxt(item.des));
+    if (!yaExiste) {
+      DB.A.push({
+        cod: typeof nid === 'function' ? nid('A') : ('MAT-' + String(DB.A.length + 1).padStart(4, '0')),
+        pv: '',
+        des: item.des,
+        tipo: item.tipo,
+        und: item.und,
+        pu: 0,
+        iva: 0.19,
+        st: 'ACTIVO'
+      });
+      agregados++;
+    }
+  });
+
+  localStorage.setItem('lote_articulos_obra_2026_cargado', '1');
+  if (agregados > 0) {
+    persist();
+    if (typeof go === 'function') go();
+    if (typeof toast === 'function') toast(`✓ Se agregaron ${agregados} artículo(s) nuevos al catálogo.`);
+  }
+};
+
+// Espera 2.5 segundos a que Firebase descargue el catálogo actual antes de insertar
+setTimeout(window.cargarArticulosObra2026, 2500);
+</script>
   
 </body></html>
 
