@@ -4641,6 +4641,14 @@ window.cargarArticulosObra2026 = function() {
    if (mainEl) {
     new MutationObserver(adaptarVistaMovilReq).observe(mainEl, { childList: true, subtree: true });
   }
+    const _origGoFinal = window.go;
+  window.go = function() {
+    if (_origGoFinal) _origGoFinal.apply(this, arguments);
+    adaptarVistaMovilReq();
+    enlazarAutocompletadoReq();
+  };
+  adaptarVistaMovilReq();
+
   // Centrar y expandir ventana si se abre como App instalada (PWA) en PC
   if (window.matchMedia('(display-mode: standalone)').matches && window.innerWidth >= 769) {
     try {
