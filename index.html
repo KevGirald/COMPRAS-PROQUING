@@ -3962,6 +3962,81 @@ html.auth-previa #login-box { display: none !important; }
       window.jspdf.jsPDF.API._cityPatched = true;
     }
   });
+  // --- PROTECCIÓN DE REQUISICIONES PARA INGENIEROS / RESIDENTES ---
+  const usuarioEsRestringido = () => {
+    const svTxt = (document.getElementById('sv')?.textContent || '').toUpperCase();
+    // Si está en modo solo Requisiciones (o si solo ve 1 pestaña en el menú lateral)
+    const navBtns = document.querySelectorAll('#nav button');
+    return navBtns.length === 1 || svTxt.includes('ALEJANDRO MADROÑERO') || svTxt.includes('AUXILIAR ADMINISTRATIVA');
+  };
+
+  const nombreUsuarioActual = () => {
+    const badge = document.querySelector('#sv span');
+    return (badge ? badge.textContent.replace('👤', '') : '').trim().toUpperCase();
+  };
+
+  const protegerTablaRequisiciones = () => {
+    if (!usuarioEsRestringido() || !window.DB || !Array.isArray(DB.R)) return;
+    const yo = nombreUsuarioActual();
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+      const btnEdit = tr.querySelector('[data-a="edit"]');
+      const btnDel = tr.querySelector('[data-a="del"]');
+      const id = (btnEdit || btnDel)?.getAttribute('data-id');
+      if (!id) return;
+      const req = DB.R.find(r => r.id === id);
+      if (!req) return;
+
+      const esMia = yo && String(req.sol || '').trim().toUpperCase() === yo;
+      const esPendiente = !req.est || req.est === 'Pendiente';
+
+      // Si NO es suya o YA fue aprobada/comprada, ocultar Editar y Borrar
+      if (!esMia || !esPendiente) {
+        if (btnEdit) btnEdit.style.display = 'none';
+        if (btnDel) btnDel.style.display = 'none';
+      }
+    });
+  };
+
+  // Vigilar cambios en la tabla para aplicar la protección al instante
+  const mainEl = document.getElementById('m');
+  if (mainEl) {
+    new MutationObserver(protegerTablaRequisiciones).observe(mainEl, { childList: true, subtree: true });
+  }
+
+  // Bloquear también por código cualquier intento de abrir el formulario de edición ajeno o aprobado
+  const esperarForm = setInterval(() => {
+    if (typeof window.form === 'function' && !window.form._protegido) {
+      clearInterval(esperarForm);
+      const origForm = window.form;
+      window.form = function(k, id, pre, blank, rq) {
+        if (k === 'R' && usuarioEsRestringido()) {
+          const yo = nombreUsuarioActual();
+          if (id) {
+            const req = (DB.R || []).find(r => r.id === id);
+            if (req && (String(req.sol || '').trim().toUpperCase() !== yo || (req.est && req.est !== 'Pendiente'))) {
+              if (typeof toast === 'function') toast('🔒 Solo puedes editar tus propias requisiciones en estado Pendiente.');
+              return;
+            }
+          }
+          origForm.apply(this, arguments);
+          // Fijar automáticamente el nombre del solicitante al crear nueva requisición
+          setTimeout(() => {
+            const inpSol = document.getElementById('f_sol');
+            if (inpSol && yo) {
+              inpSol.value = yo;
+              inpSol.readOnly = true;
+              inpSol.style.background = '#f1f5f9';
+            }
+          }, 30);
+          return;
+        }
+        return origForm.apply(this, arguments);
+      };
+      window.form._protegido = true;
+    }
+    }, 400);
 })();
 </script>
+</body></html>
+
 </body></html>
