@@ -97,9 +97,11 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     0%, 100% { transform: scale(1); opacity: 1; }
     50% { transform: scale(1.05); opacity: 0.85; }
   }
-  html.cambiando-emp #login-box { display: none !important; }
-  @media (max-width: 768px) and (display-mode: standalone) {
-    #app-splash { display: none !important; }
+    html.cambiando-emp #login-box { display: none !important; }
+  html.cambiando-emp #app-splash {
+    transition: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
   }
 </style>
 </head><body>
