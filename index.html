@@ -57,6 +57,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
   if (sessionStorage.getItem('cambio_empresa_activo') === '1') {
     document.documentElement.classList.add('cambiando-emp');
   }
+</script>
 <style>
   html.cambiando-emp #login-box { display: none !important; }
   html.cambiando-emp body { opacity: 0 !important; }
@@ -3886,7 +3887,6 @@ html.auth-previa #login-box { display: none !important; }
     }
   }, true);
 
-  setTimeout(() => {
   window.addEventListener('load', () => {
     aplicarLogoEmpresa();
     document.body.classList.add('listo');
