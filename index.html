@@ -3432,6 +3432,14 @@ onAuthStateChanged(auth, (user) => {
         }
         setTimeout(() => { bloqueador = false; }, 1000);
       };
+    } else {
+      sessionStorage.removeItem('cambio_empresa_activo');
+      document.documentElement.classList.remove('cambiando-emp');
+      document.getElementById('login-box').style.display = 'flex';
+    }
+  });
+</script>
+<script>
 /* ---------- TOTALES EN TIEMPO REAL AL ABRIR Y EDITAR COTIZACIÓN DE PROVEEDOR ---------- */
 const actualizarResumenEdicionCot = () => {
   const mdCont = document.getElementById('md');
