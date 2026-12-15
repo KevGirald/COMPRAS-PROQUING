@@ -4176,7 +4176,191 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
       window.form._protegido = true;
     }
   }, 400);
+  // --- COMPRESOR AUTOMÁTICO DE FIRMAS + MEDIDOR DE MEMORIA FIRESTORE (1 MB) ---
+  window.comprimirFirmaBase64 = function(dataUrl, callback) {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image')) {
+      return callback(dataUrl);
+    }
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 260, maxH = 90;
+      const esc = Math.min(maxW / img.width, maxH / img.height, 1);
+      const w = Math.max(1, Math.round(img.width * esc));
+      const h = Math.max(1, Math.round(img.height * esc));
+      const cv = document.createElement('canvas');
+      cv.width = w;
+      cv.height = h;
+      const ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      // PNG optimizado mantiene transparencia del trazo con peso mínimo (~2-4 KB)
+      callback(cv.toDataURL('image/png'));
+    };
+    img.onerror = () => callback(dataUrl);
+    img.src = dataUrl;
+  };
+
+  // Interceptar carga de firma digital en Archivos para comprimirla automáticamente
+  window.cargarFirmaDigital = input => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => {
+      comprimirFirmaBase64(ev.target.result, optimizada => {
+        DB.cfg.firma = optimizada;
+        persist();
+        go();
+        toast('✓ Firma digital optimizada y guardada');
+      });
+    };
+    r.readAsDataURL(f);
+  };
+
+  // Comprimir firmas ya existentes en DB (cfg, OC y Requisiciones) con un clic
+  window.optimizarFirmasExistentes = function() {
+    if (!window.DB) return;
+    const antesKB = (new Blob([JSON.stringify(DB)]).size / 1024).toFixed(1);
+    const tareas = [];
+
+    const comprimirPromesa = (obj, prop) => new Promise(res => {
+      if (obj && obj[prop] && String(obj[prop]).startsWith('data:image')) {
+        comprimirFirmaBase64(obj[prop], out => { obj[prop] = out; res(); });
+      } else {
+        res();
+      }
+    });
+
+    if (DB.cfg) tareas.push(comprimirPromesa(DB.cfg, 'firma'));
+    (DB.OC || []).forEach(o => {
+      tareas.push(comprimirPromesa(o, 'firma_sol'));
+      tareas.push(comprimirPromesa(o, 'firma_ord'));
+      tareas.push(comprimirPromesa(o, 'firma_apr'));
+    });
+    (DB.R || []).forEach(r => tareas.push(comprimirPromesa(r, 'firma_sol')));
+
+    Promise.all(tareas).then(() => {
+      persist();
+      go();
+      const despuesKB = (new Blob([JSON.stringify(DB)]).size / 1024).toFixed(1);
+      toast(`✓ Optimización lista: ${antesKB} KB → ${despuesKB} KB`);
+    });
+  };
+
+  // Dibujar medidor visual de almacenamiento dentro de la pestaña Archivos
+  const renderMedidorMemoria = () => {
+    if (window.S && S.tab !== 'Archivos') return;
+    const m = document.getElementById('m');
+    if (!m || document.getElementById('box-memoria-db')) return;
+
+    const bytes = new Blob([JSON.stringify(window.DB || {})]).size;
+    const kb = (bytes / 1024).toFixed(1);
+    const pct = Math.min(100, (bytes / 1048576) * 100);
+    const color = pct >= 80 ? '#dc2626' : pct >= 55 ? '#d97706' : '#16a34a';
+
+    const box = document.createElement('div');
+    box.id = 'box-memoria-db';
+    box.className = 'fm';
+    box.style.cssText = 'margin-top:12px;border-left:4px solid ' + color;
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+        <strong style="font-size:14px">💾 Uso de memoria de esta empresa en la nube</strong>
+        <span style="font-size:13px;font-weight:700;color:${color}">${kb} KB / 1.024 KB (${pct.toFixed(1)}%)</span>
+      </div>
+      <div style="height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-bottom:8px">
+        <div style="height:100%;width:${pct.toFixed(1)}%;background:${color};transition:width .3s ease"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <small style="color:var(--mut)">Capacidad por documento en Firestore: 1 MB (1.024 KB). Las firmas nuevas se comprimen automáticamente.</small>
+        <button type="button" class="b" style="padding:4px 10px;font-size:12px" onclick="optimizarFirmasExistentes()">🗜️ Comprimir firmas guardadas</button>
+      </div>
+    `;
+
+    const zonas = m.querySelectorAll('.fm');
+    if (zonas.length >= 3) zonas[2].insertAdjacentElement('afterend', box);
+    else m.appendChild(box);
+  };
+
+  const _origGoMem = window.go;
+  window.go = function() {
+    if (_origGoMem) _origGoMem.apply(this, arguments);
+    renderMedidorMemoria();
+  };
+  renderMedidorMemoria();
+  // --- TACÓMETRO DE EFICIENCIA EN INDICADORES DE GESTIÓN (RESUMEN) ---
+  const renderTacometroEficiencia = () => {
+    if (window.S && S.tab !== 'Resumen') return;
+    const panel = document.getElementById('kpi-compras-coord');
+    if (!panel || document.getElementById('gauge-eficiencia-box')) return;
+
+    const reqs = (DB.R || []).filter(r => S.pr === 'TODOS' || r.p === S.pr);
+    const ocs = (DB.OC || []).filter(o => S.pr === 'TODOS' || o.p === S.pr);
+    const totReq = reqs.length;
+    const convOC = reqs.filter(r => r.est === 'Convertida a OC' || r.est === 'Comprada' || ocs.some(o => o.rq === r.id)).length;
+    const pct = totReq > 0 ? Math.min(100, Math.max(0, Math.round((convOC / totReq) * 100))) : 0;
+
+    // Ángulo de la aguja: -90deg (izquierda 0%) hasta +90deg (derecha 100%)
+    const angulo = -90 + (pct * 1.8);
+
+    // Arco de 6 segmentos iguales (30° cada uno)
+    const colores = ['#e60000', '#ff9900', '#ffd966', '#ffff00', '#4cb748', '#15803d'];
+    const cx = 130, cy = 115, rOut = 96, rIn = 58;
+    const polar = (r, deg) => {
+      const rad = (deg * Math.PI) / 180;
+      return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+    };
+
+    const segmentosSvg = colores.map((col, i) => {
+      const a1 = -180 + i * 30 + 1.2;
+      const a2 = -180 + (i + 1) * 30 - 1.2;
+      const [x1, y1] = polar(rOut, a1);
+      const [x2, y2] = polar(rOut, a2);
+      const [x3, y3] = polar(rIn, a2);
+      const [x4, y4] = polar(rIn, a1);
+      return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z" fill="${col}" stroke="#fff" stroke-width="1.5"/>`;
+    }).join('');
+
+    const gaugeBox = document.createElement('div');
+    gaugeBox.id = 'gauge-eficiencia-box';
+    gaugeBox.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:230px';
+    gaugeBox.innerHTML = `
+      <svg viewBox="0 0 260 135" style="width:210px;height:auto;overflow:visible">
+        <defs>
+          <filter id="shGauge" x="-10%" y="-10%" width="120%" height="120%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.18"/>
+          </filter>
+        </defs>
+        <g filter="url(#shGauge)">${segmentosSvg}</g>
+        <!-- Aguja negra dinámica -->
+        <g transform="translate(${cx}, ${cy}) rotate(${angulo})">
+          <polygon points="-4,0 4,0 2,-86 -2,-86" fill="#0f172a"/>
+        </g>
+        <!-- Píldora negra central con el porcentaje -->
+        <rect x="${cx - 34}" y="${cy - 13}" width="68" height="24" rx="12" fill="#000000"/>
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#ffffff" font-family="Barlow, sans-serif" font-weight="800" font-size="14">${pct}%</text>
+      </svg>
+      <div style="font:700 13px 'Barlow Condensed',Barlow,sans-serif;letter-spacing:.6px;color:var(--ink);margin-top:2px;text-transform:uppercase">INDICADOR DE EFICIENCIA</div>
+    `;
+
+    // Acomodar el tacómetro a la izquierda de las tarjetas KPI de Gestión de Compras
+    const kpisGrid = panel.querySelector('.kpis');
+    if (kpisGrid) {
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'display:flex;gap:14px;align-items:stretch;flex-wrap:wrap';
+      kpisGrid.style.flex = '1 1 480px';
+      panel.insertBefore(wrapper, kpisGrid);
+      wrapper.appendChild(gaugeBox);
+      wrapper.appendChild(kpisGrid);
+    }
+  };
+
+  const _origGoGauge = window.go;
+  window.go = function() {
+    if (_origGoGauge) _origGoGauge.apply(this, arguments);
+    renderTacometroEficiencia();
+  };
+  renderTacometroEficiencia();  
 })();
+  
 </script>
   
 </body></html>
