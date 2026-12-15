@@ -3829,12 +3829,13 @@ document.addEventListener('change', e => {
     if (codInp) codInp.value = siguienteCodigoPorTipo(e.target.value);
   }
 });
-  // Suavizar la salida al hacer clic en Cerrar Sesión
+    // Mostrar de inmediato la cortina del logo y ocultar el login al hacer clic en Cerrar Sesión (#btn-logout)
   document.addEventListener('click', e => {
-    const btnSalir = e.target.closest('button, a');
-    if (btnSalir && btnSalir.closest('header') && (btnSalir.textContent.includes('→') || (btnSalir.title || '').toLowerCase().includes('salir') || (btnSalir.title || '').toLowerCase().includes('cerrar'))) {
-      document.body.classList.remove('listo');
-      setTimeout(() => document.body.classList.add('listo'), 450);
+    if (e.target && e.target.closest('#btn-logout')) {
+      sessionStorage.setItem('cerrando_sesion_activo', '1');
+      document.documentElement.classList.add('cambiando-emp');
+      const sp = document.getElementById('app-splash');
+      if (sp) sp.classList.remove('oculto');
     }
   }, true);
  
