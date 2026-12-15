@@ -2900,8 +2900,8 @@ document.addEventListener('change', e => {
         if (borrar && r.cod) codsBorrados.add(r.cod);
         return !borrar;
             });
-            if (k === 'A' && codsBorrados.size && Array.isArray(DB.COT)) {
-              DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
+            if (k === 'A' && Array.isArray(DB.A)) DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
+            DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
             }
           }
           persist();
@@ -3317,9 +3317,9 @@ onAuthStateChanged(auth, (user) => {
           if (Array.isArray(window.DB.A)) {
             window.DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
           }
-          if (Array.isArray(window.DB.V)) {
-            window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
-          }
+         if (Array.isArray(window.DB.A)) {
+         window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
+         }
         };
 
         let cacheMaestros = { A: [], V: [] };
@@ -3385,7 +3385,7 @@ window.guardarNube = async function() {
   bloqueador = true;
   try {
     await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
-if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
+if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
 if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
 await setDoc(doc(db, "compras", "maestros_compartidos"), {
     A: JSON.parse(JSON.stringify(window.DB.A || [])),
