@@ -3989,13 +3989,14 @@ html.auth-previa #login-box { display: none !important; }
       const esMia = yo && String(req.sol || '').trim().toUpperCase() === yo;
       const esPendiente = !req.est || req.est === 'Pendiente';
 
-      // Si NO es suya o YA fue aprobada/comprada, ocultar Editar y Borrar
+      // Si NO es suya o YA fue aprobada/comprada, mostrar indicador limpio de Solo lectura
       if (!esMia || !esPendiente) {
-        if (btnEdit) btnEdit.style.display = 'none';
-        if (btnDel) btnDel.style.display = 'none';
+        const tdAc = (btnEdit || btnDel)?.closest('td');
+        if (tdAc) {
+          tdAc.innerHTML = `<span style="font-size:11.5px;color:#64748b;background:#f1f5f9;padding:3px 8px;border-radius:10px;white-space:nowrap;display:inline-block">🔒 Solo lectura</span>`;
+          tdAc.style.background = 'inherit';
+        }
       }
-    });
-  };
 
   // Vigilar cambios en la tabla para aplicar la protección al instante
   const mainEl = document.getElementById('m');
