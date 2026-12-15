@@ -4141,13 +4141,13 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     });
   };
 
-    const mainEl = document.getElementById('m');
-  if (mainEl) {
-    new MutationObserver(() => {
-      protegerTablaRequisiciones();
-      protegerCheckboxesRequisiciones();
-    }).observe(mainEl, { childList: true, subtree: true });
-  }
+const mainEl = document.getElementById('m');
+if (mainEl) {
+  new MutationObserver(() => {
+    protegerTablaRequisiciones();
+    protegerCheckboxesRequisiciones();
+  }).observe(mainEl, { childList: true, subtree: true });
+}
 
   const esperarForm = setInterval(() => {
     if (typeof window.form === 'function' && !window.form._protegido) {
