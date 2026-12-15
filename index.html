@@ -1452,11 +1452,20 @@ form = function(k, id, pre, blank, rq) {
           if (cntEl) cntEl.value = sumaCant || 1;
           matEl.dispatchEvent(new Event('change', { bubbles: true }));
         };
-
+        const renumerarFilasReq = () => {
+          listaFilas.querySelectorAll('.req-item-row .num-fila').forEach((sp, i) => {
+            sp.textContent = '#' + (i + 1);
+          });
+        };
         const crearFilaMaterial = (valorInicial = '', cantInicial = 1) => {
           const row = document.createElement('div');
           row.className = 'req-item-row';
           row.style.cssText = 'display:flex;gap:6px;align-items:center';
+          const badgeNum = document.createElement('span');
+          badgeNum.className = 'num-fila';
+          badgeNum.style.cssText = 'font-weight:800;font-size:12px;color:#475569;background:#f1f5f9;padding:6px 8px;border-radius:6px;min-width:28px;text-align:center';
+          row.appendChild(badgeNum);
+
 
           const inpBusc = document.createElement('input');
           inpBusc.type = 'text';
