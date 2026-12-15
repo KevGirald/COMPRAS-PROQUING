@@ -1494,6 +1494,7 @@ form = function(k, id, pre, blank, rq) {
           btnDel.onclick = () => {
             if (listaFilas.children.length > 1) {
               row.remove();
+              renumerarFilasReq();
               sincronizarTodo();
             } else {
               inpBusc.value = '';
@@ -1511,6 +1512,7 @@ form = function(k, id, pre, blank, rq) {
           row.appendChild(inpCant);
           row.appendChild(btnDel);
           listaFilas.appendChild(row);
+          renumerarFilasReq();
         };
 
         // Si se está editando una requisición existente, reconstruir sus filas
