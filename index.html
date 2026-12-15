@@ -4546,21 +4546,21 @@ window.cargarArticulosObra2026 = function() {
     }
   });
   // --- BUSCADOR FILTRADO DE ARTÍCULOS EN REQUISICIONES + TARJETAS MÓVILES ---
-  const activarFiltroArticulosReq = () => {
+   // --- BUSCADOR PREDICTIVO DE ARTÍCULOS EN REQUISICIONES + TARJETAS MÓVILES ---
+  const enlazarAutocompletadoReq = () => {
     const md = document.getElementById('md');
     if (!md || md.style.display === 'none') return;
-    const titulo = (md.querySelector('h2')?.textContent || '').toUpperCase();
+    const titulo = (md.querySelector('h2, h3, .mt')?.textContent || '').toUpperCase();
     if (!titulo.includes('REQUISICI')) return;
 
-    // Buscar inputs de descripción o artículo dentro del modal de requisición
-    const inputs = md.querySelectorAll('input[type="text"]');
-    inputs.forEach(inp => {
-      if (inp.id === 'f_sol' || inp.id === 'f_id' || inp.dataset.acReady) return;
-      const ph = (inp.placeholder + ' ' + (inp.previousElementSibling?.textContent || '')).toUpperCase();
-      if (!ph.includes('ART') && !ph.includes('DESCRIP') && !ph.includes('MAT') && !inp.classList.contains('r-des')) return;
+    md.querySelectorAll('table input[type="text"], .it-row input[type="text"], #md tbody input:not([type="number"]):not([type="date"])').forEach(inp => {
+      if (inp.dataset.acReady || inp.readOnly || inp.id === 'f_sol' || inp.id === 'f_obs') return;
+      if (inp.offsetWidth > 0 && inp.offsetWidth < 75) return;
 
       inp.dataset.acReady = '1';
       inp.setAttribute('autocomplete', 'off');
+      inp.placeholder = 'Escribe código o nombre del artículo...';
+
       const wrap = document.createElement('div');
       wrap.className = 'ac-art-box';
       inp.parentNode.insertBefore(wrap, inp);
@@ -4571,14 +4571,19 @@ window.cargarArticulosObra2026 = function() {
       lista.hidden = true;
       wrap.appendChild(lista);
 
-      const filtrar = () => {
+      const mostrarOpciones = () => {
         const q = inp.value.trim().toLowerCase();
-        const arts = (window.DB?.A || []).filter(a =>
+        const coincidencias = (window.DB?.A || []).filter(a =>
           !q || String(a.des || '').toLowerCase().includes(q) || String(a.cod || '').toLowerCase().includes(q)
         ).slice(0, 15);
 
-        if (!arts.length) { lista.hidden = true; return; }
-        lista.innerHTML = arts.map(a => `
+        if (!coincidencias.length) {
+          lista.innerHTML = `<div class="ac-art-item" style="color:#dc2626;cursor:default">No encontrado en el catálogo</div>`;
+          lista.hidden = false;
+          return;
+        }
+
+        lista.innerHTML = coincidencias.map(a => `
           <div class="ac-art-item" data-cod="${a.cod || ''}" data-des="${(a.des || '').replace(/"/g, '&quot;')}" data-und="${a.und || ''}">
             <span><strong>${a.cod || ''}</strong> · ${a.des || ''}</span>
             <small>${a.und || 'UND'}</small>
@@ -4587,22 +4592,24 @@ window.cargarArticulosObra2026 = function() {
         lista.hidden = false;
       };
 
-      inp.addEventListener('input', filtrar);
-      inp.addEventListener('focus', filtrar);
+      inp.addEventListener('input', mostrarOpciones);
+      inp.addEventListener('focus', mostrarOpciones);
 
       lista.addEventListener('mousedown', e => {
         const item = e.target.closest('.ac-art-item');
-        if (!item) return;
+        if (!item || !item.dataset.des) return;
         e.preventDefault();
         inp.value = item.dataset.des;
-        // Rellenar unidad o código en la misma fila si existen
-        const fila = inp.closest('tr, .row, div');
+        const fila = inp.closest('tr, .it-row, div');
         if (fila) {
-          const inpUnd = fila.querySelector('input[placeholder*="Und"], select, .r-und');
-          if (inpUnd && item.dataset.und) inpUnd.value = item.dataset.und;
-          const inpCod = fila.querySelector('.r-cod, input[placeholder*="Cód"]');
-          if (inpCod && item.dataset.cod) inpCod.value = item.dataset.cod;
+          fila.querySelectorAll('input, select').forEach(campo => {
+            if (campo === inp) return;
+            if (campo.offsetWidth > 0 && campo.offsetWidth < 85 && campo.type !== 'number') {
+              campo.value = item.dataset.und || 'UND';
+            }
+          });
         }
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
         inp.dispatchEvent(new Event('change', { bubbles: true }));
         lista.hidden = true;
       });
@@ -4613,7 +4620,6 @@ window.cargarArticulosObra2026 = function() {
     });
   };
 
-  // Adaptar columnas de Requisiciones a tarjetas en móvil
   const adaptarVistaMovilReq = () => {
     const esReq = window.S && S.tab === 'Requisiciones';
     document.body.classList.toggle('vista-req', !!esReq);
@@ -4628,23 +4634,15 @@ window.cargarArticulosObra2026 = function() {
     });
   };
 
-  if (mainEl) {
-    new MutationObserver(() => {
-      activarFiltroArticulosReq();
-      adaptarVistaMovilReq();
-    }).observe(mainEl, { childList: true, subtree: true });
-  }
-  localStorage.setItem('lote_articulos_obra_2026_cargado', '1');
-  if (agregados > 0) {
-    persist();
-    if (typeof go === 'function') go();
-    if (typeof toast === 'function') toast(`✓ Se agregaron ${agregados} artículo(s) nuevos al catálogo.`);
-  }
-};
+  const obsModal = new MutationObserver(enlazarAutocompletadoReq);
+  const modalEl = document.getElementById('md');
+  if (modalEl) obsModal.observe(modalEl, { childList: true, subtree: true, attributes: true });
 
-// Espera 2.5 segundos a que Firebase descargue el catálogo actual antes de insertar
-setTimeout(window.cargarArticulosObra2026, 2500);
+   if (mainEl) {
+    new MutationObserver(adaptarVistaMovilReq).observe(mainEl, { childList: true, subtree: true });
+  }
+})();
 </script>
-  
 </body></html>
+
 
