@@ -1398,10 +1398,24 @@ form = function(k, id, pre, blank, rq) {
              const prevSel = matEl.parentElement.querySelector('select, div, input.busc-art-req');
         if (prevSel) prevSel.remove();
         matEl.style.display = 'none';
+      
+   // 1. Expandir toda la caja de "Materiales" a ancho completo (de lado a lado del formulario)
+        const cajaMat = matEl.closest('.fl') || matEl.parentElement;
+        if (cajaMat) {
+          cajaMat.style.gridColumn = '1 / -1';
+          cajaMat.style.width = '100%';
+          cajaMat.style.background = '#f8fafc';
+          cajaMat.style.padding = '12px';
+          cajaMat.style.borderRadius = '10px';
+          cajaMat.style.border = '1px solid #e2e8f0';
+        }
 
-        // Ocultar el campo "Cantidad *" suelto porque ahora cada material lleva su propia cantidad
+        // 2. Ocultar el campo "Cantidad *" que sobra abajo
         const cntEl = $('f_cnt');
-        if (cntEl && cntEl.closest('div')) cntEl.closest('div').style.display = 'none';
+        if (cntEl) {
+          const cajaCnt = cntEl.closest('.fl') || cntEl.parentElement;
+          if (cajaCnt) cajaCnt.style.display = 'none';
+        }
 
         let dl = document.getElementById('dl-articulos-req');
         if (!dl) {
