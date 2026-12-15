@@ -3342,65 +3342,96 @@ onAuthStateChanged(auth, (user) => {
           }
         });
 
+           const TABLAS_DIVIDIDAS = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC'];
+        const aplicarYRenderizarDB = () => {
+          if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
+            window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
+          }
+          if (cacheMaestros.A.length) {
+            const mapA = new Map(cacheMaestros.A.map(x => [String(x.cod || '').toUpperCase(), x]));
+            (window.DB.A || []).forEach(a => { const k = String(a.cod || '').toUpperCase(); if (k && !mapA.has(k)) mapA.set(k, a); });
+            window.DB.A = Array.from(mapA.values());
+          }
+          if (cacheMaestros.V.length) {
+            const mapV = new Map(cacheMaestros.V.map(x => [String(x.id || '').toUpperCase(), x]));
+            (window.DB.V || []).forEach(v => { const k = String(v.id || '').toUpperCase(); if (k && !mapV.has(k)) mapV.set(k, v); });
+            window.DB.V = Array.from(mapV.values());
+          }
+          ordenarCat();
+          try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+          const mdEl = document.getElementById('md');
+          const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
+          if (!hayModalAbierto) {
+            window.go();
+            if (esLimitado) {
+              const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
+              if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
+            }
+          }
+          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong>`;
+        };
+
+        // 1. Escuchar documento base (compatibilidad con datos anteriores + configuración)
+      
         onSnapshot(docRef, (snapshot) => {
-          if (!bloqueador) {
-            const data = snapshot.exists() ? snapshot.data() : { cfg: { emp: empActiva.nombre } };
-            Object.assign(window.DB, window.blank(), data);
-            if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
-              window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
-            }
-
-            // Fusionar siempre con el catálogo compartido (para que City y Proquing tengan exactamente los mismos Artículos y Proveedores)
-            if (cacheMaestros.A.length) {
-              const mapA = new Map(cacheMaestros.A.map(x => [String(x.cod || '').toUpperCase(), x]));
-              (window.DB.A || []).forEach(a => { const k = String(a.cod || '').toUpperCase(); if (k && !mapA.has(k)) mapA.set(k, a); });
-              window.DB.A = Array.from(mapA.values());
-            }
-            if (cacheMaestros.V.length) {
-              const mapV = new Map(cacheMaestros.V.map(x => [String(x.id || '').toUpperCase(), x]));
-              (window.DB.V || []).forEach(v => { const k = String(v.id || '').toUpperCase(); if (k && !mapV.has(k)) mapV.set(k, v); });
-              window.DB.V = Array.from(mapV.values());
-            }
-            ordenarCat();
-
-            try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
-            const mdEl = document.getElementById('md');
-            const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
-            if (!hayModalAbierto) {
-              window.go();
-              if (esLimitado) {
-                const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
-                if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
-              }
-            }
-            document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong>`;
+          if (!bloqueador && snapshot.exists()) {
+            const data = snapshot.data();
+            Object.assign(window.DB, window.blank(), window.DB, data);
+            aplicarYRenderizarDB();
           }
         });
-    }
-    } else {
-    document.documentElement.classList.remove('auth-previa');
-    document.getElementById('login-box').style.display = 'flex';
-  }
-});
 
-window.guardarNube = async function() {
-  bloqueador = true;
-  try {
-    await setDoc(docRef, JSON.parse(JSON.stringify(window.DB)));
-if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
-if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
-await setDoc(doc(db, "compras", "maestros_compartidos"), {
-    A: JSON.parse(JSON.stringify(window.DB.A || [])),
-    V: JSON.parse(JSON.stringify(window.DB.V || []))
-    });
-    document.getElementById('sv').textContent = `✓ Guardado en ${empActiva.nombre}`;
-  } catch (e) {
-    console.error("Error Firestore:", e);
-    document.getElementById('sv').textContent = '⚠ Error de permisos o red';
-  } finally {
-    bloqueador = false;
-  }
-};
+        // 2. Escuchar cada módulo en su propio documento independiente (1 MB por cada módulo)
+        TABLAS_DIVIDIDAS.forEach(tb => {
+          const subDocRef = doc(db, "compras", `${empActiva.id}__${tb}`);
+          onSnapshot(subDocRef, (subSnap) => {
+            if (!bloqueador && subSnap.exists()) {
+              const payload = subSnap.data();
+              if (Array.isArray(payload.items)) {
+                window.DB[tb] = payload.items;
+                aplicarYRenderizarDB();
+              }
+            }
+          });
+        });
+      }
+
+      window.guardarNube = async () => {
+        if (!auth.currentUser) return;
+        bloqueador = true;
+        try {
+          if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
+          if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+
+          const limpia = JSON.parse(JSON.stringify(window.DB));
+          const tablas = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC'];
+
+          // Guardar cada tabla en su propio documento de 1 MB
+          const promesas = tablas.map(tb => {
+            const lista = Array.isArray(limpia[tb]) ? limpia[tb] : [];
+            delete limpia[tb]; // Sacar del documento principal para que nunca supere 1 MB
+            return setDoc(doc(db, "compras", `${empActiva.id}__${tb}`), { items: lista });
+          });
+
+          // Guardar maestros compartidos (Artículos y Proveedores)
+          promesas.push(setDoc(doc(db, "compras", "maestros_compartidos"), {
+            A: limpia.A || [],
+            V: limpia.V || []
+          }));
+          delete limpia.A;
+          delete limpia.V;
+
+          // Guardar configuración y parámetros en el documento base
+          promesas.push(setDoc(docRef, limpia));
+
+          await Promise.all(promesas);
+          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong> <span style="color:#16a34a;font-size:11.5px">(✓ Sincronizado)</span>`;
+        } catch (err) {
+          console.error("Error guardando:", err);
+          alert("⚠️ Error de permisos o red al guardar en la nube.");
+        }
+        setTimeout(() => { bloqueador = false; }, 1000);
+      };
 /* ---------- TOTALES EN TIEMPO REAL AL ABRIR Y EDITAR COTIZACIÓN DE PROVEEDOR ---------- */
 const actualizarResumenEdicionCot = () => {
   const mdCont = document.getElementById('md');
