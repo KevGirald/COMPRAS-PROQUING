@@ -4547,23 +4547,37 @@ window.cargarArticulosObra2026 = function() {
   });
   // --- BUSCADOR FILTRADO DE ARTÍCULOS EN REQUISICIONES + TARJETAS MÓVILES ---
    // --- BUSCADOR PREDICTIVO DE ARTÍCULOS EN REQUISICIONES + TARJETAS MÓVILES ---
+  c  // --- BUSCADOR PREDICTIVO SOBRE EL SELECT DE MATERIALES EN REQUISICIONES ---
   const enlazarAutocompletadoReq = () => {
     const md = document.getElementById('md');
     if (!md || md.style.display === 'none') return;
     const titulo = (md.querySelector('h2, h3, .mt')?.textContent || '').toUpperCase();
     if (!titulo.includes('REQUISICI')) return;
 
-    md.querySelectorAll('table input[type="text"], .it-row input[type="text"], #md tbody input:not([type="number"]):not([type="date"])').forEach(inp => {
-      if (inp.dataset.acReady || inp.readOnly || inp.id === 'f_sol' || inp.id === 'f_obs') return;
-      if (inp.offsetWidth > 0 && inp.offsetWidth < 75) return;
+    // Buscar los <select> de selección de artículo/material dentro del modal (excluyendo Prioridad, Estado, Proyecto)
+    md.querySelectorAll('select').forEach(sel => {
+      if (sel.dataset.acReady) return;
+      const idName = (sel.id + ' ' + sel.name).toLowerCase();
+      if (idName.includes('pri') || idName.includes('est') || idName === 'f_p') return;
+      // Verificar que sea el select de artículos (contiene "Elegir" o códigos MAT/SUB)
+      const txt0 = (sel.options[0]?.textContent || '').toUpperCase();
+      if (!txt0.includes('ELEGIR') && sel.options.length < 5) return;
 
-      inp.dataset.acReady = '1';
-      inp.setAttribute('autocomplete', 'off');
-      inp.placeholder = 'Escribe código o nombre del artículo...';
+      sel.dataset.acReady = '1';
+      sel.style.display = 'none'; // Ocultar el select nativo difícil de usar en celular
 
       const wrap = document.createElement('div');
       wrap.className = 'ac-art-box';
-      inp.parentNode.insertBefore(wrap, inp);
+      sel.parentNode.insertBefore(wrap, sel);
+
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.autocomplete = 'off';
+      inp.placeholder = '🔍 Escribe para filtrar material...';
+      inp.style.cssText = 'width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;background:#fff';
+      if (sel.value && sel.selectedIndex > 0) {
+        inp.value = sel.options[sel.selectedIndex].textContent.trim();
+      }
       wrap.appendChild(inp);
 
       const lista = document.createElement('div');
@@ -4571,65 +4585,51 @@ window.cargarArticulosObra2026 = function() {
       lista.hidden = true;
       wrap.appendChild(lista);
 
-      const mostrarOpciones = () => {
+      const obtenerOpciones = () => Array.from(sel.options)
+        .filter(op => op.value && !op.disabled)
+        .map(op => ({ val: op.value, txt: op.textContent.trim() }));
+
+      const filtrarOpciones = () => {
         const q = inp.value.trim().toLowerCase();
-        const coincidencias = (window.DB?.A || []).filter(a =>
-          !q || String(a.des || '').toLowerCase().includes(q) || String(a.cod || '').toLowerCase().includes(q)
-        ).slice(0, 15);
+        const coincidencias = obtenerOpciones().filter(op =>
+          !q || op.txt.toLowerCase().includes(q)
+        ).slice(0, 20);
 
         if (!coincidencias.length) {
-          lista.innerHTML = `<div class="ac-art-item" style="color:#dc2626;cursor:default">No encontrado en el catálogo</div>`;
+          lista.innerHTML = `<div class="ac-art-item" style="color:#dc2626;cursor:default">Sin coincidencias en el catálogo</div>`;
           lista.hidden = false;
           return;
         }
 
-        lista.innerHTML = coincidencias.map(a => `
-          <div class="ac-art-item" data-cod="${a.cod || ''}" data-des="${(a.des || '').replace(/"/g, '&quot;')}" data-und="${a.und || ''}">
-            <span><strong>${a.cod || ''}</strong> · ${a.des || ''}</span>
-            <small>${a.und || 'UND'}</small>
+        lista.innerHTML = coincidencias.map(op => `
+          <div class="ac-art-item" data-val="${op.val.replace(/"/g, '&quot;')}" data-txt="${op.txt.replace(/"/g, '&quot;')}">
+            <span>${op.txt}</span>
           </div>
         `).join('');
         lista.hidden = false;
       };
 
-      inp.addEventListener('input', mostrarOpciones);
-      inp.addEventListener('focus', mostrarOpciones);
-
-      lista.addEventListener('mousedown', e => {
-        const item = e.target.closest('.ac-art-item');
-        if (!item || !item.dataset.des) return;
-        e.preventDefault();
-        inp.value = item.dataset.des;
-        const fila = inp.closest('tr, .it-row, div');
-        if (fila) {
-          fila.querySelectorAll('input, select').forEach(campo => {
-            if (campo === inp) return;
-            if (campo.offsetWidth > 0 && campo.offsetWidth < 85 && campo.type !== 'number') {
-              campo.value = item.dataset.und || 'UND';
-            }
-          });
-        }
-        inp.dispatchEvent(new Event('input', { bubbles: true }));
-        inp.dispatchEvent(new Event('change', { bubbles: true }));
-        lista.hidden = true;
+      inp.addEventListener('input', () => {
+        sel.value = ''; // Obligar a elegir una opción válida del catálogo
+        filtrarOpciones();
       });
+      inp.addEventListener('focus', filtrarOpciones);
+
+      const seleccionarItem = (e) => {
+        const item = e.target.closest('.ac-art-item');
+        if (!item || !item.dataset.val) return;
+        e.preventDefault();
+        sel.value = item.dataset.val;
+        inp.value = item.dataset.txt;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        lista.hidden = true;
+      };
+
+      lista.addEventListener('mousedown', seleccionarItem);
+      lista.addEventListener('touchstart', seleccionarItem, { passive: false });
 
       document.addEventListener('click', e => {
         if (!wrap.contains(e.target)) lista.hidden = true;
-      });
-    });
-  };
-
-  const adaptarVistaMovilReq = () => {
-    const esReq = window.S && S.tab === 'Requisiciones';
-    document.body.classList.toggle('vista-req', !!esReq);
-    if (!esReq) return;
-    const ths = Array.from(document.querySelectorAll('#m thead th')).map(th => th.textContent.trim());
-    document.querySelectorAll('#m tbody tr').forEach(tr => {
-      tr.querySelectorAll('td').forEach((td, idx) => {
-        if (ths[idx] && !td.getAttribute('data-label')) {
-          td.setAttribute('data-label', ths[idx]);
-        }
       });
     });
   };
@@ -4641,6 +4641,13 @@ window.cargarArticulosObra2026 = function() {
    if (mainEl) {
     new MutationObserver(adaptarVistaMovilReq).observe(mainEl, { childList: true, subtree: true });
   }
+ // Centrar y expandir ventana si se abre como App instalada (PWA) en PC
+  if (window.matchMedia('(display-mode: standalone)').matches && window.innerWidth >= 769) {
+    try {
+      window.moveTo(0, 0);
+      window.resizeTo(screen.availWidth, screen.availHeight);
+    } catch (e) {}
+  }  
 })();
 </script>
 </body></html>
