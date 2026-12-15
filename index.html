@@ -3885,7 +3885,12 @@ html.auth-previa #login-box { display: none !important; }
       }, 450);
     }
   }, true);
-
+    setTimeout(() => {
+    sessionStorage.removeItem('cambio_empresa_activo');
+    document.documentElement.classList.remove('cambiando-emp');
+    document.body.classList.add('listo');
+    aplicarLogoEmpresa();
+  }, 600);
       window.addEventListener('load', () => {
     aplicarLogoEmpresa();
     document.body.classList.add('listo');
