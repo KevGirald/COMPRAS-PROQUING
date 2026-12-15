@@ -3939,22 +3939,44 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     const grupo = detectarGrupoLogo();
     const catalogoProyectos = {
       CONSORCIO: [
-        { id: 'PRY-001', nom: 'LOTE 1', cli: 'CONSORCIO S. CALI 2026', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' },
-        { id: 'PRY-002', nom: 'VILLA CARMELO', cli: 'CONSORCIO S. CALI 2026', ubi: 'Villa Carmelo, Cali', est: 'En ejecución' }
+        { id: 'P-001', nom: 'LOTE 1', cli: 'CONSORCIO S. CALI 2026', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' },
+        { id: 'P-002', nom: 'VILLA CARMELO', cli: 'CONSORCIO S. CALI 2026', ubi: 'Villa Carmelo, Cali', est: 'En ejecución' }
       ],
       CITY: [
-        { id: 'PRY-001', nom: 'GOLONDRINAS', cli: 'CITY G&R S.A.S.', ubi: 'Golondrinas, Cali', est: 'En ejecución' },
-        { id: 'PRY-002', nom: 'LOTE 2', cli: 'CITY G&R S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
+        { id: 'P-001', nom: 'GOLONDRINAS', cli: 'CITY G&R S.A.S.', ubi: 'Golondrinas, Cali', est: 'En ejecución' },
+        { id: 'P-002', nom: 'LOTE 2', cli: 'CITY G&R S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
       ],
       PROQUING: [
-        { id: 'PRY-001', nom: 'LA BUITRERA', cli: 'PROQUING S.A.S.', ubi: 'La Buitrera, Cali', est: 'En ejecución' },
-        { id: 'PRY-002', nom: 'RAMPAS', cli: 'PROQUING S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
+        { id: 'P-001', nom: 'LA BUITRERA', cli: 'PROQUING S.A.S.', ubi: 'La Buitrera, Cali', est: 'En ejecución' },
+        { id: 'P-002', nom: 'RAMPAS', cli: 'PROQUING S.A.S.', ubi: 'Cali, Valle del Cauca', est: 'En ejecución' }
       ]
     };
 
     const lista = catalogoProyectos[grupo] || [];
     const normTxt = s => String(s || '').trim().toUpperCase();
     let agrego = false;
+       // Migrar automáticamente cualquier código antiguo PRY-XXX a P-XXX respetando el consecutivo
+    const mapaIds = {};
+    let maxP = DB.P.reduce((m, p) => {
+      const match = String(p.id || '').match(/^P-(\d+)$/i);
+      return match ? Math.max(m, parseInt(match[1], 10)) : m;
+    }, 0);
+
+    DB.P.forEach(p => {
+      if (/^PRY-\d+$/i.test(String(p.id || ''))) {
+        maxP++;
+        const nuevoId = 'P-' + String(maxP).padStart(3, '0');
+        mapaIds[p.id] = nuevoId;
+        p.id = nuevoId;
+        agrego = true;
+      }
+    });
+
+    if (Object.keys(mapaIds).length) {
+      ['B', 'OC', 'C', 'R', 'K', 'SOC'].forEach(tabla => {
+        (DB[tabla] || []).forEach(reg => { if (mapaIds[reg.p]) reg.p = mapaIds[reg.p]; });
+      });
+    }
 
     lista.forEach(pNuevo => {
       const yaExiste = DB.P.some(p => normTxt(p.nom) === normTxt(pNuevo.nom));
@@ -3963,7 +3985,7 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
         let n = 1;
         while (DB.P.some(p => normTxt(p.id) === normTxt(idFinal))) {
           n++;
-          idFinal = 'PRY-' + String(n).padStart(3, '0');
+          idFinal = 'P-' + String(n).padStart(3, '0');
         }
         DB.P.push({
           id: idFinal,
@@ -4045,6 +4067,55 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     const badge = document.querySelector('#sv span');
     return (badge ? badge.textContent.replace('👤', '') : '').trim().toUpperCase();
   };
+  // Bloquear selección y borrado masivo de requisiciones ajenas o aprobadas
+  const protegerCheckboxesRequisiciones = () => {
+    if (!usuarioEsRestringido() || !window.DB || !Array.isArray(DB.R)) return;
+    const yo = nombreUsuarioActual();
+
+    // Ocultar checkbox maestro de "Seleccionar todo" en el encabezado
+    const chkAll = document.querySelector('#m thead input[data-a="chkall"]');
+    if (chkAll) chkAll.style.display = 'none';
+
+    document.querySelectorAll('#m tbody tr').forEach(tr => {
+      const chk = tr.querySelector('input[data-a="chk"]');
+      if (!chk) return;
+      const id = chk.getAttribute('data-id');
+      const req = DB.R.find(r => r.id === id);
+      if (!req) return;
+
+      const esMia = yo && String(req.sol || '').trim().toUpperCase() === yo;
+      const esPendiente = !req.est || req.est === 'Pendiente';
+
+      if (!esMia || !esPendiente) {
+        chk.checked = false;
+        chk.disabled = true;
+        chk.style.visibility = 'hidden';
+      }
+    });
+  };
+
+  // Integrar protección de checkboxes al observador de la tabla
+  if (mainEl) {
+    new MutationObserver(protegerCheckboxesRequisiciones).observe(mainEl, { childList: true, subtree: true });
+  }
+
+  // Doble candado: interceptar clic en el botón superior "🗑" para filtrar cualquier ID ajeno
+  document.addEventListener('click', e => {
+    const btnDelTop = e.target.closest('#m .ft [data-a="del"]');
+    if (btnDelTop && usuarioEsRestringido() && S.tab === 'Requisiciones') {
+      const yo = nombreUsuarioActual();
+      document.querySelectorAll('#m tbody input[data-a="chk"]:checked').forEach(chk => {
+        const req = (DB.R || []).find(r => r.id === chk.dataset.id);
+        const esMia = req && yo && String(req.sol || '').trim().toUpperCase() === yo;
+        const esPendiente = req && (!req.est || req.est === 'Pendiente');
+        if (!esMia || !esPendiente) chk.checked = false;
+      });
+      if (!document.querySelector('#m tbody input[data-a="chk"]:checked')) {
+        e.stopImmediatePropagation();
+        toast('🔒 Solo puedes eliminar tus propias requisiciones en estado Pendiente.');
+      }
+    }
+  }, true);
 
   const protegerTablaRequisiciones = () => {
     if (!usuarioEsRestringido() || !window.DB || !Array.isArray(DB.R)) return;
