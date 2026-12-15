@@ -1395,9 +1395,13 @@ form = function(k, id, pre, blank, rq) {
     // 2. Desplegable limpio de Artículo + Campo propio de Cantidad antes de Observaciones
     const matEl = $('f_mat');
     if (matEl) {
-              const prevSel = matEl.parentElement.querySelector('select, div, input.busc-art-req');
+             const prevSel = matEl.parentElement.querySelector('select, div, input.busc-art-req');
         if (prevSel) prevSel.remove();
         matEl.style.display = 'none';
+
+        // Ocultar el campo "Cantidad *" suelto porque ahora cada material lleva su propia cantidad
+        const cntEl = $('f_cnt');
+        if (cntEl && cntEl.closest('div')) cntEl.closest('div').style.display = 'none';
 
         let dl = document.getElementById('dl-articulos-req');
         if (!dl) {
@@ -1409,29 +1413,112 @@ form = function(k, id, pre, blank, rq) {
           `<option value="${E(a.cod + ' · ' + a.des)}"></option>`
         ).join('');
 
-        const inpBusc = document.createElement('input');
-        inpBusc.type = 'text';
-        inpBusc.className = 'busc-art-req';
-        inpBusc.setAttribute('list', 'dl-articulos-req');
-        inpBusc.setAttribute('autocomplete', 'off');
-        inpBusc.placeholder = '🔍 Escribe código o material para filtrar...';
-        inpBusc.style.cssText = 'width:100%;max-width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;background:#fff;box-sizing:border-box';
-        if (matEl.value) inpBusc.value = matEl.value;
+        // Contenedor de lista múltiple de materiales
+        const contMulti = document.createElement('div');
+        contMulti.id = 'req-multi-wrap';
+        contMulti.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-top:4px';
 
-        const sincronizarArt = () => {
-          const val = inpBusc.value.trim();
-          const encontrado = (DB.A || []).find(a =>
-            (a.cod + ' · ' + a.des).toUpperCase() === val.toUpperCase() ||
-            String(a.des || '').toUpperCase() === val.toUpperCase() ||
-            String(a.cod || '').toUpperCase() === val.toUpperCase()
-          );
-          matEl.value = encontrado ? (encontrado.cod + ' · ' + encontrado.des) : '';
+        const listaFilas = document.createElement('div');
+        listaFilas.style.cssText = 'display:flex;flex-direction:column;gap:6px';
+        contMulti.appendChild(listaFilas);
+
+        const btnAddFila = document.createElement('button');
+        btnAddFila.type = 'button';
+        btnAddFila.className = 'b';
+        btnAddFila.style.cssText = 'align-self:flex-start;padding:5px 10px;font-size:12px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe';
+        btnAddFila.textContent = '+ Agregar otro material';
+        contMulti.appendChild(btnAddFila);
+
+        // Sincronizar todas las filas con matEl (f_mat) y cntEl (f_cnt)
+        const sincronizarTodo = () => {
+          const itemsValidos = [];
+          let sumaCant = 0;
+
+          listaFilas.querySelectorAll('.req-item-row').forEach(row => {
+            const val = row.querySelector('.busc-art-req').value.trim();
+            const cant = Math.max(1, Number(row.querySelector('.cant-art-req').value) || 1);
+            const encontrado = (DB.A || []).find(a =>
+              (a.cod + ' · ' + a.des).toUpperCase() === val.toUpperCase() ||
+              String(a.des || '').toUpperCase() === val.toUpperCase() ||
+              String(a.cod || '').toUpperCase() === val.toUpperCase()
+            );
+            if (encontrado) {
+              itemsValidos.push(`${encontrado.cod} · ${encontrado.des} (${cant} ${encontrado.und || 'UND'})`);
+              sumaCant += cant;
+            }
+          });
+
+          matEl.value = itemsValidos.join(' | ');
+          if (cntEl) cntEl.value = sumaCant || 1;
           matEl.dispatchEvent(new Event('change', { bubbles: true }));
         };
 
-        inpBusc.addEventListener('input', sincronizarArt);
-        inpBusc.addEventListener('change', sincronizarArt);
-        matEl.parentElement.appendChild(inpBusc);
+        const crearFilaMaterial = (valorInicial = '', cantInicial = 1) => {
+          const row = document.createElement('div');
+          row.className = 'req-item-row';
+          row.style.cssText = 'display:flex;gap:6px;align-items:center';
+
+          const inpBusc = document.createElement('input');
+          inpBusc.type = 'text';
+          inpBusc.className = 'busc-art-req';
+          inpBusc.setAttribute('list', 'dl-articulos-req');
+          inpBusc.setAttribute('autocomplete', 'off');
+          inpBusc.placeholder = '🔍 Escribe código o material...';
+          inpBusc.value = valorInicial;
+          inpBusc.style.cssText = 'flex:1;min-width:0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;background:#fff';
+
+          const inpCant = document.createElement('input');
+          inpCant.type = 'number';
+          inpCant.className = 'cant-art-req';
+          inpCant.min = '1';
+          inpCant.step = 'any';
+          inpCant.value = cantInicial;
+          inpCant.title = 'Cantidad';
+          inpCant.placeholder = 'Cant.';
+          inpCant.style.cssText = 'width:72px;padding:8px 6px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;text-align:center;background:#fff';
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.textContent = '×';
+          btnDel.title = 'Quitar material';
+          btnDel.style.cssText = 'padding:6px 10px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:8px;font-weight:700;cursor:pointer';
+          btnDel.onclick = () => {
+            if (listaFilas.children.length > 1) {
+              row.remove();
+              sincronizarTodo();
+            } else {
+              inpBusc.value = '';
+              inpCant.value = 1;
+              sincronizarTodo();
+            }
+          };
+
+          inpBusc.addEventListener('input', sincronizarTodo);
+          inpBusc.addEventListener('change', sincronizarTodo);
+          inpCant.addEventListener('input', sincronizarTodo);
+          inpCant.addEventListener('change', sincronizarTodo);
+
+          row.appendChild(inpBusc);
+          row.appendChild(inpCant);
+          row.appendChild(btnDel);
+          listaFilas.appendChild(row);
+        };
+
+        // Si se está editando una requisición existente, reconstruir sus filas
+        if (matEl.value && matEl.value.trim()) {
+          const partes = matEl.value.split('|').map(s => s.trim()).filter(Boolean);
+          partes.forEach(p => {
+            const mCant = p.match(/\((\d+(?:[.,]\d+)?)\s*[^)]+\)$/);
+            const cant = mCant ? Number(mCant[1].replace(',', '.')) : (Number(cntEl?.value) || 1);
+            const soloArt = p.replace(/\s*\(\d+(?:[.,]\d+)?\s*[^)]+\)$/, '').trim();
+            crearFilaMaterial(soloArt, cant);
+          });
+        } else {
+          crearFilaMaterial('', 1);
+        }
+
+        btnAddFila.onclick = () => crearFilaMaterial('', 1);
+        matEl.parentElement.appendChild(contMulti);
 
       // Crear celda propia para "Cantidad *" justo antes de Observaciones
       const cantFl = document.createElement('div');
