@@ -4096,8 +4096,8 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
 
   // Integrar protección de checkboxes al observador de la tabla
   if (mainEl) {
-    new MutationObserver(protegerCheckboxesRequisiciones).observe(mainEl, { childList: true, subtree: true });
-  }
+  new MutationObserver(protegerCheckboxesRequisiciones).observe(mainEl, { childList: true, subtree: true });
+}
 
   // Doble candado: interceptar clic en el botón superior "🗑" para filtrar cualquier ID ajeno
   document.addEventListener('click', e => {
@@ -4141,9 +4141,12 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     });
   };
 
-  const mainEl = document.getElementById('m');
+    const mainEl = document.getElementById('m');
   if (mainEl) {
-    new MutationObserver(protegerTablaRequisiciones).observe(mainEl, { childList: true, subtree: true });
+    new MutationObserver(() => {
+      protegerTablaRequisiciones();
+      protegerCheckboxesRequisiciones();
+    }).observe(mainEl, { childList: true, subtree: true });
   }
 
   const esperarForm = setInterval(() => {
