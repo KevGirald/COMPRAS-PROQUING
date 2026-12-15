@@ -3875,14 +3875,18 @@ html.auth-previa #login-box { display: none !important; }
     }
   });
   
-  // Suavizar la salida al hacer clic en Cerrar Sesión (#btn-logout)
+    // Cortina suave al hacer clic en Cerrar Sesión (#btn-logout)
   document.addEventListener('click', e => {
     if (e.target && e.target.closest('#btn-logout')) {
-      document.documentElement.classList.add('cerrando-sesion');
+      const cortina = document.createElement('div');
+      cortina.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-family:sans-serif;color:#1b365d;font-weight:700;font-size:15px;opacity:0;transition:opacity 0.15s ease';
+      cortina.textContent = 'Cerrando sesión...';
+      document.body.appendChild(cortina);
+      requestAnimationFrame(() => cortina.style.opacity = '1');
       setTimeout(() => {
-        document.documentElement.classList.remove('cerrando-sesion');
-        document.body.classList.add('listo');
-      }, 450);
+        cortina.style.opacity = '0';
+        setTimeout(() => cortina.remove(), 200);
+      }, 650);
     }
   }, true);
     setTimeout(() => {
