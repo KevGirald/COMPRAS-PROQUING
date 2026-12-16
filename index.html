@@ -1457,7 +1457,7 @@ form = function(k, id, pre, blank, rq) {
           cajaMat.style.border = '1px solid #e2e8f0';
         }
 
-                // Ocultar la tarjeta completa de "Cantidad *" buscando su etiqueta directamente
+        // Ocultar la tarjeta completa de "Cantidad *" buscando su etiqueta directamente
         let cntEl = $('f_cnt');
         document.querySelectorAll('#md label').forEach(lbl => {
           if (lbl.textContent.trim().toUpperCase().startsWith('CANTIDAD')) {
@@ -1648,10 +1648,8 @@ form = function(k, id, pre, blank, rq) {
         }
         btnAddFila.onclick = () => crearFilaMaterial('', 1);
         matEl.parentElement.appendChild(contMulti);
-      }
-    };
-
-    // Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
+    };   
+// Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
 const _origSvMejora = sv;
 sv = function(again) {
   
@@ -1849,119 +1847,7 @@ go = function() {
   }
 };
 
- // Integrar sección limpia de Materiales tanto en "+ Nuevo" como en "Editar"
-const _origFormReqMulti = form;
-form = function(k, id, pre, blank, rq) {
-  _origFormReqMulti(k, id, pre, blank, rq);
-  if (k === 'R') {
-    const matEl = $('f_mat');
-    const cantOld = $('f_cant_req');
-    const ac = document.querySelector('#md .ac');
-    if (!matEl || !ac) return;
-
-    if (matEl.parentElement) matEl.parentElement.style.display = 'none';
-    if (cantOld && cantOld.parentElement) cantOld.parentElement.style.display = 'none';
-
-    const opts = DB.A.map(a => `<option value="${E(a.cod + ' · ' + a.des)}">${E(a.cod + ' · ' + a.des)}</option>`).join('');
-
-    const crearFilaMat = (num, esPrimera, valInicial = '', cantInicial = '1') => {
-      const row = document.createElement('div');
-      row.className = esPrimera ? 'rq-ln-1' : 'ln req-extra-ln';
-      row.style.cssText = 'display:grid;grid-template-columns:28px 1fr 110px 34px;gap:8px;align-items:center;margin-bottom:6px';
-      row.innerHTML = `
-        <span style="font-size:12px;font-weight:700;color:var(--mut);text-align:center">#${num}</span>
-        <div>
-          <select class="rq-sel" style="width:100%">
-            <option value="">📋 Elegir artículo...</option>${opts}
-            <option value="__NUEVO__">➕ Escribir artículo nuevo...</option>
-          </select>
-          <input class="rq-new" placeholder="Escriba el nombre del material nuevo *" style="display:none;width:100%;margin-top:5px">
-        </div>
-        <input class="rq-cant" type="number" min="0" step="any" placeholder="Cant. *" value="${E(cantInicial)}" style="width:100%">
-        ${esPrimera ? '<span></span>' : '<button type="button" class="b dg" style="padding:4px 8px" title="Quitar fila" onclick="this.parentElement.remove();reenumerarReq()">✕</button>'}
-      `;
-      const sel = row.querySelector('.rq-sel'), nuevo = row.querySelector('.rq-new'), cant = row.querySelector('.rq-cant');
-
-      if (valInicial) {
-        const optMatch = [...sel.options].find(o => o.value === valInicial);
-        if (optMatch) sel.value = valInicial;
-        else { sel.value = '__NUEVO__'; nuevo.style.display = 'block'; nuevo.value = valInicial; }
-      }
-
-      sel.onchange = () => {
-        nuevo.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
-        if (sel.value === '__NUEVO__') nuevo.focus();
-      };
-      return row;
-    };
-
-    window.reenumerarReq = () => {
-      document.querySelectorAll('#req-rows-wrap > div').forEach((r, i) => {
-        const sp = r.querySelector('span');
-        if (sp) sp.textContent = '#' + (i + 1);
-      });
-    };
-
-    const box = document.createElement('div');
-    box.id = 'req-multi-box';
-    box.style.cssText = 'margin:12px 0;padding:12px;border:1px solid var(--bd);border-radius:8px;background:rgba(128,128,128,0.04)';
-    box.innerHTML = `
-      <div style="display:grid;grid-template-columns:28px 1fr 110px 34px;gap:8px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--mut);margin-bottom:6px">
-        <span style="text-align:center">#</span><span>Material / Artículo solicitado *</span><span>Cantidad *</span><span></span>
-      </div>
-      <div id="req-rows-wrap"></div>
-      <button type="button" class="b" id="req-add-more" style="margin-top:4px">+ Agregar otro material</button>
-    `;
-
-    ac.parentElement.insertBefore(box, ac);
-    const wrap = $('req-rows-wrap');
-
-    // Desglosar todos los materiales existentes si está en modo "Editar"
-    const itemsGuardados = (matEl.value || '').split('|').map(s => s.trim()).filter(Boolean);
-    if (itemsGuardados.length) {
-      itemsGuardados.forEach((txt, idx) => {
-        const mCant = txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
-        const base = mCant ? mCant[1].trim() : txt;
-        const c = mCant ? mCant[2].trim() : '1';
-        wrap.appendChild(crearFilaMat(idx + 1, idx === 0, base, c));
-      });
-    } else {
-      wrap.appendChild(crearFilaMat(1, true));
-    }
-
-    $('req-add-more').onclick = () => {
-      const n = wrap.children.length + 1;
-      wrap.appendChild(crearFilaMat(n, false));
-    };
-  }
-};
-
-// Guardar TODAS las filas de materiales (tanto en "+ Nuevo" como en "Editar") sin borrar ninguna
-const _origSvReqMulti = sv;
-sv = function(again) {
-      if (S.ed && S.ed.k === 'R') {
-      const todasLasFilas = [];
-      document.querySelectorAll('#req-rows-wrap > div').forEach(row => {
-        const sel = row.querySelector('.rq-sel').value;
-        const nuevo = row.querySelector('.rq-new').value.trim();
-        const cant = row.querySelector('.rq-cant').value.trim() || '1';
-        let base = sel === '__NUEVO__' ? nuevo : sel;
-        if (base) {
-          const m = base.match(/^MAT-\d+\s*·\s*(.+)$/i);
-          if (m) base = m[1].trim();
-          todasLasFilas.push(`${base} · Cant: ${cant}`);
-        }
-      });
-      const matEl = $('f_mat');
-      if (matEl) matEl.value = todasLasFilas.join(' | ');
-    }
-
-  _origSvReqMulti(again);
-};
-
 // Generador de PDF oficial de Requisición para Administradores
-
-
 /* ---- Iconos, búsqueda contextual y encabezado de formatos ---- */
 const svgI=p=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 const IC={del:svgI('M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6'),dl:svgI('M12 4v12M7 11l5 5 5-5M4 20h16'),edit:svgI('M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4'),pdf:svgI('M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8l-5-5zM14 3v5h5M9 14h6M9 17h4'),up:svgI('M12 16V4M7 9l5-5 5 5M4 20h16'),out:svgI('M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9'),srch:svgI('M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'),chev:svgI('M6 9l6 6 6-6')};
