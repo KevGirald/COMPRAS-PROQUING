@@ -4596,6 +4596,116 @@ if (mainEl) {
   };
 
   setInterval(ocultarSelectorProyectoSuperior, 400);
+  // --- GESTIÓN DE ANTICIPOS SOBRE ÓRDENES DE COMPRA Y COTIZACIONES ---
+  window.registrarAnticipoOC = function(ocNo) {
+    const o = (DB.OC || []).find(x => x.no === ocNo);
+    if (!o) return toast('Orden de Compra no encontrada');
+    const c = cx();
+    const totOC = c.ot[ocNo]?.t || 0;
+    if (totOC <= 0) return toast('Esta OC aún no tiene líneas con valor.');
+
+    const pv = (DB.V || []).find(v => v.id === o.pv) || { nom: o.pv };
+    const antPrevios = (DB.F || []).filter(f => f.oc === ocNo && /^ANT-/i.test(f.id))
+      .reduce((s, f) => s + nn(f.sub) + nn(f.iva) - nn(f.ret), 0);
+
+    modal(`<h2>💸 Registrar Anticipo · ${E(ocNo)}</h2>
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px">
+        <div><strong>Proveedor:</strong> ${E(pv.nom || o.pv)}</div>
+        <div><strong>Total Orden de Compra:</strong> ${f(totOC)}</div>
+        <div><strong>Anticipos ya registrados:</strong> ${f(antPrevios)}</div>
+        <div style="color:#0f766e"><strong>Saldo disponible de OC:</strong> ${f(Math.max(0, totOC - antPrevios))}</div>
+      </div>
+      <div class="fg">
+        <div class="fl">Porcentaje Anticipo (%)<input id="ant-pct" type="number" min="1" max="100" value="50"></div>
+        <div class="fl">Valor Anticipo (COP) *<input id="ant-val" type="number" min="1" value="${Math.round((totOC - antPrevios) * 0.5)}"></div>
+        <div class="fl">Fecha del Anticipo<input id="ant-f" type="date" value="${today()}"></div>
+        <div class="fl">Soporte / Cotización Ref.<input id="ant-ref" value="${E(o.cot ? 'Anticipo Cot. ' + o.cot : 'Anticipo ' + ocNo)}"></div>
+      </div>
+      <div class="ac" style="margin-top:14px">
+        <button type="button" class="b pri" id="ant-save">✅ Crear Anticipo y pasar a Pago</button>
+        <button type="button" class="b dg" data-a="x">✕</button>
+      </div>`);
+
+    const saldoDisp = Math.max(0, totOC - antPrevios);
+    $('ant-pct').oninput = e => {
+      const pct = Math.min(100, Math.max(0, nn(e.target.value)));
+      $('ant-val').value = Math.round(saldoDisp * (pct / 100));
+    };
+    $('ant-val').oninput = e => {
+      const val = nn(e.target.value);
+      if (saldoDisp > 0) $('ant-pct').value = Math.round((val / saldoDisp) * 100);
+    };
+
+    $('ant-save').onclick = () => {
+      const val = nn($('ant-val').value);
+      if (val <= 0) return toast('Ingrese un valor de anticipo mayor a 0.');
+      if (val > saldoDisp + 1) return toast('El anticipo no puede superar el saldo de la OC (' + f(saldoDisp) + ').');
+
+      // Generar consecutivo ANT-0001
+      const maxAnt = (DB.F || []).reduce((m, x) => {
+        const match = String(x.id || '').match(/^ANT-(\d+)$/i);
+        return match ? Math.max(m, parseInt(match[1], 10)) : m;
+      }, 0);
+      const idAnt = 'ANT-' + String(maxAnt + 1).padStart(4, '0');
+
+      DB.F.push({
+        id: idAnt,
+        no: $('ant-ref').value.trim() || idAnt,
+        f: $('ant-f').value || today(),
+        oc: ocNo,
+        ven: $('ant-f').value || today(),
+        sub: val,
+        iva: 0,
+        ret: 0
+      });
+
+      persist();
+      closeM();
+      S.tab = 'Pagos';
+      go();
+      // Abrir automáticamente el modal de Pago listo para registrar el desembolso del anticipo
+      setTimeout(() => {
+        form('G', null, { fac: idAnt, v: val, obs: 'Desembolso anticipo ' + ocNo });
+        toast(`✓ Anticipo ${idAnt} creado. Registra aquí el pago.`);
+      }, 80);
+    };
+  };
+
+  // Agregar botón "💸 Anticipo" en cada fila de Órdenes de Compra y distintivo en Facturas
+  const inyectarBotonesAnticipo = () => {
+    if (window.S && S.tab === 'Órdenes') {
+      document.querySelectorAll('#m tbody tr').forEach(tr => {
+        const btnPdf = tr.querySelector('[data-a="pdf"]');
+        const tdAc = btnPdf?.closest('td');
+        if (btnPdf && tdAc && !tdAc.querySelector('.btn-ant-oc')) {
+          const ocNo = btnPdf.dataset.id;
+          const bAnt = document.createElement('button');
+          bAnt.type = 'button';
+          bAnt.className = 'b btn-ant-oc';
+          bAnt.title = 'Registrar Anticipo sobre esta OC';
+          bAnt.textContent = '💸 Anticipo';
+          bAnt.onclick = () => registrarAnticipoOC(ocNo);
+          tdAc.insertBefore(bAnt, btnPdf);
+        }
+      });
+    }
+    // Resaltar visualmente las filas ANT-XXXX en la tabla de Facturas
+    if (window.S && S.tab === 'Facturas') {
+      document.querySelectorAll('#m tbody tr').forEach(tr => {
+        const tdId = tr.children[1];
+        if (tdId && /^ANT-/i.test(tdId.textContent.trim()) && !tdId.querySelector('.tag')) {
+          tdId.innerHTML = `<strong>${E(tdId.textContent.trim())}</strong> <span class="tag ALERTA" style="font-size:10.5px">ANTICIPO</span>`;
+        }
+      });
+    }
+  };
+
+  const _origGoAnt = window.go;
+  window.go = function() {
+    if (_origGoAnt) _origGoAnt.apply(this, arguments);
+    inyectarBotonesAnticipo();
+  };
+  inyectarBotonesAnticipo();  
 })();
 </script>
 <script>
