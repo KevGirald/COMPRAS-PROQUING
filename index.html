@@ -325,7 +325,7 @@ function vis(k,c){const t=T[k];return DB[k].filter(r=>{const q=t.pj&&t.pj(r,c);r
 function list(k){
 if (k === 'A' && Array.isArray(DB.A)) DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
 const t=T[k],c=cx(),rows=vis(k,c),all=DB[k],sel=S.sel[k]||(S.sel[k]=new Set()),nc=t.c.length,xs=t.x||[],ty=[...t.c.map(x=>x[2]),...xs.map(x=>x[2])],hd=[...t.c.map(x=>lb(x[1])),...xs.map(x=>x[0])],gv=(r,i)=>i<nc?r[t.c[i][0]]:xs[i-nc][1](r,c);
-const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="ant" data-id="${E(id)}">💸 Anticipo</button><button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}
+const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="ant" data-id="${E(id)}">💸 Anticipo</button><button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}</td></tr>`}).join('');
 const ft=ty.map((y,i)=>y==='m'?`<td class="n"><b>${f(rows.reduce((s,r)=>s+nn(gv(r,i)),0))}</b></td>`:'<td></td>').join('');
 return`<h2>${E(t.n)} <small>(${rows.length}${rows.length!==all.length?' de '+all.length:''})</small></h2><div class="ft"><button class="b pri" data-a="nuevo" data-k="${k}">+ Nuevo</button>${sel.size?`<button class="b dg" data-a="del" data-k="${k}" title="Eliminar seleccionados">🗑 (${sel.size})</button>`:''}</div>${rows.length?`<div class="w"><table><thead><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th>Acciones</th></tr></thead><tbody>${body}</tbody><tfoot>${ft}</tfoot></table></div>`:'<p class="em">Sin registros aún. Haz clic en "+ Nuevo".</p>'}`;
 (rows.length?`<div class="w"><table><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th></th></tr>${body}<tfoot><tr><td></td>${ft}<td></td></tr></tfoot></table></div>`:'<div class="em">Sin registros. Use «+ Nuevo» o suba un archivo.</div>')}
@@ -4131,7 +4131,6 @@ html.auth-previa #login-box { display: none !important; }
 if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
   document.documentElement.classList.add('auth-previa');
 }
-
 (() => {
   let LOGO_PROQUING = '';
   let LOGO_CITY = localStorage.getItem('cache_logo_city_b64') || '';
@@ -4643,7 +4642,9 @@ if (mainEl) {
     }
   };
 
-  setInterval(ocultarSelectorProyectoSuperior, 400);
+    setInterval(ocultarSelectorProyectoSuperior, 400);
+})();
+</script>
   
 // --- MÓDULO DE ANTICIPOS SOBRE ÓRDENES DE COMPRA Y FACTURAS ---
 window.registrarAnticipoOC = function(ocNo) {
