@@ -286,7 +286,9 @@ const key=(k,r)=>T[k].key?T[k].key(r):r[T[k].id],ok=id=>S.pr==='TODOS'||S.pr===i
 const toast=t=>{const e=$('tt');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',4000)};
 function persist(){let s='';try{localStorage.setItem('cobra3',JSON.stringify(DB));s='✓ Guardado '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'})}catch(e){toast('No se pudo guardar en este navegador. Descargue su Excel para no perder datos.')}$('sv').textContent=s}
 const nid=k=>{const t=T[k],m=DB[k].reduce((a,r)=>Math.max(a,parseInt(String(r[t.id]).replace(/\D/g,''))||0),0);return t.pf+String(m+1).padStart(t.pd,'0')};
-const tag=t=>`<span class="tag ${E(String(t).split(' ')[0])}">${E(t)}</span>`,bar=v=>`<div class="pb"><i style="width:${Math.min(100,v*100)}%;background:${v>1?'var(--bad)':v>=DB.cfg.um?'var(--warn)':'var(--acc)'}"></i></div>`;
+const tag=t=>`<span class="tag ${E(String(t).split(' ')[0])}">${E(t)}</span>`,bar=v=>`<div class="pb"><i style="width:${Math.min(100,v*100)}%;background:${v>1?'var(--bad)':v>=DB.cfg.um?'var(--warn)':'var(--acc)'}"></i></div>`;,ADM:{n:'Gastos Internos',s:'GastosInternos',id:'id',pf:'GI-',pd:4,kc:['id'],rq:['id','f','cat','des','sub'],c:[['id','CONSECUTIVO','t'],['f','FECHA','d'],['cat','CATEGORÍA','s',['Equipos Tecnológicos','Atenciones / Detalles Socios','Eventos Corporativos','Papelería y Oficina','Aseo y Cafetería','Otros']],['pv','ID PROVEEDOR','r','V'],['des','DESCRIPCIÓN DEL GASTO','t'],['ben','SOCIO / COLABORADOR','t'],['sop','NO. FACTURA / SOPORTE','t'],['sub','SUBTOTAL','m'],['iva','IVA','m'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Pagado','Pendiente','Reembolso']]],x:[['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Total gasto',r=>nn(r.sub)+nn(r.iva),'m']]}};
+const KS=Object.keys(T),SM={};KS.forEach(k=>SM[norm(T[k].s)]=k);SM.PRESUPUESTO='B';SM.ARTICULOS='A';
+const TABS=[['Resumen'],['Presupuesto','B'],['Órdenes','OC'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Proveedores','V'],['Artículos','A'],['Proyectos','P'],['Requisiciones','R'],['Contratos','K'],['Gastos Internos','ADM'],['Archivos']];
 const cell=(v,y)=>v===''||v==null?'':y==='m'||y==='q'?f(v):y==='p'?p(v):y==='b'?bar(v)+p(v):y==='i'?Math.round(v*100)+'%':y==='g'||y==='e'?tag(v):E(v);
 const txt=(v,y)=>v===''||v==null?'':y==='m'||y==='q'?f(v):y==='p'||y==='b'?p(v):y==='i'?Math.round(v*100)+'%':String(v),al=y=>'mpbnqi'.includes(y)?'n':'';
 const tb=(h,ty,rows)=>`<div class="w"><table><tr>${h.map((x,i)=>`<th class="${al(ty[i])}">${E(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${al(ty[i])}">${cell(v,ty[i])}</td>`).join('')}</tr>`).join('')}</table></div>`;
@@ -4767,8 +4769,8 @@ window.pdfGastosInternos = function() {
     ]),
     foot: [['', '', '', '', '', '', 'TOTAL GASTOS INTERNOS:', mon(granTot), '']],
     styles: { fontSize: 8.5, cellPadding: 2.5 },
-    headStyles: { fillColor:, textColor:, fontSize: 8.5 },
-    footStyles: { fillColor:, textColor:, fontStyle: 'bold' },
+    headStyles: { fillColor: new Array(75, 85, 99), textColor: new Array(255, 255, 255), fontSize: 8.5 },
+    footStyles: { fillColor: new Array(241, 245, 249), textColor: new Array(15, 23, 42), fontStyle: 'bold' },
    columnStyles: { 7: { halign: 'right' } }
   });
   d.save(`Gastos_Internos_${today()}.pdf`);
