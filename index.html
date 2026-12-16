@@ -1647,50 +1647,11 @@ form = function(k, id, pre, blank, rq) {
           crearFilaMaterial('', 1);
         }
 
-        btnAddFila.onclick = () => crearFilaMaterial('', 1);
+               btnAddFila.onclick = () => crearFilaMaterial('', 1);
         matEl.parentElement.appendChild(contMulti);
-
-      // Crear celda propia para "Cantidad *" justo antes de Observaciones
-      const cantFl = document.createElement('div');
-      cantFl.className = 'fl';
-      cantFl.innerHTML = 'Cantidad *<input id="f_cant_req" type="number" min="0" step="any" placeholder="Ej. 50" value="1">';
-      const obsEl = $('f_obs');
-      if (obsEl && obsEl.parentElement) {
-        obsEl.parentElement.parentElement.insertBefore(cantFl, obsEl.parentElement);
-      } else {
-        matEl.parentElement.parentElement.insertBefore(cantFl, matEl.parentElement.nextSibling);
       }
-      const cantIn = $('f_cant_req');
-
-      const syncVal = () => {
-        const base = sel.value === '__NUEVO__' ? nuevoIn.value.trim() : sel.value;
-        const c = cantIn ? cantIn.value.trim() : '';
-        matEl.value = base ? (c ? `${base} · Cant: ${c}` : base) : '';
-      };
-
-      if (matEl.value) {
-        const mCant = matEl.value.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i);
-        const txtBase = mCant ? mCant[1].trim() : matEl.value.trim();
-        if (mCant && cantIn) cantIn.value = mCant[2].trim();
-        const optMatch = [...sel.options].find(o => o.value === txtBase);
-        if (optMatch) sel.value = txtBase;
-        else { sel.value = '__NUEVO__'; nuevoIn.style.display = 'block'; nuevoIn.value = txtBase; }
-      }
-
-      sel.onchange = () => {
-        nuevoIn.style.display = sel.value === '__NUEVO__' ? 'block' : 'none';
-        if (sel.value === '__NUEVO__') nuevoIn.focus();
-        syncVal();
-      };
-      if (cantIn) cantIn.oninput = syncVal;
-      nuevoIn.oninput = syncVal;
-
-      matEl.parentElement.insertBefore(sel, matEl);
-      matEl.parentElement.insertBefore(nuevoIn, matEl);
-    }
-  }
-};
-// Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
+    };
+    // Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
 const _origSvMejora = sv;
 sv = function(again) {
   
@@ -4807,23 +4768,11 @@ window.cargarArticulosObra2026 = function() {
       agregados++;
     }
   });
-   if (mainEl) {
-    new MutationObserver(adaptarVistaMovilReq).observe(mainEl, { childList: true, subtree: true });
-  }
-    const _origGoFinal = window.go;
-  window.go = function() {
-    if (_origGoFinal) _origGoFinal.apply(this, arguments);
-    adaptarVistaMovilReq();
-    enlazarAutocompletadoReq();
+       if (agregados > 0) {
+      persist();
+      if (typeof window.go === 'function') window.go();
+    }
   };
-  adaptarVistaMovilReq();
-
-  // Centrar y expandir ventana si se abre como App instalada (PWA) en PC
-  if (window.matchMedia('(display-mode: standalone)').matches && window.innerWidth >= 769) {
-    try {
-      window.moveTo(0, 0);
-      window.resizeTo(screen.availWidth, screen.availHeight);
-    } catch (e) {}
-  }
+  setTimeout(window.cargarArticulosObra2026, 2500);
 </script>
 </body></html>
