@@ -1457,13 +1457,17 @@ form = function(k, id, pre, blank, rq) {
           cajaMat.style.border = '1px solid #e2e8f0';
         }
 
-        // 2. Ocultar el campo "Cantidad *" que sobra abajo
-         const cntEl = $('f_cnt');
-         if (cntEl) {
-         cntEl.style.display = 'none';
-         if (cntEl.parentElement) cntEl.parentElement.style.display = 'none';
-         }
-
+                // Ocultar la tarjeta completa de "Cantidad *" buscando su etiqueta directamente
+        let cntEl = $('f_cnt');
+        document.querySelectorAll('#md label').forEach(lbl => {
+          if (lbl.textContent.trim().toUpperCase().startsWith('CANTIDAD')) {
+            const tarjetaCant = lbl.closest('div');
+            if (tarjetaCant) {
+              tarjetaCant.style.display = 'none';
+              cntEl = tarjetaCant.querySelector('input') || cntEl;
+            }
+          }
+        });
 
         let dl = document.getElementById('dl-articulos-req');
         if (!dl) {
@@ -4689,9 +4693,30 @@ if (mainEl) {
     if (_origGoGauge) _origGoGauge.apply(this, arguments);
     renderTacometroEficiencia();
   };
-  renderTacometroEficiencia();  
+   renderTacometroEficiencia();
+
+  // --- OCULTAR SELECTOR SUPERIOR DE PROYECTOS PARA INGENIEROS / RESIDENTES ---
+  const ocultarSelectorProyectoSuperior = () => {
+    if (!usuarioEsRestringido()) return;
+    const selProy = document.getElementById('sp') || Array.from(document.querySelectorAll('header select, .bar select')).find(s =>
+      Array.from(s.options).some(o => o.value === 'TODOS' || o.textContent.trim().toUpperCase().includes('TODOS LOS PROYECTOS'))
+    );
+    if (selProy) {
+      const cont = selProy.closest('label, .fl, div');
+      if (cont && cont.tagName !== 'HEADER' && !cont.classList.contains('hb')) {
+        cont.style.display = 'none';
+      } else {
+        selProy.style.display = 'none';
+      }
+      if (window.S && S.pr !== 'TODOS') {
+        S.pr = 'TODOS';
+        if (typeof window.go === 'function') window.go();
+      }
+    }
+  };
+
+  setInterval(ocultarSelectorProyectoSuperior, 400);
 })();
-  
 </script>
 <script>
 window.cargarArticulosObra2026 = function() {
