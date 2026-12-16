@@ -1511,14 +1511,15 @@ form = function(k, id, pre, blank, rq) {
 
           listaFilas.querySelectorAll('.req-item-row').forEach(row => {
             const val = row.querySelector('.busc-art-req').value.trim();
-            const cant = Math.max(1, Number(row.querySelector('.cant-art-req').value) || 1);
+            const cant = Math.max(0.01, Number(row.querySelector('.cant-art-req').value) || 1);
+            const und = (row.querySelector('.und-art-req')?.value || 'UND').trim().toUpperCase();
             const encontrado = (DB.A || []).find(a =>
               (a.cod + ' · ' + a.des).toUpperCase() === val.toUpperCase() ||
               String(a.des || '').toUpperCase() === val.toUpperCase() ||
               String(a.cod || '').toUpperCase() === val.toUpperCase()
             );
             if (encontrado) {
-              itemsValidos.push(`${encontrado.cod} · ${encontrado.des} (${cant} ${encontrado.und || 'UND'})`);
+              itemsValidos.push(`${encontrado.cod} · ${encontrado.des} (${cant} ${und})`);
               sumaCant += cant;
             }
           });
@@ -1527,12 +1528,14 @@ form = function(k, id, pre, blank, rq) {
           if (cntEl) cntEl.value = sumaCant || 1;
           matEl.dispatchEvent(new Event('change', { bubbles: true }));
         };
+
         const renumerarFilasReq = () => {
           listaFilas.querySelectorAll('.req-item-row .num-fila').forEach((sp, i) => {
             sp.textContent = '#' + (i + 1);
           });
         };
-        const crearFilaMaterial = (valorInicial = '', cantInicial = 1) => {
+
+        const crearFilaMaterial = (valorInicial = '', cantInicial = 1, undInicial = 'UND') => {
           const row = document.createElement('div');
           row.className = 'req-item-row';
           row.style.cssText = 'display:flex;gap:6px;align-items:center';
@@ -1559,6 +1562,19 @@ form = function(k, id, pre, blank, rq) {
           dropList.className = 'req-drop-list';
           dropList.hidden = true;
 
+          // Selector de Unidad de Medida editable por material
+          const selUnd = document.createElement('select');
+          selUnd.className = 'und-art-req';
+          selUnd.title = 'Unidad de medida';
+          selUnd.style.cssText = 'width:76px;padding:8px 4px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff';
+          ['UND', 'M2', 'M3', 'ML', 'KG', 'BULTO', 'ROLLO', 'CAJA', 'GL', 'PZA', 'DIA', 'VJ'].forEach(u => {
+            const op = document.createElement('option');
+            op.value = u;
+            op.textContent = u;
+            if (u === (undInicial || 'UND').toUpperCase()) op.selected = true;
+            selUnd.appendChild(op);
+          });
+
           const filtrarDropdown = () => {
             const q = inpBusc.value.trim().toLowerCase();
             if (!q) { dropList.hidden = true; return; }
@@ -1574,7 +1590,7 @@ form = function(k, id, pre, blank, rq) {
             }
 
             dropList.innerHTML = coincidencias.map(a => `
-              <div class="req-drop-item" data-val="${E(a.cod + ' · ' + a.des)}">
+              <div class="req-drop-item" data-val="${E(a.cod + ' · ' + a.des)}" data-und="${E((a.und || 'UND').toUpperCase())}">
                 <span class="req-drop-txt"><strong>${E(a.cod)}</strong> · ${E(a.des)}</span>
                 <span class="req-drop-und">${E(a.und || 'UND')}</span>
               </div>
@@ -1593,10 +1609,20 @@ form = function(k, id, pre, blank, rq) {
             e.preventDefault();
             e.stopPropagation();
             inpBusc.value = item.dataset.val;
+            // Autocompletar unidad del catálogo si existe en la lista
+            const uCat = item.dataset.und || 'UND';
+            if (!Array.from(selUnd.options).some(o => o.value === uCat)) {
+              const opExtra = document.createElement('option');
+              opExtra.value = uCat;
+              opExtra.textContent = uCat;
+              selUnd.appendChild(opExtra);
+            }
+            selUnd.value = uCat;
             dropList.hidden = true;
             sincronizarTodo();
           };
 
+          dropList.addEventListener('mousedown', elegirOpcion);
           dropList.addEventListener('click', elegirOpcion);
 
           document.addEventListener('click', e => {
@@ -1610,12 +1636,12 @@ form = function(k, id, pre, blank, rq) {
           const inpCant = document.createElement('input');
           inpCant.type = 'number';
           inpCant.className = 'cant-art-req';
-          inpCant.min = '1';
+          inpCant.min = '0.01';
           inpCant.step = 'any';
           inpCant.value = cantInicial;
           inpCant.title = 'Cantidad';
           inpCant.placeholder = 'Cant.';
-          inpCant.style.cssText = 'width:72px;padding:8px 6px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;text-align:center;background:#fff';
+          inpCant.style.cssText = 'width:70px;padding:8px 6px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;text-align:center;background:#fff';
 
           const btnDel = document.createElement('button');
           btnDel.type = 'button';
@@ -1630,30 +1656,34 @@ form = function(k, id, pre, blank, rq) {
             } else {
               inpBusc.value = '';
               inpCant.value = 1;
+              selUnd.value = 'UND';
               sincronizarTodo();
             }
           };
 
+          selUnd.addEventListener('change', sincronizarTodo);
           inpCant.addEventListener('input', sincronizarTodo);
           inpCant.addEventListener('change', sincronizarTodo);
 
+          row.appendChild(selUnd);
           row.appendChild(inpCant);
           row.appendChild(btnDel);
           listaFilas.appendChild(row);
           renumerarFilasReq();
         };
 
-        // Si se está editando una requisición existente, reconstruir sus filas
+        // Reconstruir filas con su cantidad y unidad al editar
         if (matEl.value && matEl.value.trim()) {
           const partes = matEl.value.split('|').map(s => s.trim()).filter(Boolean);
           partes.forEach(p => {
-            const mCant = p.match(/\((\d+(?:[.,]\d+)?)\s*[^)]+\)$/);
-            const cant = mCant ? Number(mCant[1].replace(',', '.')) : (Number(cntEl?.value) || 1);
+            const mCantUnd = p.match(/\((\d+(?:[.,]\d+)?)\s*([A-Za-z0-9ÁÉÍÓÚÑ]+)\)$/);
+            const cant = mCantUnd ? Number(mCantUnd[1].replace(',', '.')) : (Number(cntEl?.value) || 1);
+            const und = mCantUnd ? mCantUnd[2].toUpperCase() : 'UND';
             const soloArt = p.replace(/\s*\(\d+(?:[.,]\d+)?\s*[^)]+\)$/, '').trim();
-            crearFilaMaterial(soloArt, cant);
+            crearFilaMaterial(soloArt, cant, und);
           });
         } else {
-          crearFilaMaterial('', 1);
+          crearFilaMaterial('', 1, 'UND');
         }
         btnAddFila.onclick = () => crearFilaMaterial('', 1);
         matEl.parentElement.appendChild(contMulti);
@@ -2062,13 +2092,16 @@ const firmas = [
   ['Vo.Bo.', (o.nom_ord || ordenaNom).toUpperCase(), o.firma_ord],
   ['APROBÓ', (o.nom_apr || apruebaNom).toUpperCase(), o.firma_apr]
 ];
-    const wFirma = W / 4;
-    firmas.forEach(([tit, nom], i) => {
+  const wFirma = W / 4;
+  firmas.forEach(([tit, nom, imgFirma], i) => {
     const fx = X + i * wFirma;
     box(fx, y, wFirma, 19, '', {});
     d.setFont('helvetica', 'bold').setFontSize(7.5).text(tit + ':', fx + wFirma / 2, y + 3.5, { align: 'center' });
-    if (tit === 'COTIZÓ' && DB.cfg.firma) {
-      try { d.addImage(DB.cfg.firma, 'PNG', fx + wFirma / 2 - 12, y + 4.2, 24, 7.8); } catch (e) {}
+    if (imgFirma) {
+      try {
+        const fmt = String(imgFirma).includes('image/jpeg') ? 'JPEG' : 'PNG';
+        d.addImage(imgFirma, fmt, fx + wFirma / 2 - 12, y + 4.2, 24, 7.8);
+      } catch (e) {}
     }
     d.line(fx + 5, y + 12.5, fx + wFirma - 5, y + 12.5);
     d.setFont('helvetica', 'bold').setFontSize(6.5).text(nom, fx + wFirma / 2, y + 15.5, { align: 'center' });
@@ -2237,17 +2270,19 @@ window.pdfRequisicion = function(idReq) {
   // 5. PROCESAMIENTO DE ÍTEMS Y 15 FILAS DE CUERPO
   const provSet = new Set();
   const it = (r.mat || '').split('|').map(s => s.trim()).filter(Boolean).map(txt => {
-  const m = txt.match(/^(.*?)\s*(?:[·\-–—(]\s*)?Cant:\s*([^)\]]+)\)?$/i);
-  const full = m ? m[1].trim() : txt;
-  const cant = m ? m[2].trim() : '1';
-  const mc = full.match(/^(MAT-\d+)\s*[·\-]\s*(.+)$/i);
-  const descLimpia = mc ? mc[2].trim() : full;
-  const cat = DB.M || DB.A || DB.MAT || [];
-  const a = (mc ? cat.find(x => x.id === mc[1].toUpperCase()) : cat.find(x => (x.nom || '').toLowerCase() === descLimpia.toLowerCase())) || {};
-  if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
-  return { desc: descLimpia, und: a.und || 'und', cant, obs: a.esp || '' };
-});
+    const mPar = txt.match(/^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([A-Za-z0-9ÁÉÍÓÚÑ]+)\)$/);
+    const mCant = !mPar && txt.match(/^(.*?)\s*(?:[·\-–—(]\s*)?Cant:\s*([^)\]]+)\)?$/i);
+    const full = mPar ? mPar[1].trim() : (mCant ? mCant[1].trim() : txt);
+    const cant = mPar ? mPar[2].trim() : (mCant ? mCant[2].trim() : '1');
+    const undParsed = mPar ? mPar[3].trim().toUpperCase() : '';
 
+    const mc = full.match(/^(MAT-\d+|MO-\d+|EQ-\d+|SUB-\d+|TRA-\d+|OTR-\d+)\s*[·\-]\s*(.+)$/i);
+    const descLimpia = mc ? mc[2].trim() : full;
+    const cat = DB.A || DB.M || [];
+    const a = (mc ? cat.find(x => String(x.cod || '').toUpperCase() === mc[1].toUpperCase()) : cat.find(x => String(x.des || '').toLowerCase() === descLimpia.toLowerCase())) || {};
+    if (a.pv && c.vn[a.pv]) provSet.add(c.vn[a.pv]);
+    return { desc: descLimpia, und: undParsed || (a.und || 'UND').toUpperCase(), cant, obs: a.esp || '' };
+  });
   const pri = (r.pri || '').toLowerCase();
   const colDisp = /urg|inmed/.test(pri) ? 0 : /alta|med|sem/.test(pri) ? 1 : 2;
   const totalFilas = Math.max(15, it.length);
