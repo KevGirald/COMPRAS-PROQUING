@@ -275,9 +275,9 @@ G:{n:'Pagos',s:'Pagos',id:'id',pf:'PG-',pd:4,kc:['id'],rq:['id','fac','v'],pj:(r
  x:[['Proveedor',(r,c)=>{const x=c.fx[r.fac];return x?c.vn[x.prov]||x.prov||'':''},'t'],['Proyecto',(r,c)=>(c.fx[r.fac]||{}).proy||'','t'],['Validación',(r,c)=>(c.fx[r.fac]||{saldo:0}).saldo<-.5?'EXCEDIDO':'OK','g']]},
 C:{n:'Caja menor',s:'CajaMenor',id:'id',pf:'CM-',pd:4,kc:['id'],rq:['id','con'],pj:r=>r.p||'',c:[['id','CONSECUTIVO','t'],['f','FECHA','d'],['con','CONCEPTO','t'],['cat','CATEGORÍA','s',CAT],['p','ID PROYECTO','r','P'],['ben','BENEFICIARIO','t'],['sop','NO. SOPORTE','t'],['ing','INGRESO','m'],['egr','EGRESO','m']],x:[['Saldo',(r,c)=>c.sal[r.id],'q']]},
 R:{n:'Requisiciones',s:'Requisiciones',id:'id',pf:'RQ-',pd:4,kc:['id'],rq:['id','p','sol','mat'],pj:r=>r.p,c:[['id','NO.','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['sol','SOLICITANTE','t'],['rq','FECHA REQUERIDA','d'],['pri','PRIORIDAD','s',['Normal','Alta','Urgente']],['est','ESTADO','e',['Pendiente','Aprobada','Rechazada','Comprada']],['mat','MATERIALES (DESCRIPCIÓN Y CANTIDAD)','t'],['obs','OBSERVACIONES','t']]},
-K:{n:'Contratos',s:'ContratosMO',id:'id',pf:'CT-',pd:4,kc:['id'],rq:['id','p','con','obj'],pj:r=>r.p,c:[['id','NO.','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['con','CONTRATISTA','t'],['doc','CÉDULA / NIT','t'],['obj','OBJETO','t'],['v','VALOR','m'],['ini','INICIO','d'],['fin','FIN','d'],['fp','FORMA DE PAGO','s',['Por actas de avance','Quincenal','Mensual','Contra entrega']],['an','ANTICIPO %','n'],['est','ESTADO','e',['Vigente','Suspendido','Terminado','Anulado']]]}};
+K:{n:'Contratos',s:'ContratosMO',id:'id',pf:'CT-',pd:4,kc:['id'],rq:['id','p','con','obj'],pj:r=>r.p,c:[['id','NO.','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['con','CONTRATISTA','t'],['doc','CÉDULA / NIT','t'],['obj','OBJETO','t'],['v','VALOR','m'],['ini','INICIO','d'],['fin','FIN','d'],['fp','FORMA DE PAGO','s',['Por actas de avance','Quincenal','Mensual','Contra entrega']],['an','ANTICIPO %','n'],['est','ESTADO','e',['Vigente','Suspendido','Terminado','Anulado']]],ADM:{n:'Gastos Internos',s:'GastosInternos',id:'id',pf:'GI-',pd:4,kc:['id'],rq:['id','f','cat','des','sub'],c:[['id','CONSECUTIVO','t'],['f','FECHA','d'],['cat','CATEGORÍA','s',['Equipos Tecnológicos','Atenciones / Detalles Socios','Eventos Corporativos','Papelería y Oficina','Aseo y Cafetería','Otros']],['pv','ID PROVEEDOR','r','V'],['des','DESCRIPCIÓN DEL GASTO','t'],['ben','SOCIO / COLABORADOR','t'],['sop','NO. FACTURA / SOPORTE','t'],['sub','SUBTOTAL','m'],['iva','IVA','m'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Pagado','Pendiente','Reembolso']]],x:[['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Total gasto',r=>nn(r.sub)+nn(r.iva),'m']]}};
 const KS=Object.keys(T),SM={};KS.forEach(k=>SM[norm(T[k].s)]=k);SM.PRESUPUESTO='B';SM.ARTICULOS='A';
-const TABS=[['Resumen'],['Presupuesto','B'],['Órdenes','OC'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Proveedores','V'],['Artículos','A'],['Proyectos','P'],['Requisiciones','R'],['Contratos','K'],['Archivos']];
+const TABS=[['Resumen'],['Presupuesto','B'],['Órdenes','OC'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Proveedores','V'],['Artículos','A'],['Proyectos','P'],['Requisiciones','R'],['Contratos','K'],['Gastos Internos','ADM'],['Archivos']];
 const blank=()=>{const d={cfg:{emp:'PROQUING SAS',nit:'901147490-6',dir:'CRA 2B OESTE 7-56, Cali',tel:'323 2803289',um:.9}};KS.forEach(k=>d[k]=[]);return d};
 let DB=blank();try{const s=localStorage.getItem('cobra3');if(s)DB=Object.assign(blank(),JSON.parse(s))}catch(e){}
 DB.cfg=Object.assign(blank().cfg,DB.cfg);if(DB.cfg.emp==='UNIVERSO DEL SAZON')Object.assign(DB.cfg,{emp:'PROQUING SAS',nit:DB.cfg.nit||'901147490-6',dir:DB.cfg.dir||'CRA 2B OESTE 7-56, Cali',tel:DB.cfg.tel||'323 2803289'});
@@ -2007,7 +2007,7 @@ const svgI=p=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCo
 const IC={del:svgI('M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6'),dl:svgI('M12 4v12M7 11l5 5 5-5M4 20h16'),edit:svgI('M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4'),pdf:svgI('M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8l-5-5zM14 3v5h5M9 14h6M9 17h4'),up:svgI('M12 16V4M7 9l5-5 5 5M4 20h16'),out:svgI('M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9'),srch:svgI('M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'),chev:svgI('M6 9l6 6 6-6')};
 $('ico-s').innerHTML=IC.srch;$('ico-u').innerHTML=IC.up;$('btn-logout').innerHTML=IC.out;
 $('ex').querySelector('summary').innerHTML=IC.dl+'Exportar'+IC.chev;
-const PH={Presupuesto:'Buscar partida o capítulo…','Órdenes':'Buscar orden, proveedor o proyecto…',Facturas:'Buscar factura u orden…',Pagos:'Buscar pago o factura…','Caja menor':'Buscar concepto o beneficiario…',Proveedores:'Buscar proveedor o NIT…','Artículos':'Buscar artículo…',Proyectos:'Buscar proyecto…',Requisiciones:'Buscar requisición o solicitante…',Contratos:'Buscar contratista…'};
+const PH={Presupuesto:'Buscar partida o capítulo…','Órdenes':'Buscar orden, proveedor o proyecto…',Facturas:'Buscar factura u orden…',Pagos:'Buscar pago o factura…','Caja menor':'Buscar concepto o beneficiario…',Proveedores:'Buscar proveedor o NIT…','Artículos':'Buscar artículo…',Proyectos:'Buscar proyecto…',Requisiciones:'Buscar requisición o solicitante…',Contratos:'Buscar contratista…','Gastos Internos':'Buscar equipo, socio o soporte…'};
 $('qx').onclick=()=>{S.q='';$('q').value='';go()};
 document.addEventListener('click',e=>{const d=$('ex');if(d.open&&(!d.contains(e.target)||e.target.closest('[data-a]')))d.open=false});
 const _goBusq=go;
@@ -3639,7 +3639,7 @@ onAuthStateChanged(auth, (user) => {
           }
         });
 
-           const TABLAS_DIVIDIDAS = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC'];
+        const TABLAS_DIVIDIDAS = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC', 'ADM'];
         const aplicarYRenderizarDB = () => {
           if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
             window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
@@ -3719,7 +3719,7 @@ onAuthStateChanged(auth, (user) => {
           if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
 
           const limpia = JSON.parse(JSON.stringify(window.DB));
-          const tablas = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC'];
+          const tablas = ['P', 'B', 'R', 'COT', 'OC', 'L', 'C', 'K', 'SOC', 'ADM'];
 
           // Guardar cada tabla en su propio documento de 1 MB
           const promesas = tablas.map(tb => {
@@ -4744,7 +4744,53 @@ if (mainEl) {
     setInterval(ocultarSelectorProyectoSuperior, 400);
 })();
 </script>
-<script>  
+<script> 
+ // --- REPORTE PDF EJECUTIVO DE GASTOS INTERNOS (ADMINISTRACIÓN Y SOCIOS) ---
+window.pdfGastosInternos = function() {
+  const lista = (DB.ADM || []).filter(r => qf(r));
+  if (!lista.length) return toast('No hay gastos internos registrados para exportar.');
+  const { jsPDF } = window.jspdf;
+  const d = new jsPDF({ orientation: 'landscape' });
+  const c = cx();
+  docHead(d, 'RP', 'Módulo: Gastos Internos y Gerencia');
+  d.setFont('helvetica', 'normal').setFontSize(9.5).text('Relación de compras corporativas, equipos tecnológicos y atenciones a socios · Corte: ' + today(), 14, 33);
+
+  const granTot = lista.reduce((s, r) => s + nn(r.sub) + nn(r.iva), 0);
+
+  d.autoTable({
+    startY: 37,
+    theme: 'grid',
+    head: [['No.', 'Fecha', 'Categoría', 'Proveedor', 'Descripción', 'Socio / Colaborador', 'Soporte', 'Total', 'Estado']],
+    body: lista.map(r => [
+      r.id, r.f || '', r.cat || '', c.vn[r.pv] || r.pv || '—',
+      r.des || '', r.ben || '—', r.sop || '—',
+      mon(nn(r.sub) + nn(r.iva)), r.est || 'Pagado'
+    ]),
+    foot: [['', '', '', '', '', '', 'TOTAL GASTOS INTERNOS:', mon(granTot), '']],
+    styles: { fontSize: 8.5, cellPadding: 2.5 },
+    headStyles: { fillColor:, textColor:, fontSize: 8.5 },
+    footStyles: { fillColor:, textColor:, fontStyle: 'bold' },
+    columnStyles: { 7: { halign: 'right' } }
+  });
+  d.save(`Gastos_Internos_${today()}.pdf`);
+};
+
+setInterval(() => {
+  const tabActiva = String(window.S?.tab || '').toUpperCase();
+  if (tabActiva === 'GASTOS INTERNOS' || tabActiva === 'ADM') {
+    const ft = document.querySelector('#m .ft');
+    if (ft && !document.getElementById('btn-pdf-adm')) {
+      const btn = document.createElement('button');
+      btn.id = 'btn-pdf-adm';
+      btn.type = 'button';
+      btn.className = 'b';
+      btn.textContent = '📄 Descargar PDF Gastos Internos';
+      btn.onclick = () => pdfGastosInternos();
+      ft.appendChild(btn);
+    }
+  }
+}, 400);
+ 
 // --- MÓDULO DE ANTICIPOS SOBRE ÓRDENES DE COMPRA Y FACTURAS ---
 window.registrarAnticipoOC = function(ocNo) {
   const o = (DB.OC || []).find(x => x.no === ocNo);
