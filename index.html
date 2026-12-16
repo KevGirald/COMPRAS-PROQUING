@@ -4717,14 +4717,6 @@ if (mainEl) {
       }, 80);
     };
   };
-
-  const _origGoAnt = window.go;
-  window.go = function() {
-    if (_origGoAnt) _origGoAnt.apply(this, arguments);
-    inyectarBotonesAnticipo();
-  };
-  inyectarBotonesAnticipo();
-})();
 </script>
 <script>
 window.cargarArticulosObra2026 = function() {
