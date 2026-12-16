@@ -750,6 +750,19 @@ window.form = function(k, id, pre, blank, rq) {
   cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); window.addEventListener('mouseup', fin);
   cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin);
   $('rq_pad_clr').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); trazo = false; if (S.ed && S.ed.v) S.ed.v.firma_sol = ''; };
+  // Sincronizar firma directamente al hacer clic en Guardar (ok / okn)
+  const btnOk = document.querySelector('#md [data-a="ok"], #md [data-a="okn"]');
+  document.querySelector('#md')?.addEventListener('click', e => {
+    if (e.target.closest('[data-a="ok"], [data-a="okn"]')) {
+      const fVal = trazo ? cv.toDataURL('image/png') : (S.ed?.v?.firma_sol || '');
+      if (S.ed && S.ed.v) S.ed.v.firma_sol = fVal;
+      const reqId = $('f_id')?.value;
+      setTimeout(() => {
+        const reg = (DB.R || []).find(r => r.id === reqId);
+        if (reg && fVal) { reg.firma_sol = fVal; persist(); }
+      }, 60);
+    }
+  }, true);
 }; 
 // --- INGRESO MULTIPLE EN LOTE (PROVEEDORES, ARTICULOS Y REQUISICIONES) ---
 const _origGoLote = go;
@@ -2108,7 +2121,6 @@ const firmas = [
     d.setFont('helvetica', 'normal').setFontSize(6.5).text('Nombre Completo', fx + wFirma / 2, y + 18.2, { align: 'center' });
   });
   y += 19;
-
   box(X, y, W, 5.5, 'Nos reservamos el derecho de rechazo parcial o total de este pedido en caso de que la mercancía o el servicio no llene las especificaciones requeridas y/o entrega sea extemporánea en su destino final.', { s: 6.2, al: 'left' });
   y += 5.5;
 
