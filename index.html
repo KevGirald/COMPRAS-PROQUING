@@ -3512,12 +3512,28 @@ onAuthStateChanged(auth, (user) => {
           document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong>`;
         };
 
-        // 1. Escuchar documento base (compatibilidad con datos anteriores + configuración)
-      
+        let datosBaseCache = {};
+        const mezclarConHistorico = (tb) => {
+          const hist = Array.isArray(datosBaseCache[tb]) ? datosBaseCache[tb] : [];
+          const actual = Array.isArray(window.DB[tb]) ? window.DB[tb] : [];
+          if (!hist.length) return;
+          if (!actual.length) {
+            window.DB[tb] = hist;
+            return;
+          }
+          const getK = r => String(r.no || r.id || (r.p + '|' + r.cod) || (r.oc + '|' + r.des) || JSON.stringify(r)).toUpperCase();
+          const map = new Map(hist.map(x => [getK(x), x]));
+          actual.forEach(x => map.set(getK(x), x));
+          window.DB[tb] = Array.from(map.values());
+        };
+
+        // 1. Escuchar documento base y rescatar/fusionar datos históricos sin sobrescribir
         onSnapshot(docRef, (snapshot) => {
           if (!bloqueador && snapshot.exists()) {
             const data = snapshot.data();
-            Object.assign(window.DB, window.blank(), window.DB, data);
+            datosBaseCache = data;
+            if (data.cfg) window.DB.cfg = Object.assign({}, window.DB.cfg, data.cfg);
+            TABLAS_DIVIDIDAS.forEach(tb => mezclarConHistorico(tb));
             aplicarYRenderizarDB();
           }
         });
@@ -3530,11 +3546,13 @@ onAuthStateChanged(auth, (user) => {
               const payload = subSnap.data();
               if (Array.isArray(payload.items)) {
                 window.DB[tb] = payload.items;
+                mezclarConHistorico(tb);
                 aplicarYRenderizarDB();
               }
             }
           });
         });
+
       }
 
       window.guardarNube = async () => {
