@@ -426,7 +426,7 @@ function form(k,id,pre,blank,rq){
   if(r){if(blank)t.kc.forEach(x=>v[x]=r[x]);else v=Object.assign({},r)}
   const ls=t.lines?((r&&!blank)?DB.L.filter(l=>l.oc===r.no):(pre&&pre._l)||[]):[];
   S.ed={k,id:r?id:null,rq};
-  modal(`<h2>${r?'Editar':'Nuevo'} · ${E(t.n)}</h2><div class="fg">${t.c.map(c=>fld(c,v[c[0]],r&&t.kc.includes(c[0]))).join('')}</div>${t.lines?`<h3>Líneas de la orden</h3><div id="ls">${(ls.length?ls:[{}]).map(l=>lr(l,v.p)).join('')}</div><button class="b" data-a="addl">+ Agregar línea</button> <b id="tot"></b>`:''}<div class="ac"><button class="b pri" data-a="ok">Guardar</button><button class="b" data-a="okn">Guardar y nuevo</button><button class="b" data-a="clr">Limpiar</button><button class="b" data-a="x">Cancelar</button><span id="fm"></span></div>`);
+  modal(`<h2>${r?'Editar':'Nuevo'} · ${E(t.n)}</h2><div class="fg">${t.c.map(c=>fld(c,v[c[0]],r&&t.kc.includes(c[0])&&k!=='OC'&&k!=='R')).join('')}</div>${t.lines?`<h3>Líneas de la orden</h3><div id="ls">${(ls.length?ls:[{}]).map(l=>lr(l,v.p)).join('')}</div><button class="b" data-a="addl">+ Agregar línea</button> <b id="tot"></b>`:''}<div class="ac"><button class="b pri" data-a="ok">Guardar</button><button class="b" data-a="okn">Guardar y nuevo</button><button class="b" data-a="clr">Limpiar</button><button class="b" data-a="x">Cancelar</button><span id="fm"></span></div>`);
   updTot();
     if(k==='R'){
     const el=$('f_mat');
@@ -446,7 +446,7 @@ function form(k,id,pre,blank,rq){
  }
 function sv(again){const{k,id}=S.ed,t=T[k],o={};t.c.forEach(([kk,y])=>{const v=$('f_'+kk).value.trim();o[kk]=y==='m'||y==='n'?(v===''?'':+v):y==='i'?+v:v});
 const miss=t.rq.filter(x=>o[x]===''||o[x]==null);if(miss.length)return msg('Complete: '+miss.map(x=>lb(t.c.find(c=>c[0]===x)[1])).join(', '));
-if(id==null&&DB[k].some(r=>key(k,r)===key(k,o)))return msg('Ya existe un registro con ese identificador.');
+if((id==null||id!==key(k,o))&&DB[k].some(r=>key(k,r)===key(k,o)))return msg('Ya existe un registro con ese identificador.');
 let ls;if(t.lines){ls=rlines(o.no);if(!ls.length)return msg('Agregue al menos una línea con descripción y cantidad.');if(ls.some(l=>!(l.pu>0)))return msg('Escriba el valor unitario de cada línea.')}
 if(k==='G'){const x=cx().fx[o.fac],pr=id!=null?nn(DB.G.find(r=>r.id===id).v):0;if(!x)return msg('Elija una factura.');if(!(o.v>0)||o.v>x.saldo+pr+.5)return msg('El valor debe ser mayor que cero y no superar el saldo ('+f(x.saldo+pr)+').')}
 if(k==='F'&&!(nn(o.sub)+nn(o.iva)-nn(o.ret)>0))return msg('El total debe ser mayor que cero.');
@@ -480,7 +480,16 @@ if(k==='F' && o.oc && o.est!=='Anulada'){
   });
   if(act)toast(`Se actualizaron ${act} precio(s) en Artículos y Comparativo`);
 }
-                   
+if (id != null && id !== key(k, o)) {
+  if (k === 'OC') {
+    DB.L.forEach(l => { if (l.oc === id) l.oc = o.no; });
+    DB.F.forEach(f => { if (f.oc === id) f.oc = o.no; });
+    DB.R.forEach(r => { if (r.oc === id) r.oc = o.no; });
+  }
+  if (k === 'R') {
+    DB.OC.forEach(oc => { if (oc.rq === id) oc.rq = o.id; });
+  }
+}                   
 fill(k,o);if(id!=null)Object.assign(DB[k].find(r=>key(k,r)===id),o);else DB[k].push(o);
 if(t.lines){DB.L=DB.L.filter(l=>l.oc!==o.no).concat(ls.map(l=>(fill('L',l),l)));if(S.ed.rq)o.rq=S.ed.rq;else if(id!=null){const prev=DB.OC.find(x=>x.no===id);if(prev&&prev.rq)o.rq=prev.rq}const r=o.rq&&DB.R.find(x=>x.id===o.rq);if(r){r.est='Comprada';r.oc=o.no}}
 persist();closeM();toast('Registro guardado.');again?form(k):go()}
