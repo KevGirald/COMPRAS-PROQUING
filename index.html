@@ -325,7 +325,7 @@ function vis(k,c){const t=T[k];return DB[k].filter(r=>{const q=t.pj&&t.pj(r,c);r
 function list(k){
 if (k === 'A' && Array.isArray(DB.A)) DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
 const t=T[k],c=cx(),rows=vis(k,c),all=DB[k],sel=S.sel[k]||(S.sel[k]=new Set()),nc=t.c.length,xs=t.x||[],ty=[...t.c.map(x=>x[2]),...xs.map(x=>x[2])],hd=[...t.c.map(x=>lb(x[1])),...xs.map(x=>x[0])],gv=(r,i)=>i<nc?r[t.c[i][0]]:xs[i-nc][1](r,c);
-const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}</td></tr>`}).join('');
+const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="ant" data-id="${E(id)}">💸 Anticipo</button><button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}
 const ft=ty.map((y,i)=>y==='m'?`<td class="n"><b>${f(rows.reduce((s,r)=>s+nn(gv(r,i)),0))}</b></td>`:'<td></td>').join('');
 return`<h2>${E(t.n)} <small>(${rows.length}${rows.length!==all.length?' de '+all.length:''})</small></h2><div class="ft"><button class="b pri" data-a="nuevo" data-k="${k}">+ Nuevo</button>${sel.size?`<button class="b dg" data-a="del" data-k="${k}" title="Eliminar seleccionados">🗑 (${sel.size})</button>`:''}</div>${rows.length?`<div class="w"><table><thead><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th>Acciones</th></tr></thead><tbody>${body}</tbody><tfoot>${ft}</tfoot></table></div>`:'<p class="em">Sin registros aún. Haz clic en "+ Nuevo".</p>'}`;
 (rows.length?`<div class="w"><table><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th></th></tr>${body}<tfoot><tr><td></td>${ft}<td></td></tr></tfoot></table></div>`:'<div class="em">Sin registros. Use «+ Nuevo» o suba un archivo.</div>')}
@@ -544,7 +544,7 @@ delsel:d=>{const ids=[...(S.sel[d.k]||[])];if(!ids.length)return toast('Marque r
 ask(`¿Eliminar ${okI.length} registro(s)?`+(bl?` ${bl} se conservarán porque tienen registros asociados.`:''),()=>{rm(d.k,okI);S.sel[d.k]=new Set();persist();go();toast('Registros eliminados.')})},
 vac:d=>{if(!DB[d.k].length)return toast('La tabla ya está vacía.');ask(`Se eliminarán TODOS los registros de ${T[d.k].n} (${DB[d.k].length}). No se puede deshacer.`,()=>{DB[d.k]=[];if(d.k==='OC')DB.L=[];S.sel[d.k]=new Set();persist();go();toast('Tabla vaciada.')},'Vaciar tabla')},
 borrar:()=>ask('⚠️ ZONA DE RIESGO: Se borrarán TODOS los datos de la aplicación (local y nube) de forma permanente. Descargue antes su Excel si desea conservarlos.',async()=>{DB=blank();S.log=[];localStorage.setItem('cobra3',JSON.stringify(DB));if(window.borrarNube)await window.borrarNube();else if(window.guardarNube)await window.guardarNube();go();toast('Todos los datos fueron borrados permanentemente')}),
-pdf:d=>pdfOC([d.id]),firmas:d=>abrirModalFirmasOC(d.id),pdfsel:()=>{const ids=[...(S.sel.OC||[])];if(!ids.length)return toast('Marque las órdenes con la casilla.');pdfOC(ids)},
+ant:d=>registrarAnticipoOC(d.id),pdf:d=>pdfOC([d.id]),firmas:d=>abrirModalFirmasOC(d.id),pdfsel:()=>{const ids=[...(S.sel.OC||[])];if(!ids.length)return toast('Marque las órdenes con la casilla.');pdfOC(ids)},
 rq2oc:d=>{const r=DB.R.find(x=>x.id===d.id),items=(r.mat||'').split('|').map(s=>s.trim()).filter(Boolean).map(txt=>{const mCant=txt.match(/^(.*?)\s*(?:·|\()\s*Cant:\s*([^)]+)\)?$/i),base=mCant?mCant[1].trim():txt,cant=mCant?nn(mCant[2]):1,mc=base.match(/^(MAT-\d+)\s*·\s*(.+)$/i),a=mc?DB.A.find(z=>z.cod===mc[1].toUpperCase()):DB.A.find(z=>norm(z.des)===norm(base));return{cod:a?a.cod:'',des:a?a.des:(mc?mc[2].trim():base),und:a?a.und:'UND',cant:cant||1,pu:a?nn(a.pu):0,iva:a?(a.iva??.19):.19}});form('OC',null,{p:r.p,rq:r.id,sol:r.sol,_l:items.length?items:[{des:r.mat,und:'UND',cant:1,pu:0,iva:.19}]},false,r.id)},
 xall:()=>xls(wbook(),'Compras_Obra_completo_'+today()+'.xlsx'),xemp:()=>xls(wbook(true),'Compras_Obra_Plantilla_vacia.xlsx'),xt:d=>xls(wbook(false,d.k),T[d.k].s+'_'+today()+'.xlsx'),xrep,prep};
 document.addEventListener('click',e=>{if(e.target.id==='md')return closeM();const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset,b)});
@@ -4645,175 +4645,6 @@ if (mainEl) {
 
   setInterval(ocultarSelectorProyectoSuperior, 400);
   
-    // --- GESTIÓN DE ANTICIPOS EN ÓRDENES DE COMPRA Y FACTURAS ---
-  window.registrarAnticipoOC = function(ocNo) {
-    const o = (DB.OC || []).find(x => x.no === ocNo);
-    if (!o) return toast('Orden de Compra no encontrada');
-    const c = cx();
-    const totOC = c.ot[ocNo]?.t || 0;
-    if (totOC <= 0) return toast('Esta OC aún no tiene líneas con valor.');
-
-    const pv = (DB.V || []).find(v => v.id === o.pv) || { nom: o.pv };
-    const antPrevios = (DB.F || []).filter(f => f.oc === ocNo && /^ANT-/i.test(f.id))
-      .reduce((s, f) => s + nn(f.sub) + nn(f.iva) - nn(f.ret), 0);
-    const saldoDisp = Math.max(0, totOC - antPrevios);
-
-    modal(`<h2>💸 Registrar Anticipo · ${E(ocNo)}</h2>
-      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px">
-        <div><strong>Proveedor:</strong> ${E(pv.nom || o.pv)}</div>
-        <div><strong>Total Orden de Compra:</strong> ${f(totOC)}</div>
-        <div><strong>Anticipos ya registrados:</strong> ${f(antPrevios)}</div>
-        <div style="color:#0f766e"><strong>Saldo disponible de OC:</strong> ${f(saldoDisp)}</div>
-      </div>
-      <div class="fg">
-        <div class="fl">Porcentaje Anticipo (%)<input id="ant-pct" type="number" min="1" max="100" value="50"></div>
-        <div class="fl">Valor Anticipo (COP) *<input id="ant-val" type="number" min="1" value="${Math.round(saldoDisp * 0.5)}"></div>
-        <div class="fl">Fecha del Anticipo<input id="ant-f" type="date" value="${today()}"></div>
-        <div class="fl">Soporte / Cotización Ref.<input id="ant-ref" value="${E(o.cot ? 'Anticipo Cot. ' + o.cot : 'Anticipo ' + ocNo)}"></div>
-      </div>
-      <div class="ac" style="margin-top:14px">
-        <button type="button" class="b pri" id="ant-save">✅ Crear Anticipo y pasar a Pago</button>
-        <button type="button" class="b dg" data-a="x">✕</button>
-      </div>`);
-
-    $('ant-pct').oninput = e => {
-      const pct = Math.min(100, Math.max(0, nn(e.target.value)));
-      $('ant-val').value = Math.round(saldoDisp * (pct / 100));
-    };
-    $('ant-val').oninput = e => {
-      const val = nn(e.target.value);
-      if (saldoDisp > 0) $('ant-pct').value = Math.round((val / saldoDisp) * 100);
-    };
-
-    $('ant-save').onclick = () => {
-      const val = nn($('ant-val').value);
-      if (val <= 0) return toast('Ingrese un valor de anticipo mayor a 0.');
-      if (val > saldoDisp + 1) return toast('El anticipo no puede superar el saldo de la OC (' + f(saldoDisp) + ').');
-
-      const maxAnt = (DB.F || []).reduce((m, x) => {
-        const match = String(x.id || '').match(/^ANT-(\d+)$/i);
-        return match ? Math.max(m, parseInt(match[1], 10)) : m;
-      }, 0);
-      const idAnt = 'ANT-' + String(maxAnt + 1).padStart(4, '0');
-
-      DB.F.push({
-        id: idAnt,
-        no: $('ant-ref').value.trim() || idAnt,
-        f: $('ant-f').value || today(),
-        oc: ocNo,
-        ven: $('ant-f').value || today(),
-        sub: val,
-        iva: 0,
-        ret: 0
-      });
-
-      persist();
-      closeM();
-      S.tab = 'Pagos';
-      go();
-      setTimeout(() => {
-        form('G', null, { fac: idAnt, v: val, obs: 'Desembolso anticipo ' + ocNo });
-        toast(`✓ Anticipo ${idAnt} creado. Registra aquí el pago.`);
-      }, 80);
-      };
-    };
-  })();
-</script>
-<script>
-window.cargarArticulosObra2026 = function() {
-  if (!window.DB || !Array.isArray(DB.A) || typeof window.persist !== 'function') {
-    return setTimeout(window.cargarArticulosObra2026, 800);
-  }
-  if (localStorage.getItem('lote_articulos_obra_2026_cargado') === '1') return;
-
-  const nuevosArticulos = [
-    { des: 'ALAMBRE DE AMARRE', tipo: 'Materiales', und: 'KG' },
-    { des: 'ANTISOL PIMPINA DE 55 GALONES', tipo: 'Materiales', und: 'UND' },
-    { des: 'ARENA', tipo: 'Materiales', und: 'M3' },
-    { des: 'BALDE PARA MEZCLA DE CONCRETO', tipo: 'Equipos', und: 'UND' },
-    { des: 'BARRA', tipo: 'Equipos', und: 'UND' },
-    { des: 'BASTIDORES 2,5"', tipo: 'Materiales', und: 'UND' },
-    { des: 'BASTIDORES X3M', tipo: 'Materiales', und: 'UND' },
-    { des: 'BOTIQUIN DE PRIMEROS AUXILIOS', tipo: 'Materiales', und: 'UND' },
-    { des: 'BROCAL CON TAPA PARA CAMARA TIPO B', tipo: 'Materiales', und: 'UND' },
-    { des: 'BUGUI', tipo: 'Equipos', und: 'UND' },
-    { des: 'CABLE ENCAUCHETADO 10X3', tipo: 'Materiales', und: 'ML' },
-    { des: 'CAMILLAS DE EMERGENCIA CON INMOVILIZADOR DE CUELLO', tipo: 'Equipos', und: 'UND' },
-    { des: 'CARTERAS (10 CM) CEPILLADAS POR UNA CARA', tipo: 'Materiales', und: 'UND' },
-    { des: 'CEMENTO', tipo: 'Materiales', und: 'BULTO' },
-    { des: 'CINCEL', tipo: 'Equipos', und: 'UND' },
-    { des: 'CLAVIJA PARA TOMA 110', tipo: 'Materiales', und: 'UND' },
-    { des: 'CODAL 6X8', tipo: 'Materiales', und: 'UND' },
-    { des: 'CONCRETO MR-42', tipo: 'Materiales', und: 'M3' },
-    { des: 'CUARTONES', tipo: 'Materiales', und: 'UND' },
-    { des: 'DISCO DE CORTE DE 9" PARA TRONZADORA', tipo: 'Materiales', und: 'UND' },
-    { des: 'DISCO DE CORTE PARA CONCRETO (PARA CORTADORA AMARILLA)', tipo: 'Materiales', und: 'UND' },
-    { des: 'ESCOBILLONES', tipo: 'Materiales', und: 'UND' },
-    { des: 'ESTOPAS', tipo: 'Materiales', und: 'KG' },
-    { des: 'EXTENCION PARA 110 V', tipo: 'Equipos', und: 'UND' },
-    { des: 'EXTINTORES MULTIPROPOSITOS', tipo: 'Equipos', und: 'UND' },
-    { des: 'FORMALETA PARA VIA DE 3 METROS x 20cms', tipo: 'Equipos', und: 'UND' },
-    { des: 'GRASA PARA VARILLA DE 1" LISA', tipo: 'Materiales', und: 'KG' },
-    { des: 'GRAVA', tipo: 'Materiales', und: 'M3' },
-    { des: 'LAMINAS DE ICOPOR DE 1CM', tipo: 'Materiales', und: 'UND' },
-    { des: 'LOSA DE CAMARA TIPO B CON TAPA', tipo: 'Materiales', und: 'UND' },
-    { des: 'MADONA', tipo: 'Equipos', und: 'UND' },
-    { des: 'MARTILLO', tipo: 'Equipos', und: 'UND' },
-    { des: 'PALA', tipo: 'Equipos', und: 'UND' },
-    { des: 'PALUSTRE', tipo: 'Equipos', und: 'UND' },
-    { des: 'PANELA PARA SUMIDERO', tipo: 'Materiales', und: 'UND' },
-    { des: 'PICAS', tipo: 'Equipos', und: 'UND' },
-    { des: 'PORRA DE 4"', tipo: 'Equipos', und: 'UND' },
-    { des: 'PUNTILLA DE 2"', tipo: 'Materiales', und: 'CAJA' },
-    { des: 'PUNTILLA DE 2 1/2"', tipo: 'Materiales', und: 'CAJA' },
-    { des: 'PUNTILLA DE 3"', tipo: 'Materiales', und: 'CAJA' },
-    { des: 'PUNTILLA DE 4"', tipo: 'Materiales', und: 'CAJA' },
-    { des: 'RASTRILLO', tipo: 'Equipos', und: 'UND' },
-    { des: 'REJILLA PARA SUMIDERO', tipo: 'Materiales', und: 'UND' },
-    { des: 'ROLLO DE TUBO PF 1/2"', tipo: 'Materiales', und: 'ROLLO' },
-    { des: 'SELLASTIL SOPORTE 3/8"', tipo: 'Materiales', und: 'UND' },
-    { des: 'SOLDADURA 6011', tipo: 'Materiales', und: 'KG' },
-    { des: 'SOLDADURA 6013', tipo: 'Materiales', und: 'KG' },
-    { des: 'TABLA CEPILLADA POR UN LADO DE 3MTS*20CMS', tipo: 'Materiales', und: 'UND' },
-    { des: 'TABLAS CEPILLADAS POR UNA CARA', tipo: 'Materiales', und: 'UND' },
-    { des: 'TABLAS X3M', tipo: 'Materiales', und: 'UND' },
-    { des: 'TOMA PARA CLAVIJA', tipo: 'Materiales', und: 'UND' },
-    { des: 'TOMA PARA EXTENCION 110', tipo: 'Materiales', und: 'UND' },
-    { des: 'TUBO DE 2" PARA CABLEADO ELECTRICO SUBTERRANEO', tipo: 'Materiales', und: 'UND' },
-    { des: 'TUBO DE 4" PARA CABLEADO ELECTRICO SUBTERRANEO', tipo: 'Materiales', und: 'UND' },
-    { des: 'UNIONES DE REPARACION 1/2" TUBO PF', tipo: 'Materiales', und: 'UND' },
-    { des: 'VARILLA CORRUGADA DE 1/2"X6M', tipo: 'Materiales', und: 'UND' },
-    { des: 'VARILLA CORRUGADA DE 1/4"X6M', tipo: 'Materiales', und: 'UND' },
-    { des: 'VARILLA CORRUGADA DE 3/8"X6M', tipo: 'Materiales', und: 'UND' },
-    { des: 'VARILLA LISA DE 1"X6M', tipo: 'Materiales', und: 'UND' },
-    { des: 'VULKEM', tipo: 'Materiales', und: 'UND' }
-  ];
-
-  const normTxt = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  let agregados = 0;
-
-  nuevosArticulos.forEach(item => {
-    const yaExiste = DB.A.some(a => normTxt(a.des) === normTxt(item.des));
-    if (!yaExiste) {
-      DB.A.push({
-        cod: typeof nid === 'function' ? nid('A') : ('MAT-' + String(DB.A.length + 1).padStart(4, '0')),
-        pv: '',
-        des: item.des,
-        tipo: item.tipo,
-        und: item.und,
-        pu: 0,
-        iva: 0.19,
-        st: 'ACTIVO'
-      });
-      agregados++;
-    }
-  });
-       if (agregados > 0) {
-      persist();
-      if (typeof window.go === 'function') window.go();
-    }
-  };
-  setTimeout(window.cargarArticulosObra2026, 2500);
 // --- MÓDULO DE ANTICIPOS SOBRE ÓRDENES DE COMPRA Y FACTURAS ---
 window.registrarAnticipoOC = function(ocNo) {
   const o = (DB.OC || []).find(x => x.no === ocNo);
