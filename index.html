@@ -1588,26 +1588,79 @@ form = function(k, id, pre, blank, rq) {
             selUnd.appendChild(op);
           });
 
-          const filtrarDropdown = () => {
-            const q = inpBusc.value.trim().toLowerCase();
-            if (!q) { dropList.hidden = true; return; }
-            const coincidencias = (DB.A || []).filter(a =>
-              String(a.des || '').toLowerCase().includes(q) ||
-              String(a.cod || '').toLowerCase().includes(q)
-            ).slice(0, 12);
+                    // Buscador inteligente: detecta coincidencias exactas y posibles similares por palabras/medidas
+          const buscarSimilares = (texto) => {
+            const stop = new Set(['DE', 'LA', 'EL', 'LOS', 'LAS', 'PARA', 'CON', 'POR', 'EN', 'UN', 'UNA', 'Y', 'X']);
+            const tokens = texto.toUpperCase()
+              .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+              .split(/[^A-Z0-9/."]+/)
+              .filter(t => (t.length >= 3 || /\d/.test(t)) && !stop.has(t));
 
-            if (!coincidencias.length) {
-              dropList.innerHTML = `<div class="req-drop-empty">No encontrado en catálogo</div>`;
-              dropList.hidden = false;
-              return;
+            const exactos = [];
+            const parecidos = [];
+
+            (DB.A || []).forEach(a => {
+              const codUp = String(a.cod || '').toUpperCase();
+              const desUp = String(a.des || '').toUpperCase();
+              const qUp = texto.toUpperCase();
+
+              if (desUp.includes(qUp) || codUp.includes(qUp)) {
+                exactos.push(a);
+              } else if (tokens.length > 0) {
+                const desNorm = desUp.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                const hits = tokens.filter(tk => desNorm.includes(tk)).length;
+                if (hits >= Math.min(2, tokens.length) || (tokens.length === 1 && hits === 1)) {
+                  parecidos.push({ art: a, hits });
+                }
+              }
+            });
+
+            parecidos.sort((a, b) => b.hits - a.hits);
+            return {
+              exactos: exactos.slice(0, 10),
+              parecidos: parecidos.slice(0, 5).map(x => x.art)
+            };
+          };
+
+          const filtrarDropdown = () => {
+            const raw = inpBusc.value.trim();
+            if (!raw) { dropList.hidden = true; return; }
+
+            const { exactos, parecidos } = buscarSimilares(raw);
+            let html = '';
+
+            if (exactos.length) {
+              html += exactos.map(a => `
+                <div class="req-drop-item" data-val="${E(a.cod + ' · ' + a.des)}" data-und="${E((a.und || 'UND').toUpperCase())}">
+                  <span class="req-drop-txt"><strong>${E(a.cod)}</strong> · ${E(a.des)}</span>
+                  <span class="req-drop-und">${E(a.und || 'UND')}</span>
+                </div>
+              `).join('');
             }
 
-            dropList.innerHTML = coincidencias.map(a => `
-              <div class="req-drop-item" data-val="${E(a.cod + ' · ' + a.des)}" data-und="${E((a.und || 'UND').toUpperCase())}">
-                <span class="req-drop-txt"><strong>${E(a.cod)}</strong> · ${E(a.des)}</span>
-                <span class="req-drop-und">${E(a.und || 'UND')}</span>
-              </div>
-            `).join('');
+            if (parecidos.length) {
+              html += `<div style="padding:5px 10px;background:#fef3c7;color:#92400e;font-size:11px;font-weight:700;border-top:1px solid #fde68a">⚠️ Posibles artículos similares ya creados:</div>`;
+              html += parecidos.map(a => `
+                <div class="req-drop-item" style="background:#fffbeb" data-val="${E(a.cod + ' · ' + a.des)}" data-und="${E((a.und || 'UND').toUpperCase())}">
+                  <span class="req-drop-txt"><strong>${E(a.cod)}</strong> · ${E(a.des)}</span>
+                  <span class="req-drop-und">${E(a.und || 'UND')}</span>
+                </div>
+              `).join('');
+            }
+
+            // Opción para crear nuevo si no hay coincidencia exacta con el nombre completo
+            const yaExisteExacto = (DB.A || []).some(a =>
+              norm(a.des) === norm(raw) || norm(a.cod + a.des) === norm(raw)
+            );
+            if (raw.length >= 3 && !yaExisteExacto) {
+              html += `
+                <div class="req-drop-item req-drop-create" data-crear="${E(raw)}" style="background:#eff6ff;color:#1d4ed8;font-weight:700;border-top:1px solid #bfdbfe">
+                  <span>➕ Crear nuevo en catálogo: "${E(raw.toUpperCase())}"</span>
+                  <span class="req-drop-und" style="background:#dbeafe;color:#1e40af">${E(selUnd.value || 'UND')}</span>
+                </div>`;
+            }
+
+            dropList.innerHTML = html || `<div class="req-drop-empty">Escribe al menos 3 letras para crear uno nuevo</div>`;
             dropList.hidden = false;
           };
 
@@ -1617,12 +1670,58 @@ form = function(k, id, pre, blank, rq) {
           });
 
           const elegirOpcion = (e) => {
+            const btnCrear = e.target.closest('.req-drop-create');
+            if (btnCrear) {
+              e.preventDefault();
+              e.stopPropagation();
+              const nombreNuevo = btnCrear.dataset.crear.trim().toUpperCase();
+
+              // 1. Verificar duplicado exacto normalizado
+              const dupExacto = (DB.A || []).find(a => norm(a.des) === norm(nombreNuevo));
+              if (dupExacto) {
+                inpBusc.value = `${dupExacto.cod} · ${dupExacto.des}`;
+                selUnd.value = (dupExacto.und || 'UND').toUpperCase();
+                dropList.hidden = true;
+                sincronizarTodo();
+                return toast(`⚠️ Ya existía (${dupExacto.cod}), se seleccionó el existente.`);
+              }
+
+              // 2. Alertar si existen artículos similares antes de crear
+              const { exactos, parecidos } = buscarSimilares(nombreNuevo);
+              const candidatos = [...exactos, ...parecidos].slice(0, 4);
+              if (candidatos.length) {
+                const listaSim = candidatos.map(a => `• ${a.cod} · ${a.des} (${a.und || 'UND'})`).join('\n');
+                const okCrear = confirm(`⚠️ Se encontraron artículos parecidos en el catálogo:\n\n${listaSim}\n\n¿Confirmas que "${nombreNuevo}" es un material diferente y deseas crearlo?`);
+                if (!okCrear) return;
+              }
+
+              // 3. Crear artículo oficial en DB.A y sincronizar
+              const undElegida = (selUnd.value || 'UND').toUpperCase();
+              const nuevoArt = {
+                cod: nid('A'),
+                pv: '',
+                des: nombreNuevo,
+                tipo: 'Materiales',
+                und: undElegida,
+                pu: 0,
+                iva: 0.19,
+                st: 'ACTIVO'
+              };
+              DB.A.push(nuevoArt);
+              persist();
+
+              inpBusc.value = `${nuevoArt.cod} · ${nuevoArt.des}`;
+              dropList.hidden = true;
+              sincronizarTodo();
+              toast(`✓ Material creado y agregado: ${nuevoArt.cod}`);
+              return;
+            }
+
             const item = e.target.closest('.req-drop-item');
-            if (!item) return;
+            if (!item || !item.dataset.val) return;
             e.preventDefault();
             e.stopPropagation();
             inpBusc.value = item.dataset.val;
-            // Autocompletar unidad del catálogo si existe en la lista
             const uCat = item.dataset.und || 'UND';
             if (!Array.from(selUnd.options).some(o => o.value === uCat)) {
               const opExtra = document.createElement('option');
