@@ -278,7 +278,7 @@ C:{n:'Caja menor',s:'CajaMenor',id:'id',pf:'CM-',pd:4,kc:['id'],rq:['id','con'],
 R:{n:'Requisiciones',s:'Requisiciones',id:'id',pf:'RQ-',pd:4,kc:['id'],rq:['id','p','sol','mat'],pj:r=>r.p,c:[['id','NO.','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['sol','SOLICITANTE','t'],['rq','FECHA REQUERIDA','d'],['pri','PRIORIDAD','s',['Normal','Alta','Urgente']],['est','ESTADO','e',['Pendiente','Aprobada','Rechazada','Comprada']],['mat','MATERIALES (DESCRIPCIÓN Y CANTIDAD)','t'],['obs','OBSERVACIONES','t']]},
 K:{n:'Contratos',s:'ContratosMO',id:'id',pf:'CT-',pd:4,kc:['id'],rq:['id','p','con','obj'],pj:r=>r.p,c:[['id','NO.','t'],['f','FECHA','d'],['p','ID PROYECTO','r','P'],['con','CONTRATISTA','t'],['doc','CÉDULA / NIT','t'],['obj','OBJETO','t'],['v','VALOR','m'],['ini','INICIO','d'],['fin','FIN','d'],['fp','FORMA DE PAGO','s',['Por actas de avance','Quincenal','Mensual','Contra entrega']],['an','ANTICIPO %','n'],['est','ESTADO','e',['Vigente','Suspendido','Terminado','Anulado']]]},ADM:{n:'Gastos Internos',s:'GastosInternos',id:'id',pf:'GI-',pd:4,kc:['id'],rq:['id','f','cat','des','sub'],c:[['id','CONSECUTIVO','t'],['f','FECHA','d'],['cat','CATEGORÍA','s',['Equipos Tecnológicos','Atenciones / Detalles Socios','Eventos Corporativos','Papelería y Oficina','Aseo y Cafetería','Otros']],['pv','ID PROVEEDOR','r','V'],['des','DESCRIPCIÓN DEL GASTO','t'],['ben','SOCIO / COLABORADOR','t'],['sop','NO. FACTURA / SOPORTE','t'],['sub','SUBTOTAL','m'],['iva','IVA','m'],['fp','FORMA DE PAGO','s',FP],['est','ESTADO','e',['Pagado','Pendiente','Reembolso']]],x:[['Proveedor',(r,c)=>c.vn[r.pv]||'','t'],['Total gasto',r=>nn(r.sub)+nn(r.iva),'m']]}};
 const KS=Object.keys(T),SM={};KS.forEach(k=>SM[norm(T[k].s)]=k);SM.PRESUPUESTO='B';SM.ARTICULOS='A';
-const TABS=[['Resumen'],['Presupuesto','B'],['Órdenes','OC'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Proveedores','V'],['Artículos','A'],['Proyectos','P'],['Requisiciones','R'],['Contratos','K'],['Gastos Internos','ADM'],['Archivos']];
+const TABS=[['Resumen'],['Proyectos','P'],['Presupuesto','B'],['Contratos','K'],['Requisiciones','R'],['Órdenes','OC'],['Artículos','A'],['Proveedores','V'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Gastos Internos','ADM'],['Archivos']];
 const blank=()=>{const d={cfg:{emp:'PROQUING SAS',nit:'901147490-6',dir:'CRA 2B OESTE 7-56, Cali',tel:'323 2803289',um:.9}};KS.forEach(k=>d[k]=[]);return d};
 let DB=blank();try{const s=localStorage.getItem('cobra3');if(s)DB=Object.assign(blank(),JSON.parse(s))}catch(e){}
 DB.cfg=Object.assign(blank().cfg,DB.cfg);if(DB.cfg.emp==='UNIVERSO DEL SAZON')Object.assign(DB.cfg,{emp:'PROQUING SAS',nit:DB.cfg.nit||'901147490-6',dir:DB.cfg.dir||'CRA 2B OESTE 7-56, Cali',tel:DB.cfg.tel||'323 2803289'});
@@ -5355,6 +5355,46 @@ font-weight: 700 !important;
     max-width: 155px;
     overflow: hidden;
     text-overflow: ellipsis;
+  } 
+  /* Tarjetas KPI estilo boceto: ícono circular a la derecha, sin borde izquierdo grueso */
+  body:not(.dark-mode) .k,
+  body:not(.dark-mode) .k.hero {
+    border: 1px solid #e2e8f0 !important;
+    border-left: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 16px 18px !important;
+    display: flex !important;
+    flex-direction: row-reverse !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    gap: 12px !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+  }
+  body:not(.dark-mode) .k > div {
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+  body:not(.dark-mode) .k .ico {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    flex-shrink: 0 !important;
+  }
+  body:not(.dark-mode) .k b,
+  body:not(.dark-mode) .k.hero b {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    margin-top: 4px !important;
+    display: block !important;
+  }
+
+  /* Asegurar que el botón de engranaje (Modo Oscuro) y Salir siempre sean visibles */
+  #btn-logout, #btn-theme, #btn-cfg, header button[title*="oscuro"], header button[title*="Config"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
   }  
 </style>
 <script>
@@ -5459,6 +5499,25 @@ font-weight: 700 !important;
       qInp.placeholder = 'Buscar orden, factura o proveedor… (Ctrl + K)';
     }
   };
+    // Asegurar botón de Modo Oscuro / Claro siempre visible a la derecha de la barra superior
+    const barTop = document.querySelector('header .bar');
+    if (barTop && !document.getElementById('saas-theme-btn')) {
+      const btnDark = document.createElement('button');
+      btnDark.id = 'saas-theme-btn';
+      btnDark.type = 'button';
+      btnDark.className = 'b ib';
+      btnDark.title = 'Cambiar Modo Claro / Oscuro';
+      btnDark.innerHTML = document.body.classList.contains('dark-mode') ? '☀️' : '🌙';
+      btnDark.onclick = () => {
+        document.body.classList.toggle('dark-mode');
+        const esDark = document.body.classList.contains('dark-mode');
+        btnDark.innerHTML = esDark ? '☀️' : '🌙';
+        localStorage.setItem('proquing_dark_mode', esDark ? '1' : '0');
+      };
+      const btnOut = document.getElementById('btn-logout');
+      if (btnOut) barTop.insertBefore(btnDark, btnOut);
+      else barTop.appendChild(btnDark);
+    }
 
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
