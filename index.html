@@ -3659,6 +3659,14 @@ onAuthStateChanged(auth, (user) => {
           }
           ordenarCat();
           try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+            const huellaActual = JSON.stringify({
+            P: window.DB.P, B: window.DB.B, R: window.DB.R, COT: window.DB.COT,
+            OC: window.DB.OC, L: window.DB.L, F: window.DB.F, G: window.DB.G,
+            C: window.DB.C, K: window.DB.K, ADM: window.DB.ADM, cfg: window.DB.cfg
+          });
+          if (huellaActual === window._ultimaHuellaDB) return;
+          window._ultimaHuellaDB = huellaActual;
+
           const mdEl = document.getElementById('md');
           const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
           if (!hayModalAbierto) {
@@ -3668,7 +3676,7 @@ onAuthStateChanged(auth, (user) => {
               if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
             }
           }
-          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong>`;
+          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)} · ${empActiva.nombre}</span>`;
         };
 
         let datosBaseCache = {};
@@ -5300,6 +5308,11 @@ setInterval(() => {
     header .bar { flex-wrap: wrap !important; }
     main#m { padding: 14px !important; }
   }
+  /* Evitar parpadeo de botones Exportar y Subir en Resumen */
+  body.tab-resumen header #ex,
+  body.tab-resumen header #ico-u { display: none !important; }
+  /* Eliminar transiciones bruscas de layout al redibujar tablas */
+  main#m, header, nav#nav, .k, .w { transition: none !important; }  
 </style>
 <script>
 (() => {
@@ -5353,27 +5366,24 @@ setInterval(() => {
       });
     }
 
-        // 3. Ordenar barra superior exactamente igual al boceto
-    const hb = document.querySelector('header .hb');
+    // 3. Mostrar Avatar KG + Nombre + Rol a la derecha de la barra superior
     const bar = document.querySelector('header .bar');
-    const btnMenu = Array.from(document.querySelectorAll('header button')).find(b => b.textContent.includes('☰'));
-    if (hb && btnMenu && btnMenu.parentElement !== hb) {
-      hb.insertBefore(btnMenu, hb.firstChild);
-    }
-
-    // Quitar botón luna duplicado si ya existe la tuerca de configuración
-    const lunaDup = document.getElementById('saas-theme-btn');
-    if (lunaDup) lunaDup.remove();
-
-    // Formatear usuario real (ignorando la hora "✓ 12:40") + Rol a la derecha
     const svEl = document.getElementById('sv');
-    const sesionGuardada = (() => { try { return JSON.parse(localStorage.getItem('proquing_sesion_activa') || '{}'); } catch(e) { return {}; } })();
-    const nombreReal = sesionGuardada.nombre || (svEl && !svEl.textContent.includes('✓') ? svEl.textContent.replace('👤', '').split('·')[0].trim() : '');
+    let nombreReal = '';
+    for (let i = 0; i < localStorage.length; i++) {
+      const val = localStorage.getItem(localStorage.key(i)) || '';
+      if (val.includes('"nombre"') && val.includes('"rol"')) {
+        try { const obj = JSON.parse(val); if (obj.nombre) { nombreReal = obj.nombre; break; } } catch (e) {}
+      }
+    }
+    if (!nombreReal && svEl && !svEl.textContent.includes('✓')) {
+      nombreReal = svEl.textContent.replace('👤', '').split('·')[0].trim();
+    }
     if (bar && nombreReal) {
       const palabras = nombreReal.split(/\s+/);
       const nombreCorto = palabras.length >= 3 ? `${palabras[0]} ${palabras[2]}` : palabras.join(' ');
       const iniciales = ((palabras[0]?.[0] || '') + (palabras[2]?.[0] || palabras[1]?.[0] || '')).toUpperCase() || 'KG';
-      const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Administrador';
+      const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Ingeniero / Residente';
 
       let pill = document.getElementById('saas-user-pill');
       if (!pill) {
@@ -5388,14 +5398,20 @@ setInterval(() => {
       else bar.appendChild(pill);
     }
 
-    // Mantener siempre visibles "+ Nueva Orden", "+ Nuevo Gasto", "Exportar" y "Subir" en Resumen
+    // 4. Encabezado de Resumen con botones fijos sin parpadeo (no destruye #ex ni #ico-u al refrescar Firebase)
     const main = document.getElementById('m');
+    const exEl = document.getElementById('ex');
+    const upEl = document.getElementById('ico-u');
+
     if (main && window.S && S.tab === 'Resumen') {
-      let hd = document.getElementById('saas-resumen-hd');
-      if (!hd) {
+      // Ocultar #ex y #ico-u en la barra superior sin sacarlos del header (evita que go() los borre)
+      if (exEl) exEl.style.display = 'none';
+      if (upEl) upEl.style.display = 'none';
+
+      if (!document.getElementById('saas-resumen-hd')) {
         const selPr = document.getElementById('pr');
         const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
-        hd = document.createElement('div');
+        const hd = document.createElement('div');
         hd.id = 'saas-resumen-hd';
         hd.className = 'saas-page-head';
         hd.innerHTML = `
@@ -5403,21 +5419,18 @@ setInterval(() => {
             <h2>Resumen Financiero y Compras</h2>
             <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
           </div>
-          <div class="saas-quick-actions" id="saas-qa-box">
+          <div class="saas-quick-actions">
             <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
             <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
+            <details class="mn"><summary class="b" style="background:#0284c7!important;color:#fff!important;border-color:#0284c7!important">↓ Exportar ▾</summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
+            <button type="button" class="b ib" data-a="pick" title="Subir archivo">↑</button>
           </div>`;
         main.insertBefore(hd, main.firstChild);
       }
-
-      // Asegurar que Exportar (#ex) y Subir (#ico-u) siempre estén dentro de #saas-qa-box
-      const qaBox = document.getElementById('saas-qa-box');
-      const exEl = document.getElementById('ex');
-      const upEl = document.getElementById('ico-u');
-      if (qaBox && exEl && exEl.parentElement !== qaBox) qaBox.appendChild(exEl);
-      if (qaBox && upEl && upEl.parentElement !== qaBox) qaBox.appendChild(upEl);
+    } else {
+      if (exEl) exEl.style.display = '';
+      if (upEl) upEl.style.display = '';
     }
-
     // 5. Mostrar buscador rápido con atajo Ctrl + K en la barra superior
     const sbx = document.getElementById('sbx');
     const qInp = document.getElementById('q');
@@ -5454,53 +5467,29 @@ setInterval(() => {
     }
   });
 
+  // Sincronizar clase de pestaña activa en <body> para reglas CSS instantáneas sin parpadeo
+  const sincronizarClaseTab = () => {
+    if (!window.S) return;
+    document.body.classList.toggle('tab-resumen', S.tab === 'Resumen');
+  };
+
   const _origGoSaas = window.go;
   window.go = function() {
+    sincronizarClaseTab();
     if (_origGoSaas) _origGoSaas.apply(this, arguments);
     aplicarEstructuraSaaS();
   };
-  aplicarEstructuraSaaS();
-  setInterval(aplicarEstructuraSaaS, 500);
-    // Conectar botón ☰ para abrir/cerrar menú lateral en PC y celular
-  document.addEventListener('click', (e) => {
-    const btnMenu = e.target.closest('#btn-menu, #tog-nav, .hb button, header button');
-    if (btnMenu && btnMenu.textContent.includes('☰')) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      document.body.classList.toggle('nav-collapsed');
-    }
-    // En pantallas pequeñas, cerrar menú automáticamente al tocar cualquier pestaña
-    if (window.innerWidth <= 860 && e.target.closest('nav#nav button')) {
-      document.body.classList.add('nav-collapsed');
-    }
-  }, true);
 
-  // --- EVITAR QUE EL BOTÓN "X" DEL BUSCADOR CONGELE EL LOGO DE CARGA EN CELULAR ---
-  const btnLimpiarBusc = document.getElementById('qx');
-  if (btnLimpiarBusc) {
-    btnLimpiarBusc.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const qInp = document.getElementById('q');
-      if (qInp) qInp.value = '';
-      if (window.S) S.q = '';
-      btnLimpiarBusc.hidden = true;
-      const qn = document.getElementById('qn');
-      if (qn) qn.textContent = '';
-      const sp = document.getElementById('app-splash');
-      if (sp) sp.style.display = 'none';
-      if (typeof window.go === 'function') window.go();
-    }, true);
+  // Ejecutar una sola vez al cargar el DOM (sin setInterval que cause repintados)
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      sincronizarClaseTab();
+      aplicarEstructuraSaaS();
+    });
+  } else {
+    sincronizarClaseTab();
+    aplicarEstructuraSaaS();
   }
-
-  // Seguro automático: nunca permitir que #app-splash quede bloqueando la pantalla
-  setInterval(() => {
-    const sp = document.getElementById('app-splash');
-    if (sp && sp.style.display !== 'none' && !sp.classList.contains('hide')) {
-      sp.classList.add('hide');
-      setTimeout(() => { sp.style.display = 'none'; }, 350);
-    }
-  }, 600);  
 })();
 </script>
 </body></html>
