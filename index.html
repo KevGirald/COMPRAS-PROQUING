@@ -5136,77 +5136,59 @@ setInterval(() => {
     color: #dc2626 !important;
   }
 
-  /* 3. ENCABEZADO EJECUTIVO DE RESUMEN Y ACCIONES RÁPIDAS */
-  body:not(.dark-mode) main#m {
-    padding: 20px 26px 50px !important;
-    max-width: 1440px !important;
-  }
-  .saas-page-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-  .saas-page-head h2 {
-    margin: 0 !important;
-    font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 22px !important;
-    font-weight: 800 !important;
-    letter-spacing: -0.3px;
-  }
-  .saas-page-head h2::before { display: none !important; }
-  .saas-page-head p {
-    margin: 2px 0 0 0;
-    font-size: 13px;
-    color: var(--saas-mut);
-  }
-  .saas-quick-actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
+      // 3. Ordenar barra superior en 1 sola fila: Proyecto | Fecha | Buscador | Empresa | Config | Avatar KG | Salir
+    const bar = document.querySelector('header .bar');
+    const svEl = document.getElementById('sv');
+    if (bar && svEl && svEl.textContent.trim()) {
+      // Quitar "· PROQUING S.A.S." del nombre para que sea corto y limpio
+      const txtUser = svEl.textContent.replace('👤', '').split('·')[0].trim();
+      const partes = txtUser.split(/\s+/);
+      const iniciales = ((partes[0]?.[0] || '') + (partes[1]?.[0] || partes[0]?.[1] || '')).toUpperCase() || 'KG';
+      const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Administrador';
 
-  /* 4. TARJETAS KPI EJECUTIVAS */
-  body:not(.dark-mode) .kpis {
-    display: grid !important;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
-    gap: 14px !important;
-    margin-bottom: 18px !important;
-  }
-  body:not(.dark-mode) .k {
-    background: #ffffff !important;
-    border: 1px solid var(--saas-line) !important;
-    border-left: 1px solid var(--saas-line) !important;
-    border-radius: 14px !important;
-    padding: 15px 18px !important;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
-    grid-column: span 1 !important;
-    grid-template-columns: 44px 1fr !important;
-  }
-  body:not(.dark-mode) .k .ico {
-    width: 44px !important;
-    height: 44px !important;
-    border-radius: 12px !important;
-    background: #e0f2fe !important;
-    color: #0284c7 !important;
-  }
-  body:not(.dark-mode) .k .ico[data-t="ok"] { background: #dcfce7 !important; color: #16a34a !important; }
-  body:not(.dark-mode) .k .ico[data-t="warn"] { background: #fef3c7 !important; color: #d97706 !important; }
-  body:not(.dark-mode) .k .ico[data-t="bad"] { background: #fee2e2 !important; color: #dc2626 !important; }
-  body:not(.dark-mode) .k span {
-    font-size: 12.5px !important;
-    font-weight: 600 !important;
-    color: #64748b !important;
-  }
-  body:not(.dark-mode) .k b {
-    font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 20px !important;
-    font-weight: 800 !important;
-    color: #0f172a !important;
-    letter-spacing: -0.4px;
-  }
+      let pill = document.getElementById('saas-user-pill');
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'saas-user-pill';
+        pill.className = 'saas-user-pill';
+      }
+      pill.innerHTML = `<div class="saas-avatar">${iniciales}</div><div class="saas-user-info"><strong>${txtUser}</strong><span>${rolTxt}</span></div>`;
+
+      // Reordenar los controles de la derecha en orden exacto
+      const btnLogout = document.getElementById('btn-logout');
+      if (btnLogout) {
+        bar.insertBefore(pill, btnLogout);
+      } else {
+        bar.appendChild(pill);
+      }
+    }
+
+    // 4. En Resumen, poner "+ Nueva Orden", "+ Nuevo Gasto" y "Exportar" en la cabecera del contenido (como el boceto)
+    const main = document.getElementById('m');
+    if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
+      const selPr = document.getElementById('pr');
+      const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
+      const hd = document.createElement('div');
+      hd.id = 'saas-resumen-hd';
+      hd.className = 'saas-page-head';
+      hd.innerHTML = `
+        <div>
+          <h2>Resumen Financiero y Compras</h2>
+          <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
+        </div>
+        <div class="saas-quick-actions" id="saas-qa-box">
+          <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
+          <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
+        </div>`;
+      main.insertBefore(hd, main.firstChild);
+
+      // Mover los botones Exportar (#ex) y Subir (#ico-u) junto a "+ Nuevo Gasto" como en el boceto
+      const exEl = document.getElementById('ex');
+      const upEl = document.getElementById('ico-u');
+      const qaBox = document.getElementById('saas-qa-box');
+      if (exEl && qaBox) qaBox.appendChild(exEl);
+      if (upEl && qaBox) qaBox.appendChild(upEl);
+    }
 
   /* 5. TABLAS TIPO PLATAFORMA WEB */
   body:not(.dark-mode) .w,
@@ -5340,8 +5322,28 @@ font-weight: 700 !important;
     line-height: 1.1;
   }
   header .hb .sub #sv { display: none !important; }
+  /* Barra superior en 1 sola línea limpia (idéntica al boceto) */
+  header .bar {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  header .bar .sb {
+    flex: 1 1 220px !important;
+    min-width: 170px !important;
+    max-width: 320px !important;
+  }
+  .saas-user-pill {
+    margin-left: 0 !important;
+    padding: 3px 10px 3px 6px !important;
+    white-space: nowrap !important;
+  }
+  .saas-user-info strong {
+    max-width: 155px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }  
 </style>
-
 <script>
 (() => {
   const SECCIONES_MENU = {
@@ -5460,6 +5462,32 @@ font-weight: 700 !important;
   };
   aplicarEstructuraSaaS();
   setInterval(aplicarEstructuraSaaS, 500);
+  // --- EVITAR QUE EL BOTÓN "X" DEL BUSCADOR CONGELE EL LOGO DE CARGA EN CELULAR ---
+  const btnLimpiarBusc = document.getElementById('qx');
+  if (btnLimpiarBusc) {
+    btnLimpiarBusc.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const qInp = document.getElementById('q');
+      if (qInp) qInp.value = '';
+      if (window.S) S.q = '';
+      btnLimpiarBusc.hidden = true;
+      const qn = document.getElementById('qn');
+      if (qn) qn.textContent = '';
+      const sp = document.getElementById('app-splash');
+      if (sp) sp.style.display = 'none';
+      if (typeof window.go === 'function') window.go();
+    }, true);
+  }
+
+  // Seguro automático: nunca permitir que #app-splash quede bloqueando la pantalla
+  setInterval(() => {
+    const sp = document.getElementById('app-splash');
+    if (sp && sp.style.display !== 'none' && !sp.classList.contains('hide')) {
+      sp.classList.add('hide');
+      setTimeout(() => { sp.style.display = 'none'; }, 350);
+    }
+  }, 600);  
 })();
 </script>
 </body></html>
