@@ -5492,6 +5492,19 @@ setInterval(() => {
     sincronizarClaseTab();
     aplicarEstructuraSaaS();
   }
+  // --- ACTIVAR BOTÓN ☰ PARA OCULTAR / MOSTRAR BARRA LATERAL ---
+  const conectarBotonMenu = () => {
+    const btnMenu = Array.from(document.querySelectorAll('header button')).find(b => b.textContent.includes('☰'));
+    if (btnMenu && !btnMenu.dataset.saasMenu) {
+      btnMenu.dataset.saasMenu = '1';
+      btnMenu.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        document.body.classList.toggle('nav-collapsed');
+      };
+    }
+  };
+  conectarBotonMenu();  
 })();
 </script>
 </body></html>
