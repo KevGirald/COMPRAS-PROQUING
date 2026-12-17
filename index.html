@@ -5078,7 +5078,7 @@ setInterval(() => {
     z-index: 30;
   }
   /* Ocultar el H1 duplicado del header, pero dejar visible la insignia del usuario (#sv) */
-  header .hb > img#lg,
+  > img#lg,
   header .hb h1#t { display: none !important; }
   header .hb .sub {
     font-size: 0 !important;
@@ -5121,16 +5121,8 @@ setInterval(() => {
     background: #0f172a !important;
     border-bottom: 1px solid #1e293b !important;
   }
-  header .hb {
-    display: flex !important;
-    align-items: center !important;
-    margin: 0 !important;
-    flex-shrink: 0 !important;
-  }
-  header .hb > img#lg,
-  header .hb h1#t,
-  header .hb .sub { display: none !important; }
-
+    header .hb { display: none !important; }
+  
   header .bar {
     flex: 1 !important;
     display: flex !important;
@@ -5420,8 +5412,12 @@ setInterval(() => {
       });
     }
 
-    // 3. Mostrar Avatar KG + Nombre + Rol a la derecha de la barra superior
+        // 3. Mostrar Avatar KG + Nombre + Rol a la derecha de la barra superior
     const bar = document.querySelector('header .bar');
+    const btnMenu = Array.from(document.querySelectorAll('header button')).find(b => b.textContent.includes('☰'));
+    if (bar && btnMenu && btnMenu.parentElement !== bar) {
+      bar.insertBefore(btnMenu, bar.firstChild);
+    }
     const svEl = document.getElementById('sv');
     let nombreReal = '';
     for (let i = 0; i < localStorage.length; i++) {
