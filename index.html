@@ -4929,34 +4929,33 @@ setInterval(() => {
     --saas-bg: #f4f6f9;
     --saas-card: #ffffff;
     --saas-side: #0f172a;
-    --saas-side-hover: rgba(255, 255, 255, 0.06);
+    --saas-side-hover: rgba(255, 255, 255, 0.07);
     --saas-primary: #0284c7;
-    --saas-primary-soft: #e0f2fe;
     --saas-ink: #0f172a;
     --saas-mut: #64748b;
     --saas-line: #e2e8f0;
     --sw: 248px;
   }
 
-  body:not(.dark-mode) {
-    background-color: var(--saas-bg) !important;
-    color: var(--saas-ink) !important;
+  /* Tipografía general */
+  body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
     padding-left: var(--sw) !important;
   }
 
-  /* 1. MENÚ LATERAL TIPO SIIGO NUBE (CON LOGO Y SECCIONES) */
-  body:not(.dark-mode) nav#nav {
+  /* 1. MENÚ LATERAL TIPO SIIGO NUBE (CON LOGO ARRIBA Y SECCIONES) */
+  nav#nav {
     position: fixed !important;
     left: 0; top: 0; bottom: 0;
     width: var(--sw) !important;
     background: var(--saas-side) !important;
-    padding: 0 12px 20px 12px !important;
+    padding: 0 12px 24px 12px !important;
     display: flex !important;
     flex-direction: column !important;
     gap: 2px !important;
     z-index: 40 !important;
-    border-right: 1px solid #1e293b;
+    border-right: 1px solid #1e293b !important;
+    overflow-y: auto !important;
   }
   nav#nav::before { display: none !important; }
 
@@ -4964,8 +4963,8 @@ setInterval(() => {
     display: flex;
     align-items: center;
     gap: 11px;
-    padding: 18px 10px 16px 10px;
-    margin-bottom: 6px;
+    padding: 16px 10px 14px 10px;
+    margin-bottom: 4px;
     border-bottom: 1px solid rgba(255,255,255,0.08);
     position: sticky;
     top: 0;
@@ -4973,20 +4972,21 @@ setInterval(() => {
     z-index: 2;
   }
   .saas-brand-box img {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     object-fit: contain;
     background: #ffffff;
     border-radius: 9px;
     padding: 3px;
+    flex-shrink: 0;
   }
   .saas-brand-txt strong {
     display: block;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 800;
-    letter-spacing: 0.3px;
-    line-height: 1.15;
+    letter-spacing: 0.2px;
+    line-height: 1.2;
   }
   .saas-brand-txt span {
     display: block;
@@ -5001,65 +5001,79 @@ setInterval(() => {
     letter-spacing: 1px;
     color: #64748b;
     text-transform: uppercase;
-    padding: 12px 12px 4px 12px;
+    padding: 11px 12px 4px 12px;
     user-select: none;
   }
 
-  body:not(.dark-mode) nav#nav button {
+  nav#nav button {
     display: flex !important;
     align-items: center !important;
     gap: 11px !important;
     width: 100% !important;
-    padding: 9px 12px !important;
+    padding: 8.5px 12px !important;
     border-radius: 9px !important;
     color: #cbd5e1 !important;
     font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 13.5px !important;
+    font-size: 13px !important;
     font-weight: 500 !important;
     transition: all 0.15s ease !important;
     border: none !important;
+    background: transparent !important;
   }
-  body:not(.dark-mode) nav#nav button:hover {
+  nav#nav button:hover {
     background: var(--saas-side-hover) !important;
     color: #ffffff !important;
   }
-  body:not(.dark-mode) nav#nav button.on {
+  nav#nav button.on {
     background: linear-gradient(90deg, #0284c7, #0369a1) !important;
     color: #ffffff !important;
     font-weight: 700 !important;
     box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35) !important;
   }
-  body:not(.dark-mode) nav#nav button .ic {
-    width: 18px !important;
-    height: 18px !important;
-    opacity: 0.9;
+  nav#nav button .ic {
+    width: 17px !important;
+    height: 17px !important;
+    opacity: 0.92;
   }
 
-  /* 2. BARRA SUPERIOR (TOPBAR BLANCA DE UNA SOLA FILA) */
+  /* 2. BARRA SUPERIOR (TOPBAR DE UNA SOLA LÍNEA) */
+  body:not(.dark-mode) {
+    background-color: var(--saas-bg) !important;
+    color: var(--saas-ink) !important;
+  }
   body:not(.dark-mode) header {
     background: #ffffff !important;
     border-bottom: 1px solid var(--saas-line) !important;
-    padding: 12px 26px !important;
+    padding: 10px 24px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
     flex-wrap: wrap !important;
-    gap: 12px !important;
+    gap: 10px !important;
     position: sticky;
     top: 0;
     z-index: 30;
   }
-  /* Ocultar el título redundante del header porque ya está en el menú lateral y en el contenido */
-  body:not(.dark-mode) header .hb > div { display: none !important; }
-  body:not(.dark-mode) header .hb > img#lg { display: none !important; }
-  body:not(.dark-mode) header .hb { margin: 0 !important; }
+  /* Ocultar el H1 duplicado del header, pero dejar visible la insignia del usuario (#sv) */
+  header .hb > img#lg,
+  header .hb h1#t { display: none !important; }
+  header .hb .sub {
+    font-size: 0 !important;
+    margin: 0 !important;
+  }
+  header .hb .sub #sv {
+    font-size: 12.5px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
 
-  body:not(.dark-mode) header .bar {
+  header .bar {
     flex: 1 !important;
     margin: 0 !important;
     display: flex !important;
     align-items: center !important;
-    gap: 10px !important;
+    gap: 8px !important;
     flex-wrap: wrap !important;
   }
   body:not(.dark-mode) header .bar label {
@@ -5070,7 +5084,7 @@ setInterval(() => {
     border: 1px solid var(--saas-line) !important;
     padding: 4px 10px !important;
     border-radius: 9px !important;
-    font-size: 12.5px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
     color: #475569 !important;
   }
@@ -5080,8 +5094,8 @@ setInterval(() => {
     background: transparent !important;
     font-weight: 700 !important;
     color: #0f172a !important;
-    padding: 3px 4px !important;
-    font-size: 12.5px !important;
+    padding: 2px 4px !important;
+    font-size: 12px !important;
   }
 
   body:not(.dark-mode) .sb {
@@ -5089,49 +5103,43 @@ setInterval(() => {
     border: 1px solid var(--saas-line) !important;
     border-radius: 99px !important;
     padding: 0 14px !important;
-    max-width: 310px !important;
-    height: 36px !important;
+    max-width: 290px !important;
+    height: 34px !important;
   }
   body:not(.dark-mode) .sb #q {
-    font-size: 13px !important;
-    padding: 6px 0 !important;
+    font-size: 12.5px !important;
+    padding: 5px 0 !important;
   }
 
-  /* Botones modernos estilo Alegra / Siigo */
+  /* Botones modernos */
   body:not(.dark-mode) .b {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 13px !important;
+    font-size: 12.5px !important;
     font-weight: 600 !important;
     border-radius: 9px !important;
-    padding: 7px 13px !important;
+    padding: 6px 12px !important;
     border: 1px solid var(--saas-line) !important;
     background: #ffffff !important;
     color: #1e293b !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
-    transition: all 0.15s ease !important;
   }
-  body:not(.dark-mode) .b:hover {
-    background: #f8fafc !important;
-    border-color: #cbd5e1 !important;
-  }
+  body:not(.dark-mode) .b:hover { background: #f8fafc !important; }
   body:not(.dark-mode) .b.pri {
     background: #0284c7 !important;
     border-color: #0284c7 !important;
     color: #ffffff !important;
   }
-  body:not(.dark-mode) .b.pri:hover {
-    background: #0369a1 !important;
-  }
+  body:not(.dark-mode) .b.pri:hover { background: #0369a1 !important; }
   body:not(.dark-mode) .b.dg {
     background: #fef2f2 !important;
     border-color: #fecaca !important;
     color: #dc2626 !important;
   }
 
-  /* 3. ÁREA PRINCIPAL Y CABECERA DE PÁGINA */
+  /* 3. ENCABEZADO EJECUTIVO DE RESUMEN Y ACCIONES RÁPIDAS */
   body:not(.dark-mode) main#m {
-    padding: 22px 28px 50px !important;
-    max-width: 1420px !important;
+    padding: 20px 26px 50px !important;
+    max-width: 1440px !important;
   }
   .saas-page-head {
     display: flex;
@@ -5146,7 +5154,6 @@ setInterval(() => {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
     font-size: 22px !important;
     font-weight: 800 !important;
-    color: #0f172a !important;
     letter-spacing: -0.3px;
   }
   .saas-page-head h2::before { display: none !important; }
@@ -5173,7 +5180,7 @@ setInterval(() => {
     border: 1px solid var(--saas-line) !important;
     border-left: 1px solid var(--saas-line) !important;
     border-radius: 14px !important;
-    padding: 16px 18px !important;
+    padding: 15px 18px !important;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
     grid-column: span 1 !important;
     grid-template-columns: 44px 1fr !important;
@@ -5195,13 +5202,13 @@ setInterval(() => {
   }
   body:not(.dark-mode) .k b {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
-    font-size: 21px !important;
+    font-size: 20px !important;
     font-weight: 800 !important;
     color: #0f172a !important;
     letter-spacing: -0.4px;
   }
 
-  /* 5. TABLAS TIPO PLATAFORMA WEB (SIN BORDES VERTICALES PESADOS) */
+  /* 5. TABLAS TIPO PLATAFORMA WEB */
   body:not(.dark-mode) .w,
   body:not(.dark-mode) .fm {
     background: #ffffff !important;
@@ -5228,49 +5235,56 @@ setInterval(() => {
   body:not(.dark-mode) tr:nth-child(even) td { background: transparent !important; }
   body:not(.dark-mode) tr:hover td { background: #f8fafc !important; }
 
-  /* Etiquetas de estado pastel (estilo Alegra / Siigo) */
-  body:not(.dark-mode) .tag {
-    padding: 3px 10px !important;
-    border-radius: 99px !important;
-    font-size: 11.5px !important;
-    font-weight: 700 !important;
-  }
-  body:not(.dark-mode) .OK,
-  body:not(.dark-mode) .Pagada,
-  body:not(.dark-mode) .Recibida,
-  body:not(.dark-mode) .ACTIVO,
-  body:not(.dark-mode) .Aprobada,
-  body:not(.dark-mode) .Vigente,
+  /* Etiquetas de estado pastel */
+  body:not(.dark-mode) .tag { padding: 3px 10px !important; border-radius: 99px !important; font-size: 11.5px !important; font-weight: 700 !important; }
+  body:not(.dark-mode) .OK, body:not(.dark-mode) .Pagada, body:not(.dark-mode) .Recibida, body:not(.dark-mode) .ACTIVO, body:not(.dark-mode) .Aprobada, body:not(.dark-mode) .Vigente, body:not(.dark-mode) .Cerrada, body:not(.dark-mode) .Terminado, body:not(.dark-mode) .Comprada, body:not(.dark-mode) .Pagado {
 Usa el código con precaución.
-body:not(.dark-mode) .Cerrada,
-body:not(.dark-mode) .Terminado,
-body:not(.dark-mode) .Comprada,
-body:not(.dark-mode) .Pagado {
-background: #dcfce7 !important;
-color: #15803d !important;
+background: #dcfce7 !important; color: #15803d !important;
 }
-body:not(.dark-mode) .ALERTA,
-body:not(.dark-mode) .Pendiente,
-body:not(.dark-mode) .Pago,
-body:not(.dark-mode) .Suspendido,
-body:not(.dark-mode) .Borrador,
-body:not(.dark-mode) .Reembolso {
-background: #fef3c7 !important;
-color: #b45309 !important;
+body:not(.dark-mode) .ALERTA, body:not(.dark-mode) .Pendiente, body:not(.dark-mode) .Pago, body:not(.dark-mode) .Suspendido, body:not(.dark-mode) .Borrador, body:not(.dark-mode) .Reembolso {
+background: #fef3c7 !important; color: #b45309 !important;
 }
-body:not(.dark-mode) .EXCEDIDO,
-body:not(.dark-mode) .Vencida,
-body:not(.dark-mode) .Anulada,
-body:not(.dark-mode) .Anulado,
-body:not(.dark-mode) .Rechazada,
-body:not(.dark-mode) .INACTIVO {
-background: #fee2e2 !important;
-color: #b91c1c !important;
+body:not(.dark-mode) .EXCEDIDO, body:not(.dark-mode) .Vencida, body:not(.dark-mode) .Anulada, body:not(.dark-mode) .Anulado, body:not(.dark-mode) .Rechazada, body:not(.dark-mode) .INACTIVO {
+background: #fee2e2 !important; color: #b91c1c !important;
+}
+/* 6. CORRECCIÓN DE CONTRASTE EN MODO OSCURO (PRIMERA CAPTURA) */
+body.dark-mode .k b,
+body.dark-mode .k.hero b {
+color: #f8fafc !important;
+}
+body.dark-mode .saas-page-head h2 {
+color: #f8fafc !important;
+}
+body.dark-mode .saas-page-head p {
+color: #94a3b8 !important;
+}
+body.dark-mode header {
+border-bottom: 1px solid #1e293b !important;
+padding: 10px 24px !important;
+display: flex !important;
+align-items: center !important;
+justify-content: space-between !important;
+flex-wrap: wrap !important;
+gap: 10px !important;
+}
+body.dark-mode header .bar label {
+background: #1e293b !important;
+border: 1px solid #334155 !important;
+padding: 4px 10px !important;
+border-radius: 9px !important;
+color: #cbd5e1 !important;
+}
+body.dark-mode header .bar select,
+body.dark-mode header .bar input[type="date"] {
+border: none !important;
+background: transparent !important;
+color: #f8fafc !important;
+font-weight: 700 !important;
 }
 /* Responsive móvil */
 @media (max-width: 860px) {
-body:not(.dark-mode) { padding-left: 0 !important; }
-body:not(.dark-mode) nav#nav {
+body { padding-left: 0 !important; }
+nav#nav {
 position: static !important;
 width: 100% !important;
 flex-direction: row !important;
@@ -5278,9 +5292,9 @@ padding: 8px 12px !important;
 overflow-x: auto !important;
 }
 .saas-brand-box, .saas-nav-grp { display: none !important; }
-body:not(.dark-mode) nav#nav button { width: auto !important; white-space: nowrap !important; }
-body:not(.dark-mode) header { padding: 10px 14px !important; }
-body:not(.dark-mode) main#m { padding: 14px !important; }
+nav#nav button { width: auto !important; white-space: nowrap !important; }
+header { padding: 10px 14px !important; }
+main#m { padding: 14px !important; }
 }
 (() => {
 const SECCIONES_MENU = {
@@ -5314,7 +5328,7 @@ nav.insertBefore(brand, nav.firstChild);
 brand.querySelector('strong').textContent = empNom;
 if (logoSrc) brand.querySelector('img').src = logoSrc;
 }
-// 2. Agrupar los botones del menú lateral con encabezados por categoría (solo si hay más de 1 pestaña visible)
+// 2. Agrupar los botones del menú lateral con encabezados por categoría
 const btns = Array.from(nav.querySelectorAll('button'));
 if (btns.length > 1 && !nav.querySelector('.saas-nav-grp')) {
 let ultSec = '';
@@ -5329,7 +5343,7 @@ nav.insertBefore(lbl, btn);
 }
 });
 }
-// 3. En la vista Resumen, agregar encabezado ejecutivo con accesos rápidos (+ Nueva Orden / + Nuevo Gasto)
+// 3. En la vista Resumen, agregar encabezado ejecutivo con botones de acción rápida
 const main = document.getElementById('m');
 if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
 const selPr = document.getElementById('pr');
@@ -5348,17 +5362,15 @@ Resumen Financiero y Compras
 `;
 main.insertBefore(hd, main.firstChild);
 }
-// 4. Placeholder con atajo Ctrl + K en el buscador superior
+// 4. Mostrar buscador rápido con atajo Ctrl + K en la barra superior
+const sbx = document.getElementById('sbx');
 const qInp = document.getElementById('q');
-if (qInp && !qInp.dataset.ctrlk) {
-qInp.dataset.ctrlk = '1';
-if (S.tab === 'Resumen') {
-document.getElementById('sbx').style.display = 'flex';
+if (sbx && qInp && window.S && S.tab === 'Resumen') {
+sbx.style.display = 'flex';
 qInp.placeholder = 'Buscar orden, factura o proveedor… (Ctrl + K)';
 }
-}
 };
-// Atajo de teclado Ctrl + K para ir directo al buscador
+// Atajo de teclado Ctrl + K para enfocar el buscador
 document.addEventListener('keydown', e => {
 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
 e.preventDefault();
@@ -5372,5 +5384,6 @@ if (_origGoSaas) _origGoSaas.apply(this, arguments);
 aplicarEstructuraSaaS();
 };
 aplicarEstructuraSaaS();
+setInterval(aplicarEstructuraSaaS, 500);
 })();  
 </body></html>
