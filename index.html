@@ -5383,7 +5383,11 @@ setInterval(() => {
       const palabras = nombreReal.split(/\s+/);
       const nombreCorto = palabras.length >= 3 ? `${palabras[0]} ${palabras[2]}` : palabras.join(' ');
       const iniciales = ((palabras[0]?.[0] || '') + (palabras[2]?.[0] || palabras[1]?.[0] || '')).toUpperCase() || 'KG';
-      const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Ingeniero / Residente';
+            const emailActivo = String(localStorage.getItem('proquing_email_activo') || svEl.dataset.email || '').toLowerCase();
+      const ADMINS = ['kevin', 'jairo', 'compras', 'gerencia', 'admin'];
+      const esAdmin = ADMINS.some(a => nombreReal.toLowerCase().includes(a) || emailActivo.includes(a)) ||
+                      (typeof usuarioEsRestringido === 'function' && !usuarioEsRestringido());
+      const rolTxt = esAdmin ? 'Administrador' : 'Ingeniero / Residente';
 
       let pill = document.getElementById('saas-user-pill');
       if (!pill) {
@@ -5419,11 +5423,9 @@ setInterval(() => {
             <h2>Resumen Financiero y Compras</h2>
             <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
           </div>
-          <div class="saas-quick-actions">
+                   <div class="saas-quick-actions">
             <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
             <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
-            <details class="mn"><summary class="b" style="background:#0284c7!important;color:#fff!important;border-color:#0284c7!important">↓ Exportar ▾</summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
-            <button type="button" class="b ib" data-a="pick" title="Subir archivo">↑</button>
           </div>`;
         main.insertBefore(hd, main.firstChild);
       }
