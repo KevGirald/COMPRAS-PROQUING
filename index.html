@@ -4919,4 +4919,458 @@ setInterval(() => {
   }
 }, 400);  
 </script>
+<!-- === REDISEÑO VISUAL SAAS MODERNO (ESTILO SIIGO / ALEGRA) === -->
+<link rel="preconnect" href="https://googleapis.com">
+<link rel="preconnect" href="https://gstatic.com" crossorigin>
+<link href="https://googleapis.com" rel="stylesheet">
+
+<style id="saas-proquing-theme">
+  :root {
+    --saas-bg: #f4f6f9;
+    --saas-card: #ffffff;
+    --saas-side: #0f172a;
+    --saas-side-hover: rgba(255, 255, 255, 0.06);
+    --saas-primary: #0284c7;
+    --saas-primary-soft: #e0f2fe;
+    --saas-ink: #0f172a;
+    --saas-mut: #64748b;
+    --saas-line: #e2e8f0;
+    --sw: 248px;
+  }
+
+  body:not(.dark-mode) {
+    background-color: var(--saas-bg) !important;
+    color: var(--saas-ink) !important;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+    padding-left: var(--sw) !important;
+  }
+
+  /* 1. MENÚ LATERAL TIPO SIIGO NUBE (CON LOGO Y SECCIONES) */
+  body:not(.dark-mode) nav#nav {
+    position: fixed !important;
+    left: 0; top: 0; bottom: 0;
+    width: var(--sw) !important;
+    background: var(--saas-side) !important;
+    padding: 0 12px 20px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    z-index: 40 !important;
+    border-right: 1px solid #1e293b;
+  }
+  nav#nav::before { display: none !important; }
+
+  .saas-brand-box {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 18px 10px 16px 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    position: sticky;
+    top: 0;
+    background: var(--saas-side);
+    z-index: 2;
+  }
+  .saas-brand-box img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .saas-brand-txt strong {
+    display: block;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    line-height: 1.15;
+  }
+  .saas-brand-txt span {
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .saas-nav-grp {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #64748b;
+    text-transform: uppercase;
+    padding: 12px 12px 4px 12px;
+    user-select: none;
+  }
+
+  body:not(.dark-mode) nav#nav button {
+    display: flex !important;
+    align-items: center !important;
+    gap: 11px !important;
+    width: 100% !important;
+    padding: 9px 12px !important;
+    border-radius: 9px !important;
+    color: #cbd5e1 !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 13.5px !important;
+    font-weight: 500 !important;
+    transition: all 0.15s ease !important;
+    border: none !important;
+  }
+  body:not(.dark-mode) nav#nav button:hover {
+    background: var(--saas-side-hover) !important;
+    color: #ffffff !important;
+  }
+  body:not(.dark-mode) nav#nav button.on {
+    background: linear-gradient(90deg, #0284c7, #0369a1) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35) !important;
+  }
+  body:not(.dark-mode) nav#nav button .ic {
+    width: 18px !important;
+    height: 18px !important;
+    opacity: 0.9;
+  }
+
+  /* 2. BARRA SUPERIOR (TOPBAR BLANCA DE UNA SOLA FILA) */
+  body:not(.dark-mode) header {
+    background: #ffffff !important;
+    border-bottom: 1px solid var(--saas-line) !important;
+    padding: 12px 26px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  /* Ocultar el título redundante del header porque ya está en el menú lateral y en el contenido */
+  body:not(.dark-mode) header .hb > div { display: none !important; }
+  body:not(.dark-mode) header .hb > img#lg { display: none !important; }
+  body:not(.dark-mode) header .hb { margin: 0 !important; }
+
+  body:not(.dark-mode) header .bar {
+    flex: 1 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+  }
+  body:not(.dark-mode) header .bar label {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    background: #f8fafc !important;
+    border: 1px solid var(--saas-line) !important;
+    padding: 4px 10px !important;
+    border-radius: 9px !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
+  }
+  body:not(.dark-mode) header .bar select,
+  body:not(.dark-mode) header .bar input[type="date"] {
+    border: none !important;
+    background: transparent !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    padding: 3px 4px !important;
+    font-size: 12.5px !important;
+  }
+
+  body:not(.dark-mode) .sb {
+    background: #f8fafc !important;
+    border: 1px solid var(--saas-line) !important;
+    border-radius: 99px !important;
+    padding: 0 14px !important;
+    max-width: 310px !important;
+    height: 36px !important;
+  }
+  body:not(.dark-mode) .sb #q {
+    font-size: 13px !important;
+    padding: 6px 0 !important;
+  }
+
+  /* Botones modernos estilo Alegra / Siigo */
+  body:not(.dark-mode) .b {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    border-radius: 9px !important;
+    padding: 7px 13px !important;
+    border: 1px solid var(--saas-line) !important;
+    background: #ffffff !important;
+    color: #1e293b !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    transition: all 0.15s ease !important;
+  }
+  body:not(.dark-mode) .b:hover {
+    background: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+  }
+  body:not(.dark-mode) .b.pri {
+    background: #0284c7 !important;
+    border-color: #0284c7 !important;
+    color: #ffffff !important;
+  }
+  body:not(.dark-mode) .b.pri:hover {
+    background: #0369a1 !important;
+  }
+  body:not(.dark-mode) .b.dg {
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+    color: #dc2626 !important;
+  }
+
+  /* 3. ÁREA PRINCIPAL Y CABECERA DE PÁGINA */
+  body:not(.dark-mode) main#m {
+    padding: 22px 28px 50px !important;
+    max-width: 1420px !important;
+  }
+  .saas-page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .saas-page-head h2 {
+    margin: 0 !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 22px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    letter-spacing: -0.3px;
+  }
+  .saas-page-head h2::before { display: none !important; }
+  .saas-page-head p {
+    margin: 2px 0 0 0;
+    font-size: 13px;
+    color: var(--saas-mut);
+  }
+  .saas-quick-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* 4. TARJETAS KPI EJECUTIVAS */
+  body:not(.dark-mode) .kpis {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+    gap: 14px !important;
+    margin-bottom: 18px !important;
+  }
+  body:not(.dark-mode) .k {
+    background: #ffffff !important;
+    border: 1px solid var(--saas-line) !important;
+    border-left: 1px solid var(--saas-line) !important;
+    border-radius: 14px !important;
+    padding: 16px 18px !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03) !important;
+    grid-column: span 1 !important;
+    grid-template-columns: 44px 1fr !important;
+  }
+  body:not(.dark-mode) .k .ico {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 12px !important;
+    background: #e0f2fe !important;
+    color: #0284c7 !important;
+  }
+  body:not(.dark-mode) .k .ico[data-t="ok"] { background: #dcfce7 !important; color: #16a34a !important; }
+  body:not(.dark-mode) .k .ico[data-t="warn"] { background: #fef3c7 !important; color: #d97706 !important; }
+  body:not(.dark-mode) .k .ico[data-t="bad"] { background: #fee2e2 !important; color: #dc2626 !important; }
+  body:not(.dark-mode) .k span {
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+  }
+  body:not(.dark-mode) .k b {
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    color: #0f172a !important;
+    letter-spacing: -0.4px;
+  }
+
+  /* 5. TABLAS TIPO PLATAFORMA WEB (SIN BORDES VERTICALES PESADOS) */
+  body:not(.dark-mode) .w,
+  body:not(.dark-mode) .fm {
+    background: #ffffff !important;
+    border: 1px solid var(--saas-line) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+  }
+  body:not(.dark-mode) th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.4px !important;
+    border-bottom: 1px solid var(--saas-line) !important;
+    padding: 11px 14px !important;
+  }
+  body:not(.dark-mode) td {
+    padding: 11px 14px !important;
+    font-size: 13.5px !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    color: #1e293b !important;
+  }
+  body:not(.dark-mode) tr:nth-child(even) td { background: transparent !important; }
+  body:not(.dark-mode) tr:hover td { background: #f8fafc !important; }
+
+  /* Etiquetas de estado pastel (estilo Alegra / Siigo) */
+  body:not(.dark-mode) .tag {
+    padding: 3px 10px !important;
+    border-radius: 99px !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+  }
+  body:not(.dark-mode) .OK,
+  body:not(.dark-mode) .Pagada,
+  body:not(.dark-mode) .Recibida,
+  body:not(.dark-mode) .ACTIVO,
+  body:not(.dark-mode) .Aprobada,
+  body:not(.dark-mode) .Vigente,
+Usa el código con precaución.
+body:not(.dark-mode) .Cerrada,
+body:not(.dark-mode) .Terminado,
+body:not(.dark-mode) .Comprada,
+body:not(.dark-mode) .Pagado {
+background: #dcfce7 !important;
+color: #15803d !important;
+}
+body:not(.dark-mode) .ALERTA,
+body:not(.dark-mode) .Pendiente,
+body:not(.dark-mode) .Pago,
+body:not(.dark-mode) .Suspendido,
+body:not(.dark-mode) .Borrador,
+body:not(.dark-mode) .Reembolso {
+background: #fef3c7 !important;
+color: #b45309 !important;
+}
+body:not(.dark-mode) .EXCEDIDO,
+body:not(.dark-mode) .Vencida,
+body:not(.dark-mode) .Anulada,
+body:not(.dark-mode) .Anulado,
+body:not(.dark-mode) .Rechazada,
+body:not(.dark-mode) .INACTIVO {
+background: #fee2e2 !important;
+color: #b91c1c !important;
+}
+/* Responsive móvil */
+@media (max-width: 860px) {
+body:not(.dark-mode) { padding-left: 0 !important; }
+body:not(.dark-mode) nav#nav {
+position: static !important;
+width: 100% !important;
+flex-direction: row !important;
+padding: 8px 12px !important;
+overflow-x: auto !important;
+}
+.saas-brand-box, .saas-nav-grp { display: none !important; }
+body:not(.dark-mode) nav#nav button { width: auto !important; white-space: nowrap !important; }
+body:not(.dark-mode) header { padding: 10px 14px !important; }
+body:not(.dark-mode) main#m { padding: 14px !important; }
+}
+(() => {
+const SECCIONES_MENU = {
+'Resumen': 'PANEL',
+'Proyectos': 'OBRAS Y COSTOS',
+'Presupuesto': 'OBRAS Y COSTOS',
+'Contratos': 'OBRAS Y COSTOS',
+'Requisiciones': 'ABASTECIMIENTO',
+'Órdenes': 'ABASTECIMIENTO',
+'Artículos': 'ABASTECIMIENTO',
+'Proveedores': 'ABASTECIMIENTO',
+'Facturas': 'TESORERÍA Y GASTOS',
+'Pagos': 'TESORERÍA Y GASTOS',
+'Caja menor': 'TESORERÍA Y GASTOS',
+'Gastos Internos': 'TESORERÍA Y GASTOS',
+'Archivos': 'SISTEMA'
+};
+const aplicarEstructuraSaaS = () => {
+const nav = document.getElementById('nav');
+if (!nav) return;
+// 1. Insertar marca y logo en el tope del menú lateral oscuro
+const empNom = (window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.';
+const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
+let brand = nav.querySelector('.saas-brand-box');
+if (!brand) {
+brand = document.createElement('div');
+brand.className = 'saas-brand-box';
+brand.innerHTML = <img src="${logoSrc}" alt="Logo"><div class="saas-brand-txt"><strong>${empNom}</strong><span>Gestión de Compras</span></div>;
+nav.insertBefore(brand, nav.firstChild);
+} else {
+brand.querySelector('strong').textContent = empNom;
+if (logoSrc) brand.querySelector('img').src = logoSrc;
+}
+// 2. Agrupar los botones del menú lateral con encabezados por categoría (solo si hay más de 1 pestaña visible)
+const btns = Array.from(nav.querySelectorAll('button'));
+if (btns.length > 1 && !nav.querySelector('.saas-nav-grp')) {
+let ultSec = '';
+btns.forEach(btn => {
+const sec = SECCIONES_MENU[btn.dataset.id];
+if (sec && sec !== ultSec) {
+ultSec = sec;
+const lbl = document.createElement('div');
+lbl.className = 'saas-nav-grp';
+lbl.textContent = sec;
+nav.insertBefore(lbl, btn);
+}
+});
+}
+// 3. En la vista Resumen, agregar encabezado ejecutivo con accesos rápidos (+ Nueva Orden / + Nuevo Gasto)
+const main = document.getElementById('m');
+if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
+const selPr = document.getElementById('pr');
+const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
+const hd = document.createElement('div');
+hd.id = 'saas-resumen-hd';
+hd.className = 'saas-page-head';
+hd.innerHTML = `
+
+Resumen Financiero y Compras
+\({proyTxt} · Corte al \){document.getElementById('co')?.value || ''}
++ Nueva Orden
++ Nuevo Gasto Interno
++ Requisición
+
+`;
+main.insertBefore(hd, main.firstChild);
+}
+// 4. Placeholder con atajo Ctrl + K en el buscador superior
+const qInp = document.getElementById('q');
+if (qInp && !qInp.dataset.ctrlk) {
+qInp.dataset.ctrlk = '1';
+if (S.tab === 'Resumen') {
+document.getElementById('sbx').style.display = 'flex';
+qInp.placeholder = 'Buscar orden, factura o proveedor… (Ctrl + K)';
+}
+}
+};
+// Atajo de teclado Ctrl + K para ir directo al buscador
+document.addEventListener('keydown', e => {
+if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+e.preventDefault();
+const q = document.getElementById('q');
+if (q) { q.focus(); q.select(); }
+}
+});
+const _origGoSaas = window.go;
+window.go = function() {
+if (_origGoSaas) _origGoSaas.apply(this, arguments);
+aplicarEstructuraSaaS();
+};
+aplicarEstructuraSaaS();
+})();  
 </body></html>
