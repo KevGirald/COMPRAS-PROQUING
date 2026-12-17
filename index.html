@@ -210,10 +210,13 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
 </div>
 <script>
-  const lg = document.getElementById('lg');
-  const spImg = document.getElementById('splash-img');
-  if (lg && spImg) spImg.src = lg.src;
-</script>  
+  setTimeout(() => {
+    const lg = document.getElementById('lg');
+    const spImg = document.getElementById('splash-img');
+    if (lg && typeof LOGO !== 'undefined') lg.src = LOGO;
+    if (lg && spImg) spImg.src = lg.src;
+  }, 0);
+</script>
 <nav id="nav"></nav></header>
 <main id="m"></main><div id="md"></div><div class="tt" id="tt"></div><input type="file" id="fi" hidden accept=".xlsx,.xls,.csv">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -3888,6 +3891,7 @@ tfoot td{background:var(--bg)!important;font-weight:600}
     Proyectos:'M3 17h18M5 17a7 7 0 0114 0M12 6v4',
     Requisiciones:'M7 4h10a2 2 0 012 2v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a2 2 0 012-2zM9 3h6v3H9zM9 11h6M9 15h4',
     Contratos:'M4 20l1-4L17 4l3 3L8 19l-4 1zM14 7l3 3',
+    'Gastos Internos':'M4 4h16v16H4zM8 8h8M8 12h8M8 16h5',
     Archivos:'M3 6a1 1 0 011-1h5l2 2h9a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V6z',
     up:'M12 16V4M7 9l5-5 5 5M4 20h16', down:'M12 4v12M7 11l5 5 5-5M4 20h16',
     out:'M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9',
