@@ -3,9 +3,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PROQUING SAS · Compras y presupuesto de obra</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" href="apple-touch-icon.png?v=2">
-<link rel="shortcut icon" type="image/png" href="apple-touch-icon.png?v=2">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="image%20(9).png?v=2">
+<link rel="shortcut icon" type="image/png" href="image%20(9).png?v=2">
+<link rel="image%20(9).png" sizes="180x180" href="image%20(9).png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Compras Proquing">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap">
@@ -5281,109 +5281,185 @@ background: transparent !important;
 color: #f8fafc !important;
 font-weight: 700 !important;
 }
-/* Responsive móvil */
-@media (max-width: 860px) {
-body { padding-left: 0 !important; }
-nav#nav {
-position: static !important;
-width: 100% !important;
-flex-direction: row !important;
-padding: 8px 12px !important;
-overflow-x: auto !important;
-}
-.saas-brand-box, .saas-nav-grp { display: none !important; }
-nav#nav button { width: auto !important; white-space: nowrap !important; }
-header { padding: 10px 14px !important; }
-main#m { padding: 14px !important; }
-}
+  /* Responsive móvil */
+  @media (max-width: 860px) {
+    body { padding-left: 0 !important; }
+    nav#nav {
+      position: static !important;
+      width: 100% !important;
+      flex-direction: row !important;
+      padding: 8px 12px !important;
+      overflow-x: auto !important;
+    }
+    .saas-brand-box, .saas-nav-grp { display: none !important; }
+    nav#nav button { width: auto !important; white-space: nowrap !important; }
+    header { padding: 10px 14px !important; }
+    main#m { padding: 14px !important; }
+  }
+
+  /* Avatar de usuario + Rol a la derecha de la barra superior (como en el boceto) */
+  .saas-user-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    margin-left: auto;
+  }
+  body.dark-mode .saas-user-pill {
+    background: #1e293b;
+    border-color: #334155;
+  }
+  .saas-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #e0f2fe;
+    color: #0284c7;
+    font-weight: 800;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .saas-user-info strong {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.15;
+  }
+  body.dark-mode .saas-user-info strong { color: #f8fafc; }
+  .saas-user-info span {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+    line-height: 1.1;
+  }
+  header .hb .sub #sv { display: none !important; }
+</style>
+
+<script>
 (() => {
-const SECCIONES_MENU = {
-'Resumen': 'PANEL',
-'Proyectos': 'OBRAS Y COSTOS',
-'Presupuesto': 'OBRAS Y COSTOS',
-'Contratos': 'OBRAS Y COSTOS',
-'Requisiciones': 'ABASTECIMIENTO',
-'Órdenes': 'ABASTECIMIENTO',
-'Artículos': 'ABASTECIMIENTO',
-'Proveedores': 'ABASTECIMIENTO',
-'Facturas': 'TESORERÍA Y GASTOS',
-'Pagos': 'TESORERÍA Y GASTOS',
-'Caja menor': 'TESORERÍA Y GASTOS',
-'Gastos Internos': 'TESORERÍA Y GASTOS',
-'Archivos': 'SISTEMA'
-};
-const aplicarEstructuraSaaS = () => {
-const nav = document.getElementById('nav');
-if (!nav) return;
-// 1. Insertar marca y logo en el tope del menú lateral oscuro
-const empNom = (window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.';
-const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
-let brand = nav.querySelector('.saas-brand-box');
-if (!brand) {
-brand = document.createElement('div');
-brand.className = 'saas-brand-box';
-brand.innerHTML = <img src="${logoSrc}" alt="Logo"><div class="saas-brand-txt"><strong>${empNom}</strong><span>Gestión de Compras</span></div>;
-nav.insertBefore(brand, nav.firstChild);
-} else {
-brand.querySelector('strong').textContent = empNom;
-if (logoSrc) brand.querySelector('img').src = logoSrc;
-}
-// 2. Agrupar los botones del menú lateral con encabezados por categoría
-const btns = Array.from(nav.querySelectorAll('button'));
-if (btns.length > 1 && !nav.querySelector('.saas-nav-grp')) {
-let ultSec = '';
-btns.forEach(btn => {
-const sec = SECCIONES_MENU[btn.dataset.id];
-if (sec && sec !== ultSec) {
-ultSec = sec;
-const lbl = document.createElement('div');
-lbl.className = 'saas-nav-grp';
-lbl.textContent = sec;
-nav.insertBefore(lbl, btn);
-}
-});
-}
-// 3. En la vista Resumen, agregar encabezado ejecutivo con botones de acción rápida
-const main = document.getElementById('m');
-if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
-const selPr = document.getElementById('pr');
-const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
-const hd = document.createElement('div');
-hd.id = 'saas-resumen-hd';
-hd.className = 'saas-page-head';
-hd.innerHTML = `
+  const SECCIONES_MENU = {
+    'Resumen': 'PANEL',
+    'Proyectos': 'OBRAS Y COSTOS',
+    'Presupuesto': 'OBRAS Y COSTOS',
+    'Contratos': 'OBRAS Y COSTOS',
+    'Requisiciones': 'ABASTECIMIENTO',
+    'Órdenes': 'ABASTECIMIENTO',
+    'Artículos': 'ABASTECIMIENTO',
+    'Proveedores': 'ABASTECIMIENTO',
+    'Facturas': 'TESORERÍA Y GASTOS',
+    'Pagos': 'TESORERÍA Y GASTOS',
+    'Caja menor': 'TESORERÍA Y GASTOS',
+    'Gastos Internos': 'TESORERÍA Y GASTOS',
+    'Archivos': 'SISTEMA'
+  };
 
-Resumen Financiero y Compras
-\({proyTxt} · Corte al \){document.getElementById('co')?.value || ''}
-+ Nueva Orden
-+ Nuevo Gasto Interno
-+ Requisición
+  const aplicarEstructuraSaaS = () => {
+    const nav = document.getElementById('nav');
+    if (!nav) return;
 
-`;
-main.insertBefore(hd, main.firstChild);
-}
-// 4. Mostrar buscador rápido con atajo Ctrl + K en la barra superior
-const sbx = document.getElementById('sbx');
-const qInp = document.getElementById('q');
-if (sbx && qInp && window.S && S.tab === 'Resumen') {
-sbx.style.display = 'flex';
-qInp.placeholder = 'Buscar orden, factura o proveedor… (Ctrl + K)';
-}
-};
-// Atajo de teclado Ctrl + K para enfocar el buscador
-document.addEventListener('keydown', e => {
-if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-e.preventDefault();
-const q = document.getElementById('q');
-if (q) { q.focus(); q.select(); }
-}
-});
-const _origGoSaas = window.go;
-window.go = function() {
-if (_origGoSaas) _origGoSaas.apply(this, arguments);
-aplicarEstructuraSaaS();
-};
-aplicarEstructuraSaaS();
-setInterval(aplicarEstructuraSaaS, 500);
-})();  
+    // 1. Insertar marca y logo en el tope del menú lateral oscuro
+    const empNom = (window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.';
+    const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
+    let brand = nav.querySelector('.saas-brand-box');
+    if (!brand) {
+      brand = document.createElement('div');
+      brand.className = 'saas-brand-box';
+      brand.innerHTML = `<img src="${logoSrc}" alt="Logo"><div class="saas-brand-txt"><strong>${empNom}</strong><span>Gestión de Compras</span></div>`;
+      nav.insertBefore(brand, nav.firstChild);
+    } else {
+      brand.querySelector('strong').textContent = empNom;
+      if (logoSrc && !logoSrc.includes('apple-touch-icon')) brand.querySelector('img').src = logoSrc;
+    }
+
+    // 2. Agrupar los botones del menú lateral con encabezados por categoría
+    const btns = Array.from(nav.querySelectorAll('button'));
+    if (btns.length > 1 && !nav.querySelector('.saas-nav-grp')) {
+      let ultSec = '';
+      btns.forEach(btn => {
+        const sec = SECCIONES_MENU[btn.dataset.id];
+        if (sec && sec !== ultSec) {
+          ultSec = sec;
+          const lbl = document.createElement('div');
+          lbl.className = 'saas-nav-grp';
+          lbl.textContent = sec;
+          nav.insertBefore(lbl, btn);
+        }
+      });
+    }
+
+    // 3. Mover Usuario + Iniciales + Rol a la esquina derecha de la barra superior
+    const bar = document.querySelector('header .bar');
+    const svEl = document.getElementById('sv');
+    if (bar && svEl && svEl.textContent.trim()) {
+      const txtUser = svEl.textContent.replace('👤', '').trim();
+      const partes = txtUser.split(/\s+/);
+      const iniciales = ((partes[0]?.[0] || '') + (partes[1]?.[0] || partes[0]?.[1] || '')).toUpperCase() || 'US';
+      const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Administrador';
+
+      let pill = document.getElementById('saas-user-pill');
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'saas-user-pill';
+        pill.className = 'saas-user-pill';
+        const btnLogout = document.getElementById('btn-logout');
+        if (btnLogout) bar.insertBefore(pill, btnLogout);
+        else bar.appendChild(pill);
+      }
+      pill.innerHTML = `<div class="saas-avatar">${iniciales}</div><div class="saas-user-info"><strong>${txtUser}</strong><span>${rolTxt}</span></div>`;
+    }
+
+    // 4. En Resumen, agregar encabezado ejecutivo con botones rápidos (+ Nueva Orden / + Nuevo Gasto)
+    const main = document.getElementById('m');
+    if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
+      const selPr = document.getElementById('pr');
+      const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
+      const hd = document.createElement('div');
+      hd.id = 'saas-resumen-hd';
+      hd.className = 'saas-page-head';
+      hd.innerHTML = `
+        <div>
+          <h2>Resumen Financiero y Compras</h2>
+          <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
+        </div>
+        <div class="saas-quick-actions">
+          <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
+          <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
+          <button type="button" class="b" onclick="S.tab='Requisiciones';go();setTimeout(()=>form('R'),60)">+ Requisición</button>
+        </div>`;
+      main.insertBefore(hd, main.firstChild);
+    }
+
+    // 5. Mostrar buscador rápido con atajo Ctrl + K en la barra superior
+    const sbx = document.getElementById('sbx');
+    const qInp = document.getElementById('q');
+    if (sbx && qInp && window.S && S.tab === 'Resumen') {
+      sbx.style.display = 'flex';
+      qInp.placeholder = 'Buscar orden, factura o proveedor… (Ctrl + K)';
+    }
+  };
+
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      const q = document.getElementById('q');
+      if (q) { q.focus(); q.select(); }
+    }
+  });
+
+  const _origGoSaas = window.go;
+  window.go = function() {
+    if (_origGoSaas) _origGoSaas.apply(this, arguments);
+    aplicarEstructuraSaaS();
+  };
+  aplicarEstructuraSaaS();
+  setInterval(aplicarEstructuraSaaS, 500);
+})();
+</script>
 </body></html>
