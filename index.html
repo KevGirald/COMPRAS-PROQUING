@@ -201,15 +201,15 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 </style>
 </head><body>
 <div id="app-splash">
-  <img id="splash-img" src="apple-touch-icon.png?v=2" alt="PROQUING" style="width:150px;height:auto;object-fit:contain" onerror="this.style.display='none'">
+  <img id="splash-img" src="apple-touch-icon.png" alt="" style="width:140px;height:auto;object-fit:contain" onerror="this.style.display='none';document.getElementById('splash-txt').style.display='block'">
+  <div id="splash-txt" style="display:none;font:900 28px 'Barlow Condensed',sans-serif;letter-spacing:3px;color:#12304f">PROQUING S.A.S.</div>
 </div>
-<header><div class="hb"><img id="lg" src="apple-touch-icon.png?v=2" alt="PROQUING SAS"><div><h1 id="t"></h1><div class="sub">Compras, presupuesto, cuentas por pagar y caja menor · COP · <span id="sv"></span></div></div></div>
+<header><div class="hb"><img id="lg" src="apple-touch-icon.png" alt="PROQUING SAS" onerror="if(typeof LOGO!=='undefined'&&LOGO.length>500)this.src=LOGO"><div><h1 id="t"></h1><div class="sub">Compras, presupuesto, cuentas por pagar y caja menor · COP · <span id="sv"></span></div></div></div>
 <div class="bar"><label>Proyecto <select id="pr"></select></label><label>Fecha de corte <input type="date" id="co"></label>
 <div class="sb" id="sbx"><span id="ico-s"></span><input id="q" placeholder="Buscar…" autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
 <details class="mn" id="ex"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
 <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
 </div>
-<script>
   const logoGuardado = localStorage.getItem('cache_logo_proquing_b64');
   if (logoGuardado) {
     document.getElementById('splash-img').src = logoGuardado;
