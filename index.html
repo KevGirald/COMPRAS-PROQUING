@@ -4942,7 +4942,20 @@ setInterval(() => {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
     padding-left: var(--sw) !important;
   }
-
+  /* Soporte para botón ☰ (colapsar barra lateral) */
+  body.nav-collapsed,
+  body.sb-col,
+  body.menu-collapsed {
+    padding-left: 0 !important;
+  }
+  body.nav-collapsed nav#nav,
+  body.sb-col nav#nav,
+  body.menu-collapsed nav#nav {
+    transform: translateX(-100%) !important;
+    width: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
   /* 1. MENÚ LATERAL TIPO SIIGO NUBE (CON LOGO ARRIBA Y SECCIONES) */
   nav#nav {
     position: fixed !important;
@@ -5462,6 +5475,20 @@ font-weight: 700 !important;
   };
   aplicarEstructuraSaaS();
   setInterval(aplicarEstructuraSaaS, 500);
+    // Conectar botón ☰ para abrir/cerrar menú lateral en PC y celular
+  document.addEventListener('click', (e) => {
+    const btnMenu = e.target.closest('#btn-menu, #tog-nav, .hb button, header button');
+    if (btnMenu && btnMenu.textContent.includes('☰')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      document.body.classList.toggle('nav-collapsed');
+    }
+    // En pantallas pequeñas, cerrar menú automáticamente al tocar cualquier pestaña
+    if (window.innerWidth <= 860 && e.target.closest('nav#nav button')) {
+      document.body.classList.add('nav-collapsed');
+    }
+  }, true);
+
   // --- EVITAR QUE EL BOTÓN "X" DEL BUSCADOR CONGELE EL LOGO DE CARGA EN CELULAR ---
   const btnLimpiarBusc = document.getElementById('qx');
   if (btnLimpiarBusc) {
