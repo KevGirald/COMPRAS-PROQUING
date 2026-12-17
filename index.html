@@ -288,7 +288,6 @@ function persist(){let s='';try{localStorage.setItem('cobra3',JSON.stringify(DB)
 const nid=k=>{const t=T[k],m=DB[k].reduce((a,r)=>Math.max(a,parseInt(String(r[t.id]).replace(/\D/g,''))||0),0);return t.pf+String(m+1).padStart(t.pd,'0')};
 const tag=t=>`<span class="tag ${E(String(t).split(' ')[0])}">${E(t)}</span>`,bar=v=>`<div class="pb"><i style="width:${Math.min(100,v*100)}%;background:${v>1?'var(--bad)':v>=DB.cfg.um?'var(--warn)':'var(--acc)'}"></i></div>`
 const KS=Object.keys(T),SM={};KS.forEach(k=>SM[norm(T[k].s)]=k);SM.PRESUPUESTO='B';SM.ARTICULOS='A';
-const TABS=[['Resumen'],['Presupuesto','B'],['Órdenes','OC'],['Facturas','F'],['Pagos','G'],['Caja menor','C'],['Proveedores','V'],['Artículos','A'],['Proyectos','P'],['Requisiciones','R'],['Contratos','K'],['Gastos Internos','ADM'],['Archivos']];
 const cell=(v,y)=>v===''||v==null?'':y==='m'||y==='q'?f(v):y==='p'?p(v):y==='b'?bar(v)+p(v):y==='i'?Math.round(v*100)+'%':y==='g'||y==='e'?tag(v):E(v);
 const txt=(v,y)=>v===''||v==null?'':y==='m'||y==='q'?f(v):y==='p'||y==='b'?p(v):y==='i'?Math.round(v*100)+'%':String(v),al=y=>'mpbnqi'.includes(y)?'n':'';
 const tb=(h,ty,rows)=>`<div class="w"><table><tr>${h.map((x,i)=>`<th class="${al(ty[i])}">${E(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((v,i)=>`<td class="${al(ty[i])}">${cell(v,ty[i])}</td>`).join('')}</tr>`).join('')}</table></div>`;
