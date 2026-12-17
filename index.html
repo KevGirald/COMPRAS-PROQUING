@@ -5351,8 +5351,44 @@ setInterval(() => {
   }
   .saas-user-info strong { font-size: 12px !important; }
   .saas-user-info span { font-size: 10.5px !important; }
-</style>
-  
+  /* Responsive móvil: permite envolver elementos y muestra siempre Cerrar sesión */
+  @media (max-width: 860px) {
+    body, body:not(.dark-mode), body.dark-mode {
+      padding-left: 0 !important;
+    }
+    nav#nav {
+      position: static !important;
+      width: 100% !important;
+      flex-direction: row !important;
+      padding: 8px 12px !important;
+      overflow-x: auto !important;
+    }
+    .saas-brand-box, .saas-nav-grp { display: none !important; }
+    nav#nav button { width: auto !important; white-space: nowrap !important; }
+    header {
+      flex-wrap: wrap !important;
+      padding: 10px 12px !important;
+      overflow: visible !important;
+      position: static !important;
+    }
+    header .bar {
+      flex-wrap: wrap !important;
+      gap: 6px !important;
+    }
+    header .bar .sb {
+      flex: 1 1 100% !important;
+      max-width: 100% !important;
+      order: 10 !important;
+    }
+    .saas-user-pill {
+      margin-left: auto !important;
+    }
+    #btn-logout {
+      display: inline-flex !important;
+      flex-shrink: 0 !important;
+    }
+    main#m { padding: 14px !important; }
+  }  
 </style>
 <script>
 (() => {
