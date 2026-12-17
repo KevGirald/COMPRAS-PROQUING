@@ -5366,7 +5366,6 @@ setInterval(() => {
     if (lunaDup) lunaDup.remove();
 
     // Formatear usuario real (ignorando la hora "✓ 12:40") + Rol a la derecha
-    const bar = document.querySelector('header .bar');
     const svEl = document.getElementById('sv');
     const sesionGuardada = (() => { try { return JSON.parse(localStorage.getItem('proquing_sesion_activa') || '{}'); } catch(e) { return {}; } })();
     const nombreReal = sesionGuardada.nombre || (svEl && !svEl.textContent.includes('✓') ? svEl.textContent.replace('👤', '').split('·')[0].trim() : '');
