@@ -4950,18 +4950,20 @@ setInterval(() => {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
     padding-left: var(--sw) !important;
   }
-  /* Soporte para botón ☰ (colapsar barra lateral) */
+  /* Soporte prioritario para botón ☰ (colapsar barra lateral en claro y oscuro) */
   body.nav-collapsed,
-  body.sb-col,
-  body.menu-collapsed {
+  body:not(.dark-mode).nav-collapsed,
+  body.dark-mode.nav-collapsed {
     padding-left: 0 !important;
   }
   body.nav-collapsed nav#nav,
-  body.sb-col nav#nav,
-  body.menu-collapsed nav#nav {
-    transform: translateX(-100%) !important;
+  body:not(.dark-mode).nav-collapsed nav#nav,
+  body.dark-mode.nav-collapsed nav#nav {
+    transform: translateX(-105%) !important;
     width: 0 !important;
+    min-width: 0 !important;
     padding: 0 !important;
+    border: none !important;
     overflow: hidden !important;
   }
   /* 1. MENÚ LATERAL TIPO SIIGO NUBE (CON LOGO ARRIBA Y SECCIONES) */
@@ -5475,25 +5477,7 @@ setInterval(() => {
     document.body.classList.toggle('tab-resumen', S.tab === 'Resumen');
   };
 
-  const _origGoSaas = window.go;
-  window.go = function() {
-    sincronizarClaseTab();
-    if (_origGoSaas) _origGoSaas.apply(this, arguments);
-    aplicarEstructuraSaaS();
-  };
-
-  // Ejecutar una sola vez al cargar el DOM (sin setInterval que cause repintados)
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      sincronizarClaseTab();
-      aplicarEstructuraSaaS();
-    });
-  } else {
-    sincronizarClaseTab();
-    aplicarEstructuraSaaS();
-  }
-  // --- ACTIVAR BOTÓN ☰ PARA OCULTAR / MOSTRAR BARRA LATERAL ---
-  const conectarBotonMenu = () => {
+    const conectarBotonMenu = () => {
     const btnMenu = Array.from(document.querySelectorAll('header button')).find(b => b.textContent.includes('☰'));
     if (btnMenu && !btnMenu.dataset.saasMenu) {
       btnMenu.dataset.saasMenu = '1';
@@ -5504,7 +5488,26 @@ setInterval(() => {
       };
     }
   };
-  conectarBotonMenu();  
+
+  const _origGoSaas = window.go;
+  window.go = function() {
+    sincronizarClaseTab();
+    if (_origGoSaas) _origGoSaas.apply(this, arguments);
+    aplicarEstructuraSaaS();
+    conectarBotonMenu();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      sincronizarClaseTab();
+      aplicarEstructuraSaaS();
+      conectarBotonMenu();
+    });
+  } else {
+    sincronizarClaseTab();
+    aplicarEstructuraSaaS();
+    conectarBotonMenu();
+  } 
 })();
 </script>
 </body></html>
