@@ -5222,16 +5222,17 @@ setInterval(() => {
   .saas-page-head p { margin: 2px 0 0 0; font-size: 13px; color: var(--saas-mut); }
   .saas-quick-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-  /* 4. TARJETAS KPI IGUALES AL BOCETO EN MODO CLARO Y MODO OSCURO */
-  .kpis { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important; gap: 14px !important; margin-bottom: 18px !important; }
+    /* 4. TARJETAS KPI IGUALES AL BOCETO (TÍTULO ARRIBA, CIFRA DEBAJO, ÍCONO DERECHA) */
+  .kpis { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)) !important; gap: 14px !important; margin-bottom: 18px !important; }
   .k, .k.hero {
     border-radius: 14px !important;
-    padding: 16px 18px !important;
-    display: flex !important;
-    flex-direction: row-reverse !important;
-    justify-content: space-between !important;
+    padding: 15px 18px !important;
+    display: grid !important;
+    grid-template-columns: 1fr 40px !important;
+    grid-template-rows: auto auto !important;
     align-items: center !important;
-    gap: 12px !important;
+    column-gap: 12px !important;
+    row-gap: 3px !important;
     grid-column: span 1 !important;
   }
   body:not(.dark-mode) .k, body:not(.dark-mode) .k.hero {
@@ -5243,22 +5244,39 @@ setInterval(() => {
     background: #1e293b !important;
     border: 1px solid #334155 !important;
   }
-    .k > div {
-    flex: 1 !important;
-    min-width: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 2px !important;
+  .k > span {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+    line-height: 1.25 !important;
   }
-  .k .ico { width: 40px !important; height: 40px !important; border-radius: 50% !important; flex-shrink: 0 !important; background: #e0f2fe !important; color: #0284c7 !important; }
-  .k .ico[data-t="ok"] { background: #dcfce7 !important; color: #16a34a !important; }
-  .k .ico[data-t="warn"] { background: #fef3c7 !important; color: #d97706 !important; }
-  .k .ico[data-t="bad"] { background: #fee2e2 !important; color: #dc2626 !important; }
-  .k span { font-size: 12.5px !important; font-weight: 600 !important; color: #64748b !important; }
-  body.dark-mode .k span { color: #94a3b8 !important; }
-  .k b, .k.hero b { font-size: 20px !important; font-weight: 800 !important; margin-top: 4px !important; display: block !important; letter-spacing: -0.4px; }
-  body:not(.dark-mode) .k b, body:not(.dark-mode) .k.hero b { color: #0f172a !important; }
-  body.dark-mode .k b, body.dark-mode .k.hero b { color: #f8fafc !important; }
+  body.dark-mode .k > span { color: #94a3b8 !important; }
+  .k > b, .k.hero > b {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.4px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+  }
+  body:not(.dark-mode) .k > b, body:not(.dark-mode) .k.hero > b { color: #0f172a !important; }
+  body.dark-mode .k > b, body.dark-mode .k.hero > b { color: #f8fafc !important; }
+  .k > .ico {
+    grid-column: 2 !important;
+    grid-row: 1 / span 2 !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    background: #e0f2fe !important;
+    color: #0284c7 !important;
+  }
+  .k > .ico[data-t="ok"] { background: #dcfce7 !important; color: #16a34a !important; }
+  .k > .ico[data-t="warn"] { background: #fef3c7 !important; color: #d97706 !important; }
+  .k > .ico[data-t="bad"] { background: #fee2e2 !important; color: #dc2626 !important; }
 
   /* 5. TABLAS TIPO PLATAFORMA WEB */
   body:not(.dark-mode) .w, body:not(.dark-mode) .fm { background: #ffffff !important; border: 1px solid var(--saas-line) !important; border-radius: 14px !important; }
@@ -5347,10 +5365,13 @@ setInterval(() => {
     const lunaDup = document.getElementById('saas-theme-btn');
     if (lunaDup) lunaDup.remove();
 
-    // Formatear usuario corto (Nombre + Primer Apellido) + Rol a la derecha
+    // Formatear usuario real (ignorando la hora "✓ 12:40") + Rol a la derecha
+    const bar = document.querySelector('header .bar');
     const svEl = document.getElementById('sv');
-    if (bar && svEl && svEl.textContent.trim()) {
-      const palabras = svEl.textContent.replace('👤', '').split('·')[0].trim().split(/\s+/);
+    const sesionGuardada = (() => { try { return JSON.parse(localStorage.getItem('proquing_sesion_activa') || '{}'); } catch(e) { return {}; } })();
+    const nombreReal = sesionGuardada.nombre || (svEl && !svEl.textContent.includes('✓') ? svEl.textContent.replace('👤', '').split('·')[0].trim() : '');
+    if (bar && nombreReal) {
+      const palabras = nombreReal.split(/\s+/);
       const nombreCorto = palabras.length >= 3 ? `${palabras[0]} ${palabras[2]}` : palabras.join(' ');
       const iniciales = ((palabras[0]?.[0] || '') + (palabras[2]?.[0] || palabras[1]?.[0] || '')).toUpperCase() || 'KG';
       const rolTxt = (typeof usuarioEsRestringido === 'function' && usuarioEsRestringido()) ? 'Ingeniero / Residente' : 'Administrador';
@@ -5368,32 +5389,35 @@ setInterval(() => {
       else bar.appendChild(pill);
     }
 
-    // 4. En Resumen, poner "+ Nueva Orden", "+ Nuevo Gasto" y "Exportar" en la cabecera del contenido
+    // Mantener siempre visibles "+ Nueva Orden", "+ Nuevo Gasto", "Exportar" y "Subir" en Resumen
     const main = document.getElementById('m');
-    if (main && window.S && S.tab === 'Resumen' && !document.getElementById('saas-resumen-hd')) {
-      const selPr = document.getElementById('pr');
-      const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
-      const hd = document.createElement('div');
-      hd.id = 'saas-resumen-hd';
-      hd.className = 'saas-page-head';
-      hd.innerHTML = `
-        <div>
-          <h2>Resumen Financiero y Compras</h2>
-          <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
-        </div>
-        <div class="saas-quick-actions" id="saas-qa-box">
-          <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
-          <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
-        </div>`;
-      main.insertBefore(hd, main.firstChild);
-    }
+    if (main && window.S && S.tab === 'Resumen') {
+      let hd = document.getElementById('saas-resumen-hd');
+      if (!hd) {
+        const selPr = document.getElementById('pr');
+        const proyTxt = selPr ? (selPr.selectedOptions[0]?.textContent || 'Todos los proyectos') : 'Todos los proyectos';
+        hd = document.createElement('div');
+        hd.id = 'saas-resumen-hd';
+        hd.className = 'saas-page-head';
+        hd.innerHTML = `
+          <div>
+            <h2>Resumen Financiero y Compras</h2>
+            <p>${proyTxt} · Corte al ${document.getElementById('co')?.value || ''}</p>
+          </div>
+          <div class="saas-quick-actions" id="saas-qa-box">
+            <button type="button" class="b pri" onclick="S.tab='Órdenes';go();setTimeout(()=>form('OC'),60)">+ Nueva Orden</button>
+            <button type="button" class="b pri" onclick="S.tab='Gastos Internos';go();setTimeout(()=>form('ADM'),60)">+ Nuevo Gasto</button>
+          </div>`;
+        main.insertBefore(hd, main.firstChild);
+      }
 
-    // Mover Exportar (#ex) y Subir (#ico-u) fuera de la barra superior hacia las acciones de la página
-    const exEl = document.getElementById('ex');
-    const upEl = document.getElementById('ico-u');
-    const qaBox = document.getElementById('saas-qa-box') || document.querySelector('#m .ft');
-    if (exEl && qaBox && exEl.parentElement === bar) qaBox.appendChild(exEl);
-    if (upEl && qaBox && upEl.parentElement === bar) qaBox.appendChild(upEl);
+      // Asegurar que Exportar (#ex) y Subir (#ico-u) siempre estén dentro de #saas-qa-box
+      const qaBox = document.getElementById('saas-qa-box');
+      const exEl = document.getElementById('ex');
+      const upEl = document.getElementById('ico-u');
+      if (qaBox && exEl && exEl.parentElement !== qaBox) qaBox.appendChild(exEl);
+      if (qaBox && upEl && upEl.parentElement !== qaBox) qaBox.appendChild(upEl);
+    }
 
     // 5. Mostrar buscador rápido con atajo Ctrl + K en la barra superior
     const sbx = document.getElementById('sbx');
