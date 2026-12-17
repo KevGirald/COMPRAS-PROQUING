@@ -557,6 +557,7 @@ if(t.closest('#ls'))updTot()});
 document.addEventListener('input',e=>{if(e.target.closest('#ls'))updTot()});
 $('pr').onchange=e=>{S.pr=e.target.value;go()};$('co').value=S.co;$('co').onchange=e=>{S.co=e.target.value||today();go()};$('q').oninput=e=>{S.q=e.target.value;go()};
 window.DB = DB;
+window.S = S;  
 window.blank = blank;
 window.go = go;
 window.toast = toast;
@@ -1802,6 +1803,7 @@ form = function(k, id, pre, blank, rq) {
       }
     }
   };
+
   // Asegurar que si se crea un artículo nuevo desde "+ Nuevo", su nombre quede limpio sin "· Cant: X"
 
 const _origSvMejora = sv;
@@ -3587,7 +3589,7 @@ onAuthStateChanged(auth, (user) => {
     if (esLimitado) {
       const estiloRol = document.createElement('style');
       estiloRol.textContent = `
-        nav button:not([data-id="Requisiciones"]),
+        nav button:not([data-id="Requisiciones"]) { display: none !important; }
         [data-a="pick"],
         [data-a="xall"],
         #ex,
