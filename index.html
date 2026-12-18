@@ -1342,8 +1342,11 @@ const resumenGanadores = totalesPv
  y += 12;
  
 const concl = `RECOMENDACIÓN DE COMPRA COMBINADA (TOTAL ÓPTIMO CON IVA: ${fmtCOP(granTotalOptimo)}):\n${resumenGanadores}`;
-pcell(d, X, y, W, 16, concl, { b: 1, s: 8, top: 1 });
-
+d.setFont('helvetica', 'bold').setFontSize(7.8);
+const lineasConcl = d.splitTextToSize(concl, W - 4);
+const altConcl = Math.max(16, (lineasConcl.length * 3.8) + 5);
+if (y + altConcl > 202) { d.addPage(); y = 15; }
+pcell(d, X, y, W, altConcl, concl, { b: 1, s: 7.8, top: 1 });
 d.save(`Cuadro_Comparativo_${today()}.pdf`);
 };
 }  
@@ -2034,11 +2037,18 @@ go=function(){_goBusq();
  const h=document.querySelector('#m h2 small');
  $('qn').textContent=S.q&&h?h.textContent.replace(/[()]/g,''):''};
  const FMT={OC:['ORDEN DE COMPRA','FO-CMP-02'],RQ:['REQUISICIÓN DE COMPRAS','FO-CMP-01'],RP:['REPORTE DE COMPRAS Y PRESUPUESTO','FO-CMP-03'],CC:['CUADRO COMPARATIVO','FO-CMP-04'],SO:['ESTADO DE APORTES · CONSORCIO','FO-CMP-05'],EV:['EVALUACIÓN Y REEVALUACIÓN DE PROVEEDORES','FO-CMP-06']};
- function docHead(d,tp,extra){
+  function docHead(d,tp,extra){
  const R=d.internal.pageSize.getWidth()-14,[t,cod]=FMT[tp];
- try{d.addImage(LOGO,'JPEG',14,9,28,15)}catch(e){}
- d.setTextColor(27,35,38).setFont('helvetica','bold').setFontSize(11).text(DB.cfg.emp,46,14);
- d.setFont('helvetica','normal').setFontSize(8).setTextColor(93,106,110).text([DB.cfg.nit&&'NIT '+DB.cfg.nit,DB.cfg.dir,DB.cfg.tel&&'Tel. '+DB.cfg.tel].filter(Boolean),46,18.5);
+ const empSel=String(localStorage.getItem('proquing_empresa_activa')||DB.cfg.emp||'').toLowerCase();
+ let info={emp:'PROQUING SAS',nit:'901.147.490-6',dir:'CRA 2B OESTE 7-56, Cali',tel:'323 2803289'};
+ if(empSel.includes('city'))info={emp:'CITY G&R S.A.S.',nit:'901.379.275-4',dir:'Cali, Valle del Cauca',tel:'323 2803289'};
+ else if(empSel.includes('consorcio'))info={emp:'CONSORCIO S. CALI 2026 / PROQUING SAS',nit:'901.147.490-6',dir:'Cali, Valle del Cauca',tel:'323 2803289'};
+ if(DB.cfg.emp&&norm(DB.cfg.emp)===norm(info.emp))info=Object.assign(info,DB.cfg);
+
+ const logoCtx=(typeof obtenerLogoPorContexto==='function'&&obtenerLogoPorContexto())||LOGO;
+ try{d.addImage(logoCtx,'JPEG',14,9,28,15)}catch(e){}
+ d.setTextColor(27,35,38).setFont('helvetica','bold').setFontSize(11).text(info.emp,46,14);
+ d.setFont('helvetica','normal').setFontSize(8).setTextColor(93,106,110).text([info.nit&&'NIT '+info.nit,info.dir,info.tel&&'Tel. '+info.tel].filter(Boolean),46,18.5);
  d.setTextColor(27,35,38).setFont('helvetica','bold').setFontSize(t.length>16?15:20).text(t,R,17,{align:'right'});
  d.setFont('helvetica','normal').setFontSize(9).setTextColor(93,106,110).text('Código: '+cod+'  ·  Versión: 01'+(extra?'  ·  '+extra:''),R,23,{align:'right'});
  d.setDrawColor(43,95,126).setLineWidth(.8).line(14,28,R,28);
