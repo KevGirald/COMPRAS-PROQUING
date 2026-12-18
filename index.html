@@ -1221,7 +1221,8 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
       const linesDesc = d.splitTextToSize(descTxt, wDesc - 4);
       const rowH = Math.max(8, linesDesc.length * 3.6 + 2.8);
 
-      const maxH = d.internal.pageSize.getHeight() - 22;
+            const maxH = d.internal.pageSize.getHeight() - 22;
+      if (y + rowH > maxH) {
         d.addPage();
         ({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
       }
