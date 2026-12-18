@@ -5327,16 +5327,15 @@ setInterval(() => {
   header #ex,
   header #ico-u { display: none !important; }
 
-  header {
+    header {
     display: flex !important;
     align-items: center !important;
     flex-wrap: nowrap !important;
     gap: 8px !important;
     padding: 10px 18px !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
   header .hb { display: none !important; }
-  
   header .bar {
     flex: 1 1 auto !important;
     min-width: 0 !important;
@@ -5639,24 +5638,46 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     // Botones contextuales por pestaña (sin bucles setInterval)
     const ft = document.querySelector('#m .ft');
     if (ft) {
-      if (tabActiva === 'Presupuesto' && !document.getElementById('btn-imp-pres')) {
-        const lbl = document.createElement('label');
-        lbl.id = 'btn-imp-pres';
-        lbl.className = 'b pri';
-        lbl.style.cursor = 'pointer';
-        lbl.innerHTML = '📥 Importar Presupuesto Excel/CSV <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="importarPresupuestoObra(this)">';
-        ft.appendChild(lbl);
+            if (tabActiva === 'Presupuesto') {
+        if (!document.getElementById('btn-imp-pres')) {
+          const lbl = document.createElement('label');
+          lbl.id = 'btn-imp-pres';
+          lbl.className = 'b pri';
+          lbl.style.cursor = 'pointer';
+          lbl.innerHTML = '📥 Importar Presupuesto Excel/CSV <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="importarPresupuestoObra(this)">';
+          ft.appendChild(lbl);
+        }
+        if (!document.getElementById('btn-asig-proy-pres')) {
+          const bAsig = document.createElement('button');
+          bAsig.id = 'btn-asig-proy-pres';
+          bAsig.type = 'button';
+          bAsig.className = 'b';
+          bAsig.textContent = '📂 Asignar Proyecto a Seleccionadas';
+          bAsig.onclick = () => {
+            const ids = [...(S.sel.B || [])];
+            if (!ids.length) return toast('Marca al menos una partida (o la casilla superior para marcar todas).');
+            const opts = (DB.P || []).map(p => `<option value="${E(p.id)}">${E(p.id)} · ${E(p.nom)}</option>`).join('');
+            modal(`<h2>📂 Asignar Proyecto (${ids.length} partidas)</h2>
+              <div class="fl" style="margin:12px 0">Selecciona el Proyecto destino:
+                <select id="sel-proy-lote-b">${opts}</select>
+              </div>
+              <div class="ac">
+                <button type="button" class="b pri" id="ok-proy-lote-b">✅ Aplicar a ${ids.length} partidas</button>
+                <button type="button" class="b dg" data-a="x">✕</button>
+              </div>`);
+            $('ok-proy-lote-b').onclick = () => {
+              const pDest = $('sel-proy-lote-b').value;
+              (DB.B || []).forEach(b => { if (ids.includes(b.id)) b.p = pDest; });
+              S.sel.B.clear();
+              persist();
+              closeM();
+              go();
+              toast(`✓ ${ids.length} partidas asignadas al proyecto ${pDest}.`);
+            };
+          };
+          ft.appendChild(bAsig);
+        }
       }
-      if (tabActiva === 'Gastos Internos' && !document.getElementById('btn-pdf-adm')) {
-        const btn = document.createElement('button');
-        btn.id = 'btn-pdf-adm';
-        btn.type = 'button';
-        btn.className = 'b';
-        btn.textContent = '📄 Descargar PDF Gastos Internos';
-        btn.onclick = () => typeof window.pdfGastosInternos === 'function' && window.pdfGastosInternos();
-        ft.appendChild(btn);
-      }
-    }
 
     // Buscador rápido Ctrl + K
     const sbx = document.getElementById('sbx');
