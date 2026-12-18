@@ -3634,45 +3634,116 @@ onAuthStateChanged(auth, (user) => {
       if (btnReq) btnReq.click();
     }
 
-    if (!escuchando) {
-      escuchando = true;
-      window.borrarNube = async () => {
-        bloqueador = true;
-        try {
-          const baseLimpia = window.blank();
-          if (baseLimpia.cfg) baseLimpia.cfg.emp = empActiva.nombre;
-          await setDoc(docRef, baseLimpia);
-        } finally {
-          setTimeout(() => { bloqueador = false; }, 1500);
-        }
-      };
-              const docMaestrosRef = doc(db, "compras", "maestros_compartidos");
-        const ordenarCat = () => {
-          if (Array.isArray(window.DB.A)) {
-            window.DB.A.sort((a, b) => String(a.cod || '').localeCompare(String(b.cod || ''), undefined, { numeric: true }));
+          if (!escuchando) {
+        escuchando = true;
+        const TABLAS_DIVIDIDAS = ['P', 'B', 'R', 'COT', 'OC', 'L', 'F', 'G', 'C', 'K', 'SOC', 'ADM'];
+        window._nubeLista = false;
+
+        const aplicarYRenderizarDB = () => {
+          if (empActiva.id !== 'presupuesto_activo' && (!window.DB.cfg || !window.DB.cfg.emp || window.DB.cfg.emp === 'PROQUING S.A.S.')) {
+            window.DB.cfg = Object.assign({}, window.DB.cfg, { emp: empActiva.nombre });
           }
-         if (Array.isArray(window.DB.A)) {
-         window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
-         }
+          if (cacheMaestros.A.length) {
+            const mapA = new Map(cacheMaestros.A.map(x => [String(x.cod || '').toUpperCase(), x]));
+            (window.DB.A || []).forEach(a => { const k = String(a.cod || '').toUpperCase(); if (k && !mapA.has(k)) mapA.set(k, a); });
+            window.DB.A = Array.from(mapA.values());
+          }
+          if (cacheMaestros.V.length) {
+            const mapV = new Map(cacheMaestros.V.map(x => [String(x.id || '').toUpperCase(), x]));
+            (window.DB.V || []).forEach(v => { const k = String(v.id || '').toUpperCase(); if (k && !mapV.has(k)) mapV.set(k, v); });
+            window.DB.V = Array.from(mapV.values());
+          }
+          ordenarCat();
+          try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+          clearTimeout(window._timerRenderFB);
+          window._timerRenderFB = setTimeout(() => {
+            const huellaActual = JSON.stringify({
+              P: window.DB.P, B: window.DB.B, R: window.DB.R, COT: window.DB.COT,
+              OC: window.DB.OC, L: window.DB.L, F: window.DB.F, G: window.DB.G,
+              C: window.DB.C, K: window.DB.K, ADM: window.DB.ADM, cfg: window.DB.cfg
+            });
+            if (huellaActual === window._ultimaHuellaDB) return;
+            window._ultimaHuellaDB = huellaActual;
+            window.go();
+          }, 400);
+
+          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)} · ${empActiva.nombre}</span>`;
         };
 
-        let cacheMaestros = { A: [], V: [] };
-        onSnapshot(docMaestrosRef, (mSnap) => {
-          if (mSnap.exists()) {
-            const mData = mSnap.data();
-            if (Array.isArray(mData.A)) cacheMaestros.A = mData.A;
-            if (Array.isArray(mData.V)) cacheMaestros.V = mData.V;
-            if (!bloqueador && window.DB) {
-              if (cacheMaestros.A.length) window.DB.A = JSON.parse(JSON.stringify(cacheMaestros.A));
-              if (cacheMaestros.V.length) window.DB.V = JSON.parse(JSON.stringify(cacheMaestros.V));
-              ordenarCat();
-              try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
-              const mdEl = document.getElementById('md');
-              const hayModal = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
-              if (!hayModal) window.go();
-            }
+        let datosBaseCache = {};
+        const mezclarConHistorico = (tb) => {
+          const hist = Array.isArray(datosBaseCache[tb]) ? datosBaseCache[tb] : [];
+          const actual = Array.isArray(window.DB[tb]) ? window.DB[tb] : [];
+          if (!hist.length) return;
+          if (!actual.length) {
+            window.DB[tb] = hist;
+            return;
+          }
+          const getK = r => String(r.no || r.id || (r.p + '|' + r.cod) || (r.oc + '|' + r.des) || JSON.stringify(r)).toUpperCase();
+          const map = new Map(hist.map(x => [getK(x), x]));
+          actual.forEach(x => map.set(getK(x), x));
+          window.DB[tb] = Array.from(map.values());
+        };
+
+        onSnapshot(docRef, (snapshot) => {
+          window._nubeLista = true;
+          if (!bloqueador && snapshot.exists()) {
+            const data = snapshot.data();
+            datosBaseCache = data;
+            if (data.cfg) window.DB.cfg = Object.assign({}, window.DB.cfg, data.cfg);
+            TABLAS_DIVIDIDAS.forEach(tb => mezclarConHistorico(tb));
+            aplicarYRenderizarDB();
           }
         });
+
+        TABLAS_DIVIDIDAS.forEach(tb => {
+          const subDocRef = doc(db, "compras", `${empActiva.id}__${tb}`);
+          onSnapshot(subDocRef, (subSnap) => {
+            window._nubeLista = true;
+            if (!bloqueador && subSnap.exists()) {
+              const payload = subSnap.data();
+              if (Array.isArray(payload.items)) {
+                window.DB[tb] = payload.items;
+                aplicarYRenderizarDB();
+              }
+            }
+          });
+        });
+      }
+
+      window.guardarNube = async () => {
+        if (!auth.currentUser || !window._nubeLista) return;
+        bloqueador = true;
+        try {
+          if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
+          if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+
+          const limpia = JSON.parse(JSON.stringify(window.DB));
+          const tablas = ['P', 'B', 'R', 'COT', 'OC', 'L', 'F', 'G', 'C', 'K', 'SOC', 'ADM'];
+
+          const promesas = tablas.map(tb => {
+            const lista = Array.isArray(limpia[tb]) ? limpia[tb] : [];
+            delete limpia[tb];
+            return setDoc(doc(db, "compras", `${empActiva.id}__${tb}`), { items: lista });
+          });
+
+          promesas.push(setDoc(doc(db, "compras", "maestros_compartidos"), {
+            A: limpia.A || [],
+            V: limpia.V || []
+          }));
+          delete limpia.A;
+          delete limpia.V;
+
+          promesas.push(setDoc(docRef, limpia));
+
+          await Promise.all(promesas);
+          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong> <span style="color:#16a34a;font-size:11.5px">(✓ Sincronizado)</span>`;
+        } catch (err) {
+          console.error("Error guardando:", err);
+          alert("⚠️ Error de permisos o red al guardar en la nube.");
+        }
+        setTimeout(() => { bloqueador = false; }, 1000);
+      };
       } else {
       sessionStorage.removeItem('cambio_empresa_activo');
       document.documentElement.classList.remove('cambiando-emp');
