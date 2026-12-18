@@ -1163,42 +1163,46 @@ XLSX.writeFile(wb, `Comparativo_Proveedores_${today()}.xlsx`);
 };
 $('cp-pdf').onclick = () => {
 if (!grupos.length) return toast('Marque al menos un proveedor con cotizaciones para generar el PDF.');
-const cols = grupos.slice(0, 4);
+const cols = grupos; // Soporta 4, 6 o más proveedores sin recortar
 const { jsPDF } = window.jspdf;
-const d = new jsPDF({ orientation: 'landscape' });
-const X = 14, W = 269, GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
+const esMuchos = cols.length > 4;
+const d = new jsPDF({ orientation: 'landscape', format: esMuchos ? 'a3' : 'letter' });
+const pageW = d.internal.pageSize.getWidth();
+const X = 14, W = pageW - 28;
+const GRIS = { fill: new Array(75, 85, 99), txt: new Array(255, 255, 255) };
 const mapaArts = {};
 cols.forEach(g => {
-g.items.forEach(it => {
-if (!mapaArts[it.cod]) {
-mapaArts[it.cod] = { cod: it.cod, des: it.artDes, und: it.artUnd, cotsPorPv: {}, veces: 0 };
-}
-mapaArts[it.cod].cotsPorPv[g.pv] = it;
-mapaArts[it.cod].veces++;
-});
+  g.items.forEach(it => {
+    if (!mapaArts[it.cod]) {
+      mapaArts[it.cod] = { cod: it.cod, des: it.artDes, und: it.artUnd, cotsPorPv: {}, veces: 0 };
+    }
+    mapaArts[it.cod].cotsPorPv[g.pv] = it;
+    mapaArts[it.cod].veces++;
+  });
 });
 const listaArts = Object.values(mapaArts).sort((a, b) => (b.veces - a.veces) || a.cod.localeCompare(b.cod));
 const pintarEncabezadoTabla = (yIni) => {
-docHead(d, 'CC');
-pcell(d, X, 31, 189, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
-pcell(d, X + 189, 31, 80, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
-const nCols = Math.max(cols.length, 3);
-const wDesc = 68, wUnd = 11, wCant = 11, wGan = 33;
-const wPv = (W - wDesc - wUnd - wCant - wGan) / nCols;
-pcell(d, X, yIni, wDesc, 14, 'DESCRIPCIÓN DEL ARTÍCULO / SERVICIO', { b: 1, s: 8.5, al: 'center', ...GRIS });
-pcell(d, X + wDesc, yIni, wUnd, 14, 'UND', { b: 1, s: 8, al: 'center', ...GRIS });
-pcell(d, X + wDesc + wUnd, yIni, wCant, 14, 'CANT', { b: 1, s: 8, al: 'center', ...GRIS });
-for (let i = 0; i < nCols; i++) {
-const px = X + wDesc + wUnd + wCant + i * wPv;
-const nomLimpio = cols[i]
-? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim().slice(0, 22).toUpperCase()
-: `PROVEEDOR ${i + 1}`;
-pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: 8, al: 'center', ...GRIS });
-pcell(d, px, yIni + 7, wPv * 0.46, 7, 'VR. UNIT', { b: 1, s: 7, al: 'center', ...GRIS });
-pcell(d, px + wPv * 0.46, yIni + 7, wPv * 0.54, 7, 'VR. TOTAL', { b: 1, s: 7, al: 'center', ...GRIS });
-}
-pcell(d, X + W - wGan, yIni, wGan, 14, 'MEJOR OPCIÓN\n(POR ÍTEM)', { b: 1, s: 7.5, al: 'center', ...GRIS });
-return { y: yIni + 14, wDesc, wUnd, wCant, wPv, wGan, nCols };
+  docHead(d, 'CC');
+  pcell(d, X, 31, W * 0.7, 8, 'ELABORÓ: ' + (DB.cfg.emp || 'COORDINACIÓN DE COMPRAS'), { b: 1, s: 10 });
+  pcell(d, X + W * 0.7, 31, W * 0.3, 8, 'FECHA ELABORACIÓN: ' + today(), { b: 1, s: 10, al: 'right' });
+  const nCols = Math.max(cols.length, 3);
+  const wDesc = esMuchos ? 85 : 68, wUnd = 12, wCant = 12, wGan = esMuchos ? 42 : 33;
+  const wPv = (W - wDesc - wUnd - wCant - wGan) / nCols;
+  const fsHdr = cols.length >= 6 ? 6.8 : 8;
+  pcell(d, X, yIni, wDesc, 14, 'DESCRIPCIÓN DEL ARTÍCULO / SERVICIO', { b: 1, s: 8.5, al: 'center', ...GRIS });
+  pcell(d, X + wDesc, yIni, wUnd, 14, 'UND', { b: 1, s: 8, al: 'center', ...GRIS });
+  pcell(d, X + wDesc + wUnd, yIni, wCant, 14, 'CANT', { b: 1, s: 8, al: 'center', ...GRIS });
+  for (let i = 0; i < nCols; i++) {
+    const px = X + wDesc + wUnd + wCant + i * wPv;
+    const nomLimpio = cols[i]
+      ? cols[i].pvNom.split(/Tel[ée]fono|NIT|Dir|ORIGINAL/i)[0].trim().slice(0, 26).toUpperCase()
+      : `PROVEEDOR ${i + 1}`;
+    pcell(d, px, yIni, wPv, 7, nomLimpio, { b: 1, s: fsHdr, al: 'center', ...GRIS });
+    pcell(d, px, yIni + 7, wPv * 0.46, 7, 'VR. UNIT', { b: 1, s: 6.8, al: 'center', ...GRIS });
+    pcell(d, px + wPv * 0.46, yIni + 7, wPv * 0.54, 7, 'VR. TOTAL', { b: 1, s: 6.8, al: 'center', ...GRIS });
+  }
+  pcell(d, X + W - wGan, yIni, wGan, 14, 'MEJOR OPCIÓN\n(POR ÍTEM)', { b: 1, s: 7.5, al: 'center', ...GRIS });
+  return { y: yIni + 14, wDesc, wUnd, wCant, wPv, wGan, nCols };
 };
 let { y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41);
 const cantDef = Math.max(1, nn($('cp-cant').value));
@@ -1217,7 +1221,7 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
       const linesDesc = d.splitTextToSize(descTxt, wDesc - 4);
       const rowH = Math.max(8, linesDesc.length * 3.6 + 2.8);
 
-      if (y + rowH > 188) {
+      const maxH = d.internal.pageSize.getHeight() - 22;
         d.addPage();
         ({ y, wDesc, wUnd, wCant, wPv, wGan, nCols } = pintarEncabezadoTabla(41));
       }
@@ -1280,7 +1284,7 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
    y += rowH;
     });
 
-    if (y + 82 > 198) {
+    const maxH = d.internal.pageSize.getHeight() - 22;
       d.addPage();
       docHead(d, 'CC');
       y = 35;
