@@ -3637,6 +3637,21 @@ onAuthStateChanged(auth, (user) => {
           if (!escuchando) {
         escuchando = true;
         const TABLAS_DIVIDIDAS = ['P', 'B', 'R', 'COT', 'OC', 'L', 'F', 'G', 'C', 'K', 'SOC', 'ADM'];
+        let cacheMaestros = { A: [], V: [] };
+        const ordenarCat = () => {
+          if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
+          if (Array.isArray(window.DB.V)) window.DB.V.sort((a, b) => String(a.nom || a.id || '').localeCompare(String(b.nom || b.id || ''), 'es'));
+        };
+
+        onSnapshot(doc(db, "compras", "maestros_compartidos"), (mSnap) => {
+          if (!bloqueador && mSnap.exists()) {
+            const mData = mSnap.data();
+            if (Array.isArray(mData.A)) cacheMaestros.A = mData.A;
+            if (Array.isArray(mData.V)) cacheMaestros.V = mData.V;
+            aplicarYRenderizarDB();
+          }
+        });
+
         window._nubeLista = false;
 
         const aplicarYRenderizarDB = () => {
