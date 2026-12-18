@@ -1285,7 +1285,8 @@ const cantDef = Math.max(1, nn($('cp-cant').value));
    y += rowH;
     });
 
-    const maxH = d.internal.pageSize.getHeight() - 22;
+    const maxHFin = d.internal.pageSize.getHeight() - 22;
+    if (y + 82 > maxHFin) {
       d.addPage();
       docHead(d, 'CC');
       y = 35;
