@@ -340,7 +340,7 @@ if (k === 'A' && Array.isArray(DB.A)) DB.A.sort((a, b) => String(a.des || '').lo
 const t=T[k],c=cx(),rows=vis(k,c),all=DB[k],sel=S.sel[k]||(S.sel[k]=new Set()),nc=t.c.length,xs=t.x||[],ty=[...t.c.map(x=>x[2]),...xs.map(x=>x[2])],hd=[...t.c.map(x=>lb(x[1])),...xs.map(x=>x[0])],gv=(r,i)=>i<nc?r[t.c[i][0]]:xs[i-nc][1](r,c);
 const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="ant" data-id="${E(id)}">💸 Anticipo</button><button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}</td></tr>`}).join('');
 const ft=ty.map((y,i)=>y==='m'?`<td class="n"><b>${f(rows.reduce((s,r)=>s+nn(gv(r,i)),0))}</b></td>`:'<td></td>').join('');
-return`<h2>${E(t.n)} <small>(${rows.length}${rows.length!==all.length?' de '+all.length:''})</small></h2><div class="ft"><button class="b pri" data-a="nuevo" data-k="${k}">+ Nuevo</button>${sel.size?`<button class="b dg" data-a="del" data-k="${k}" title="Eliminar seleccionados">🗑 (${sel.size})</button>`:''}</div>${rows.length?`<div class="w"><table><thead><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th>Acciones</th></tr></thead><tbody>${body}</tbody><tfoot>${ft}</tfoot></table></div>`:'<p class="em">Sin registros aún. Haz clic en "+ Nuevo".</p>'}`;
+return`<h2>${E(t.n)} <small>(${rows.length}${rows.length!==all.length?' de '+all.length:''})</small></h2><div class="ft"><button class="b pri" data-a="nuevo" data-k="${k}">+ Nuevo</button>${sel.size?`<button class="b dg" data-a="delsel" data-k="${k}" title="Eliminar seleccionados">🗑 (${sel.size})</button>`:''}</div>${rows.length?`<div class="w"><table><thead><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th>Acciones</th></tr></thead><tbody>${body}</tbody><tfoot>${ft}</tfoot></table></div>`:'<p class="em">Sin registros aún. Haz clic en "+ Nuevo".</p>'}`;
 (rows.length?`<div class="w"><table><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th></th></tr>${body}<tfoot><tr><td></td>${ft}<td></td></tr></tfoot></table></div>`:'<div class="em">Sin registros. Use «+ Nuevo» o suba un archivo.</div>')}
 const V={Resumen(){if(!KS.some(k=>DB[k].length))return`<div class="fm"><h2>Comience aquí</h2><p>Suba su plantilla Excel o cree el primer proyecto. Todo queda guardado en este navegador y puede descargarse en cualquier momento.</p><div class="ac"><button class="b pri" data-a="pick">Subir archivo</button><button class="b" data-a="nuevo" data-k="P">Crear primer proyecto</button><button class="b" data-a="xemp">Descargar plantilla vacía</button></div></div>`;
 const R=rep(),nv=val();return`<div class="kpis">${R.K.map(([l,v,y])=>`<div class="k"><span>${E(l)}</span><b>${cell(v,y)}</b></div>`).join('')}</div>`+R.S.map(s=>`<h2>${E(s.n)}</h2>`+(s.r.length?tb(s.h,s.y,s.r):'<div class="em">Sin datos.</div>')).join('')+(nv.length?`<h2>Avisos de revisión (${nv.length})</h2><ul class="lg">${nv.slice(0,40).map(x=>`<li>${E(x)}</li>`).join('')}</ul>`:'')},
@@ -3201,50 +3201,33 @@ document.head.appendChild(stScroll);
 document.addEventListener('change', e => {
   if (e.target && e.target.matches('#m table input[type="checkbox"]')) {
     setTimeout(() => {
+      const k = e.target.dataset.k || '';
       const marcados = [...document.querySelectorAll('#m tbody input[data-a="chk"]:checked')];
+      if (k) S.sel[k] = new Set(marcados.map(c => c.dataset.id));
+
       const ft = document.querySelector('#m .ft');
       if (!ft) return;
-      let btnDel = ft.querySelector('[data-a="del"]');
+      let btnDel = ft.querySelector('[data-a="delsel"], [data-a="del"]');
+
       if (marcados.length > 0) {
         if (!btnDel) {
           btnDel = document.createElement('button');
           btnDel.type = 'button';
           btnDel.className = 'b dg';
-          btnDel.dataset.a = 'del';
-          btnDel.dataset.k = e.target.dataset.k || '';
           btnDel.title = 'Eliminar seleccionados';
           ft.insertBefore(btnDel, ft.children[1] || null);
         }
+        btnDel.dataset.a = 'delsel';
+        btnDel.dataset.k = k;
         btnDel.textContent = `🗑 (${marcados.length})`;
-        btnDel.onclick = ev => {
-          ev.stopImmediatePropagation();
-          const chks = [...document.querySelectorAll('#m tbody input[data-a="chk"]:checked')];
-          if (!chks.length) return;
-          const k = chks[0].dataset.k;
-          if (!confirm(`¿Eliminar ${chks.length} registro(s) seleccionado(s)?`)) return;
-          const ids = new Set(chks.map(c => c.dataset.id));
-        if (Array.isArray(DB[k])) {
-        const codsBorrados = new Set();
-        DB[k] = DB[k].filter((r, idx) => {
-        const rowId = typeof key === 'function' ? String(key(k, r)) : String(r.cod ?? r.id ?? r.no ?? idx);
-        const borrar = ids.has(rowId) || ids.has(String(idx));
-        if (borrar && r.cod) codsBorrados.add(r.cod);
-        return !borrar;
-            });
-       if (k === 'A' && codsBorrados.size && Array.isArray(DB.COT)) {
-        DB.COT = DB.COT.filter(c => !codsBorrados.has(c.cod));
-        }
-          }
-          persist();
-          go();
-          toast(`✓ ${chks.length} registro(s) eliminado(s)`);
-        };
+        btnDel.onclick = null;
       } else if (btnDel) {
         btnDel.remove();
       }
     }, 10);
   }
 });
+
 /* ---------- BOTÓN ROJO "✕" EN VENTANAS Y CATÁLOGO LIMPIO EN ARTÍCULOS ---------- */
 // 1. Transformar cualquier botón "Cerrar" en "✕" rojo apenas se abre una ventana
 setInterval(() => {
@@ -3746,15 +3729,12 @@ onAuthStateChanged(auth, (user) => {
               const payload = subSnap.data();
               if (Array.isArray(payload.items)) {
                 window.DB[tb] = payload.items;
-                mezclarConHistorico(tb);
                 aplicarYRenderizarDB();
               }
             }
           });
         });
-
       }
-
       window.guardarNube = async () => {
         if (!auth.currentUser) return;
         bloqueador = true;
