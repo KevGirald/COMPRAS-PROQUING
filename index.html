@@ -5693,28 +5693,22 @@ setInterval(() => {
     aplicarEstructuraSaaS();
     conectarBotonMenu();
   }
-  // --- ACTIVAR CIERRE DE SESIÓN Y RESTRICCIONES DE ROL ---
-  document.addEventListener('click', (e) => {
-    const btnSalir = e.target.closest('#btn-logout, button[title="Cerrar sesión"]');
-    if (!btnSalir) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    // --- CIERRE DE SESIÓN DIRECTO (BORRA FIREBASE + SESIÓN LOCAL Y RECARGA) ---
+  const ejecutarLogoutTotal = (e) => {
+    if (e) { e.preventDefault(); e.stopImmediatePropagation(); }
     try {
-      localStorage.removeItem('saas_cache_user_pill');
-   localStorage.removeItem('saas_cache_user_pill');
-   localStorage.removeItem('saas_ultimo_usuario');
-   localStorage.removeItem('proquing_sesion_activa');
-   localStorage.removeItem('proquing_email_activo');
+      localStorage.clear();
+      sessionStorage.clear();
+      if (window.indexedDB) {
+        indexedDB.deleteDatabase('firebaseLocalStorageDb');
+      }
     } catch (err) {}
-        if (window.auth) {
-      import('https://gstatic.com')
-        .then(({ signOut }) => signOut(window.auth))
-        .catch(() => {})
-        .finally(() => location.reload());
-    } else if (typeof window.cerrarSesion === 'function') {
-      window.cerrarSesion();
-    } else {
-      location.reload();
+    setTimeout(() => { window.location.href = window.location.pathname; }, 80);
+  };
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-logout, button[title="Cerrar sesión"]')) {
+      ejecutarLogoutTotal(e);
     }
   }, true);
 
@@ -5780,7 +5774,181 @@ setInterval(() => {
   if (svObs) {
     new MutationObserver(sincronizarAvatarFirebase).observe(svObs, { childList: true, characterData: true, subtree: true });
   }
-  setTimeout(sincronizarAvatarFirebase, 300);  
+  setTimeout(sincronizarAvatarFirebase, 300);
+// === IMPORTADOR DE PRESUPUESTO DE OBRA (CAPÍTULOS + ÍTEMS) Y CONTROL EN REQUISICIONES ===
+window.importarPresupuestoObra = function(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const proySel = document.getElementById('pr')?.value;
+  if (!proySel || proySel === 'ALL') {
+    input.value = '';
+    return toast('⚠️ Selecciona arriba un Proyecto específico antes de importar su presupuesto.');
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let capPrincipal = '';
+    let subCapitulo = '';
+    let cargados = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].map(c => String(c ?? '').trim());
+      const lineaTxt = r.join(' ').toUpperCase();
+
+      // Detener lectura al llegar al cierre de costos directos (evita leer APUs o Insumos de abajo)
+      if (lineaTxt.includes('SUBTOTAL COSTOS DIRECTOS')) break;
+
+      const colItem = r[1] || r[0];
+      const colDes = r[2] || '';
+      const colUnd = r[3] || '';
+      const colCan = parseFloat(String(r[4] || '0').replace(/,/g, '.')) || 0;
+      const colPu = parseFloat(String(r[5] || '0').replace(/,/g, '.')) || 0;
+
+      // Detectar Capítulo Principal (ej: "1" -> "OBRAS VIALES Y CICLORUTA")
+      if (/^\d+$/.test(colItem) && colDes && !colUnd) {
+        capPrincipal = `${colItem}. ${colDes}`;
+        subCapitulo = '';
+        continue;
+      }
+
+      // Detectar Subcapítulo (ej: "1.5" -> "CONCRETOS")
+      if (/^\d+\.\d+$/.test(colItem) && colDes && !colUnd) {
+        subCapitulo = `${colItem} ${colDes}`;
+        continue;
+      }
+
+      // Detectar Ítem presupuestal válido (ej: "1,5,1" o "1.5.1" con unidad y cantidad > 0)
+      if (/^\d+[.,]\d+([.,]\d+)?$/.test(colItem) && colDes && colUnd && colCan > 0) {
+        const capFinal = subCapitulo || capPrincipal || 'GENERAL';
+        const codLimpio = colItem.replace(/,/g, '.');
+        DB.B.push({
+          id: nid('B'),
+          p: proySel,
+          cap: capFinal,
+          cod: codLimpio,
+          des: colDes,
+          und: colUnd.toUpperCase(),
+          can: colCan,
+          pu: colPu
+        });
+        cargados++;
+      }
+    }
+
+    input.value = '';
+    if (!cargados) return toast('⚠️ No se encontraron ítems válidos antes de SUBTOTAL COSTOS DIRECTOS.');
+    persist();
+    go();
+    toast(`✓ ${cargados} partidas importadas con sus capítulos al proyecto ${proySel}.`);
+  };
+  reader.readAsArrayBuffer(file);
+};
+
+// 1. Inyectar botón "📥 Importar Presupuesto" en la pestaña Presupuesto
+setInterval(() => {
+  if (window.S && S.tab === 'Presupuesto') {
+    const ft = document.querySelector('#m .ft');
+    if (ft && !document.getElementById('btn-imp-pres')) {
+      const lbl = document.createElement('label');
+      lbl.id = 'btn-imp-pres';
+      lbl.className = 'b pri';
+      lbl.style.cursor = 'pointer';
+      lbl.innerHTML = '📥 Importar Presupuesto Excel/CSV <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="importarPresupuestoObra(this)">';
+      ft.appendChild(lbl);
+    }
+  }
+}, 500);
+
+// 2. Habilitar selector de Capítulo Presupuestal con alerta de saldo dentro del formulario de Requisición
+const _origFormCap = window.form;
+window.form = function(k, id, pre) {
+  if (_origFormCap) _origFormCap.apply(this, arguments);
+  if (k === 'R') {
+    setTimeout(() => {
+      const selProy = document.getElementById('f_p');
+      const matEl = document.getElementById('f_mat');
+      if (!selProy || !matEl || document.getElementById('box-cap-req')) return;
+
+      const regActual = id ? (DB.R || []).find(x => x.id === id) : null;
+      const boxCap = document.createElement('div');
+      boxCap.id = 'box-cap-req';
+      boxCap.className = 'fl';
+      boxCap.style.cssText = 'grid-column:1/-1;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:6px';
+      boxCap.innerHTML = `
+        <label style="font-weight:700;font-size:12.5px;color:#0f172a;display:block;margin-bottom:4px">📂 Capítulo / Ítem de Presupuesto al que pertenece *</label>
+        <select id="f_cap" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font-size:13px"></select>
+        <div id="info-saldo-cap" style="font-size:12px;margin-top:6px;color:#475569"></div>
+      `;
+      matEl.closest('.fl').parentElement.insertBefore(boxCap, matEl.closest('.fl'));
+
+      const selCap = document.getElementById('f_cap');
+      const infoSaldo = document.getElementById('info-saldo-cap');
+
+      const actualizarOpcionesCapitulo = () => {
+        const pId = selProy.value;
+        const partidas = (DB.B || []).filter(b => b.p === pId);
+        const capsUnicos = [...new Set(partidas.map(b => b.cap).filter(Boolean))];
+
+        let opts = `<option value="">-- Seleccionar capítulo de presupuesto (${partidas.length} ítems) --</option>`;
+        capsUnicos.forEach(cNom => {
+          const itemsCap = partidas.filter(b => b.cap === cNom);
+          const totCap = itemsCap.reduce((s, b) => s + (nn(b.can) * nn(b.pu)), 0);
+          opts += `<optgroup label="${E(cNom)} · Presup: ${f(totCap)}">`;
+          opts += `<option value="${E(cNom)}">📁 TODO EL CAPÍTULO: ${E(cNom)}</option>`;
+          itemsCap.forEach(it => {
+            const valIt = `${cNom} › ${it.cod} ${it.des}`;
+            opts += `<option value="${E(valIt)}">${E(it.cod)} · ${E(it.des)} (${it.can} ${it.und})</option>`;
+          });
+          opts += `</optgroup>`;
+        });
+        selCap.innerHTML = opts;
+        if (regActual?.cap) selCap.value = regActual.cap;
+        mostrarSaldoCapitulo();
+      };
+
+      const mostrarSaldoCapitulo = () => {
+        const val = selCap.value;
+        const pId = selProy.value;
+        if (!val) {
+          infoSaldo.innerHTML = 'Selecciona un capítulo para verificar su disponibilidad presupuestal.';
+          return;
+        }
+        const capBase = val.split('›')[0].trim();
+        const presCap = (DB.B || []).filter(b => b.p === pId && b.cap === capBase)
+          .reduce((s, b) => s + (nn(b.can) * nn(b.pu)), 0);
+
+        // Sumar órdenes comprometidas en ese proyecto y capítulo
+        const c = cx();
+        const compCap = (DB.OC || []).filter(o => o.p === pId && o.est !== 'Anulada' && String(o.cap || '').startsWith(capBase))
+          .reduce((s, o) => s + (c.ot[o.no]?.t || 0), 0);
+
+        const disp = presCap - compCap;
+        const color = disp < 0 ? '#dc2626' : '#047857';
+        infoSaldo.innerHTML = `<strong>Presupuesto Capítulo:</strong> ${f(presCap)} · <strong>Comprometido OC:</strong> ${f(compCap)} · <span style="color:${color};font-weight:800">Disponible: ${f(disp)}</span>`;
+      };
+
+      selProy.addEventListener('change', actualizarOpcionesCapitulo);
+      selCap.addEventListener('change', mostrarSaldoCapitulo);
+      actualizarOpcionesCapitulo();
+
+      // Guardar el capítulo seleccionado al pulsar Guardar en Requisición
+      document.querySelector('#md')?.addEventListener('click', (e) => {
+        if (e.target.closest('[data-a="ok"], [data-a="okn"]')) {
+          const capElegido = selCap.value;
+          const reqId = document.getElementById('f_id')?.value;
+          setTimeout(() => {
+            const reg = (DB.R || []).find(r => r.id === reqId);
+            if (reg) { reg.cap = capElegido; persist(); }
+          }, 70);
+        }
+      }, true);
+    }, 50);
+  }
+};  
 })();
 </script>
 </body></html>
