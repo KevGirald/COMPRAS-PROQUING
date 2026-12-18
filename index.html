@@ -376,6 +376,8 @@ function rGraficos(){
   if (prevBox) prevBox.remove();
   const box=document.createElement('div');
   box.id = 'box-graficos-resumen';
+  box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0';
+  box.innerHTML=`
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Presupuesto vs. Comprometido</div><div style="height:155px;position:relative"><canvas id="ch-pres"></canvas></div></div>
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Distribución por Capítulo</div><div style="height:155px;position:relative"><canvas id="ch-cat"></canvas></div></div>
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Estado de Cartera y Pagos</div><div style="height:155px;position:relative"><canvas id="ch-pag"></canvas></div></div>
