@@ -5496,6 +5496,14 @@ setInterval(() => {
   body.rol-residente .saas-nav-grp,
   body.rol-residente .saas-quick-actions {
     display: none !important;
+  }
+  /* Asegurar que los modales (Cuadro Comparativo, PDFs, Formularios) siempre queden POR ENCIMA de la barra superior */
+  #md,
+  #cot-pdf-preview,
+  .modal-backdrop,
+  [id*="modal"],
+  [class*="modal"] {
+    z-index: 9999 !important;
   }  
 </style> 
 <script>
