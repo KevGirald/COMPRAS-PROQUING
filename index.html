@@ -5487,6 +5487,12 @@ setInterval(() => {
     .saas-user-info strong { font-size: 11px !important; }
     #btn-logout { display: inline-flex !important; flex-shrink: 0 !important; }
     main#m { padding: 12px 16px !important; }
+  }
+  /* Restricción estricta para Ingenieros / Residentes: solo ven Requisiciones */
+  body.rol-residente nav#nav button:not([data-id="Requisiciones"]),
+  body.rol-residente .saas-nav-grp,
+  body.rol-residente .saas-quick-actions {
+    display: none !important;
   }  
 </style> 
 <script>
@@ -5686,7 +5692,44 @@ setInterval(() => {
     sincronizarClaseTab();
     aplicarEstructuraSaaS();
     conectarBotonMenu();
-  } 
+  }
+  // --- ACTIVAR CIERRE DE SESIÓN Y RESTRICCIONES DE ROL ---
+  document.addEventListener('click', (e) => {
+    const btnSalir = e.target.closest('#btn-logout, button[title="Cerrar sesión"]');
+    if (!btnSalir) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try {
+      localStorage.removeItem('saas_cache_user_pill');
+      localStorage.removeItem('proquing_sesion_activa');
+      localStorage.removeItem('proquing_email_activo');
+    } catch (err) {}
+    if (window.firebase && firebase.auth) {
+      firebase.auth().signOut().finally(() => location.reload());
+    } else if (typeof window.cerrarSesion === 'function') {
+      window.cerrarSesion();
+    } else {
+      location.reload();
+    }
+  }, true);
+
+  // Sincronizar clase rol-residente en <body> según el usuario activo
+  const verificarRolEnBody = () => {
+    const svEl = document.getElementById('sv');
+    const cache = (() => { try { return JSON.parse(localStorage.getItem('saas_cache_user_pill') || '{}'); } catch(e) { return {}; } })();
+    const txt = (svEl?.textContent || cache.nombre || '').toLowerCase();
+    const ADMINS = ['kevin', 'jairo', 'compras', 'gerencia', 'admin'];
+    const esAdmin = ADMINS.some(a => txt.includes(a)) || (typeof usuarioEsRestringido === 'function' && !usuarioEsRestringido());
+    const esResidente = Boolean(txt) && !esAdmin;
+
+    document.body.classList.toggle('rol-residente', esResidente);
+    if (esResidente && window.S && S.tab !== 'Requisiciones') {
+      S.tab = 'Requisiciones';
+      if (typeof window.go === 'function') window.go();
+    }
+  };
+  verificarRolEnBody();
+  setInterval(verificarRolEnBody, 800);  
 })();
 </script>
 </body></html>
