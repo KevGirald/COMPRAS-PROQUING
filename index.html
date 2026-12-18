@@ -5706,8 +5706,11 @@ setInterval(() => {
    localStorage.removeItem('proquing_sesion_activa');
    localStorage.removeItem('proquing_email_activo');
     } catch (err) {}
-    if (window.firebase && firebase.auth) {
-      firebase.auth().signOut().finally(() => location.reload());
+        if (window.auth) {
+      import('https://gstatic.com')
+        .then(({ signOut }) => signOut(window.auth))
+        .catch(() => {})
+        .finally(() => location.reload());
     } else if (typeof window.cerrarSesion === 'function') {
       window.cerrarSesion();
     } else {
