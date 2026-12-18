@@ -359,7 +359,7 @@ function go(){$('t').textContent=DB.cfg.emp+' · Compras y presupuesto de obra';
 $('pr').innerHTML='<option value="TODOS">Todos los proyectos</option>'+DB.P.map(x=>`<option value="${E(x.id)}">${E(x.id+' · '+x.nom)}</option>`).join('');$('pr').value=S.pr;
 $('nav').innerHTML=TABS.map(([n])=>`<button data-a="tab" data-id="${n}" class="${n===S.tab?'on':''}">${n}</button>`).join('');
 const t=TABS.find(x=>x[0]===S.tab);$('m').innerHTML=S.tab==='Resumen'||S.tab==='Archivos'?V[S.tab]():list(t[1])}
-function pintarGraficos(){
+function rGraficos(){
   if(S.tab!=='Resumen'||!window.Chart)return;
   const m=$('m');if(!m)return;
   const box=document.createElement('div');
@@ -419,7 +419,7 @@ function pintarGraficos(){
   });
 }
 
- const _origGo=go;go=function(){_origGo();pintarGraficos();};
+ const _origGo=go;go=function(){_origGo();rGraficos();};
  
 /* ---------- formularios ---------- */
 const opts=(a,v)=>{a=a.map(x=>Array.isArray(x)?x:[x,x]);if(v!==''&&v!=null&&!a.some(x=>String(x[0])===String(v)))a=[...a,[v,v]];return a.map(([x,l])=>`<option value="${E(x)}" ${String(x)===String(v??'')?'selected':''}>${E(l)}</option>`).join('')};
@@ -5701,8 +5701,10 @@ setInterval(() => {
     e.stopImmediatePropagation();
     try {
       localStorage.removeItem('saas_cache_user_pill');
-      localStorage.removeItem('proquing_sesion_activa');
-      localStorage.removeItem('proquing_email_activo');
+   localStorage.removeItem('saas_cache_user_pill');
+   localStorage.removeItem('saas_ultimo_usuario');
+   localStorage.removeItem('proquing_sesion_activa');
+   localStorage.removeItem('proquing_email_activo');
     } catch (err) {}
     if (window.firebase && firebase.auth) {
       firebase.auth().signOut().finally(() => location.reload());
@@ -5729,7 +5731,53 @@ setInterval(() => {
     }
   };
   verificarRolEnBody();
-  setInterval(verificarRolEnBody, 800);  
+  setInterval(verificarRolEnBody, 800);
+  // --- ACTUALIZAR AVATAR Y ROL CON EL USUARIO REAL DE FIREBASE ---
+  const sincronizarAvatarFirebase = () => {
+    const fbUser = window.firebase?.auth?.().currentUser;
+    const svEl = document.getElementById('sv');
+    let nombre = '';
+    const emailAct = (fbUser?.email || localStorage.getItem('proquing_email_activo') || '').toLowerCase();
+
+    if (svEl && svEl.textContent.includes('👤')) {
+      nombre = svEl.textContent.replace('👤', '').split('·')[0].trim();
+    } else if (fbUser && fbUser.email) {
+      nombre = (typeof window.obtenerNombreUsuario === 'function')
+        ? window.obtenerNombreUsuario(fbUser.email)
+        : fbUser.email.split('@')[0].replace(/[._]/g, ' ');
+    }
+    if (!nombre) return;
+
+    const ADMINS = ['kevin', 'jairo', 'compras', 'gerencia', 'admin'];
+    const esAdmin = ADMINS.some(a => nombre.toLowerCase().includes(a) || emailAct.includes(a));
+    const rol = esAdmin ? 'Administrador' : 'Ingeniero / Residente';
+
+    try {
+      localStorage.setItem('saas_ultimo_usuario', nombre);
+      localStorage.setItem('saas_cache_user_pill', JSON.stringify({ nombre, rol }));
+    } catch (e) {}
+
+    document.body.classList.toggle('rol-residente', !esAdmin);
+
+    const palabras = nombre.trim().split(/\s+/);
+    const nombreCorto = palabras.length >= 3 ? `${palabras[0]} ${palabras[2]}` : palabras.join(' ');
+    const iniciales = ((palabras[0]?.[0] || '') + (palabras[2]?.[0] || palabras[1]?.[0] || '')).toUpperCase() || 'US';
+
+    const pill = document.getElementById('saas-user-pill');
+    if (pill) {
+      pill.innerHTML = `<div class="saas-avatar">${iniciales}</div><div class="saas-user-info"><strong>${nombreCorto}</strong><span>${rol}</span></div>`;
+      pill.style.display = 'inline-flex';
+    }
+  };
+
+  if (window.firebase?.auth) {
+    firebase.auth().onAuthStateChanged(() => setTimeout(sincronizarAvatarFirebase, 80));
+  }
+  const svObs = document.getElementById('sv');
+  if (svObs) {
+    new MutationObserver(sincronizarAvatarFirebase).observe(svObs, { childList: true, characterData: true, subtree: true });
+  }
+  setTimeout(sincronizarAvatarFirebase, 300);  
 })();
 </script>
 </body></html>
