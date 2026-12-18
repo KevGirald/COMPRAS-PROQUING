@@ -5501,9 +5501,8 @@ setInterval(() => {
 </style> 
 <script>
 (() => {
-  // Detener cualquier setInterval residual de parches anteriores para liberar CPU
-  const maxId = window.setInterval(() => {}, 99999);
-  for (let i = 1; i <= maxId; i++) window.clearInterval(i);
+ const sp = document.getElementById('app-splash');
+if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'; }, 250); }
 
   const SECCIONES_MENU = {
     'Resumen': 'PANEL',
