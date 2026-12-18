@@ -5675,11 +5675,12 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
               toast(`✓ ${ids.length} partidas asignadas al proyecto ${pDest}.`);
             };
           };
-          ft.appendChild(bAsig);
-        }
+      ft.appendChild(bAsig);
       }
+    }
+  }
 
-    // Buscador rápido Ctrl + K
+  // Buscador rápido Ctrl + K
     const sbx = document.getElementById('sbx');
     const qInp = document.getElementById('q');
     if (sbx && qInp && tabActiva === 'Resumen') {
@@ -5746,8 +5747,7 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
   if (svObs) {
     new MutationObserver(actualizarUsuarioYRol).observe(svObs, { childList: true, characterData: true, subtree: true });
   }
-renderizarInterfazUnificada();
-}    
+renderizarInterfazUnificada();    
 })();
 </script>
 </body></html>
