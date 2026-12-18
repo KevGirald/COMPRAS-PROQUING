@@ -5712,13 +5712,21 @@ setInterval(() => {
     }
   }, true);
 
-  // Sincronizar clase rol-residente en <body> según el usuario activo
+    // Sincronizar clase rol-residente desde el instante 0 usando caché local (evita parpadeo en Admin)
   const verificarRolEnBody = () => {
     const svEl = document.getElementById('sv');
     const cache = (() => { try { return JSON.parse(localStorage.getItem('saas_cache_user_pill') || '{}'); } catch(e) { return {}; } })();
     const txt = (svEl?.textContent || cache.nombre || '').toLowerCase();
+    const rolCache = String(cache.rol || '').toLowerCase();
+
+    // Si aún no hay texto de usuario pero la caché dice Administrador, no restringir
+    if (rolCache === 'administrador' && !svEl?.textContent.includes('👤')) {
+      document.body.classList.remove('rol-residente');
+      return;
+    }
+
     const ADMINS = ['kevin', 'jairo', 'compras', 'gerencia', 'admin'];
-    const esAdmin = ADMINS.some(a => txt.includes(a)) || (typeof usuarioEsRestringido === 'function' && !usuarioEsRestringido());
+    const esAdmin = ADMINS.some(a => txt.includes(a)) || rolCache === 'administrador';
     const esResidente = Boolean(txt) && !esAdmin;
 
     document.body.classList.toggle('rol-residente', esResidente);
