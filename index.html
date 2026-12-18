@@ -207,11 +207,23 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 <div class="bar"><label>Proyecto <select id="pr"></select></label><label>Fecha de corte <input type="date" id="co"></label>
 <div class="sb" id="sbx"><span id="ico-s"></span><input id="q" placeholder="Buscar…" autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
 <details class="mn" id="ex"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
+<button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><div id="saas-user-pill" class="saas-user-pill" style="display:none"></div><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
 <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
 </div>
 <script>
   const empSplash = localStorage.getItem('proquing_empresa_activa') || '';
   const imgEmp = empSplash.includes('consorcio') ? 'logo-consorcio.png' : empSplash.includes('city') ? 'logo-city.png' : 'image%20(9).png';
+    try {
+    const uCache = JSON.parse(localStorage.getItem('saas_cache_user_pill') || '{}');
+    if (uCache.nombre) {
+      const p = uCache.nombre.split(/\s+/);
+      const nCorto = p.length >= 3 ? `${p[0]} ${p[2]}` : p.join(' ');
+      const ini = ((p[0]?.[0] || '') + (p[2]?.[0] || p[1]?.[0] || '')).toUpperCase() || 'KG';
+      const pillEl = document.getElementById('saas-user-pill');
+      pillEl.innerHTML = `<div class="saas-avatar">${ini}</div><div class="saas-user-info"><strong>${nCorto}</strong><span>${uCache.rol || 'Administrador'}</span></div>`;
+      pillEl.style.display = 'inline-flex';
+    }
+  } catch (e) {}
   document.getElementById('splash-img').src = imgEmp;
   document.getElementById('lg').src = imgEmp;
 </script>
@@ -5477,7 +5489,9 @@ setInterval(() => {
         pill.className = 'saas-user-pill';
       }
       pill.innerHTML = `<div class="saas-avatar">${iniciales}</div><div class="saas-user-info"><strong>${nombreCorto}</strong><span>${rolTxt}</span></div>`;
-
+            pill.style.display = 'inline-flex';
+      try { localStorage.setItem('saas_cache_user_pill', JSON.stringify({ nombre: nombreReal, rol: rolTxt })); } catch (e) {}
+      
       const btnLogout = document.getElementById('btn-logout');
       if (btnLogout) bar.insertBefore(pill, btnLogout);
       else bar.appendChild(pill);
