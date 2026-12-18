@@ -5667,7 +5667,11 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
               </div>`);
             $('ok-proy-lote-b').onclick = () => {
               const pDest = $('sel-proy-lote-b').value;
-              (DB.B || []).forEach(b => { if (ids.includes(b.id)) b.p = pDest; });
+                            (DB.B || []).forEach(b => {
+                if (ids.includes(key('B', b)) || ids.includes(b.id) || b.p === 'TODOS') {
+                  b.p = pDest;
+                }
+              });
               S.sel.B.clear();
               persist();
               closeM();
