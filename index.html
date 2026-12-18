@@ -4423,7 +4423,7 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     }
   }, true);
 
-  const ocultarSplash = () => {
+    window.ocultarSplash = () => {
     sessionStorage.removeItem('cambio_empresa_activo');
     sessionStorage.removeItem('cerrando_sesion_activo');
     document.documentElement.classList.remove('cambiando-emp');
@@ -4433,7 +4433,15 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
     if (sp) sp.classList.add('oculto');
   };
 
-  setTimeout(ocultarSplash, 750);
+  // Esperar a que Firebase pinte los datos reales (máximo 2.5s de respaldo si no hay red)
+  const _origGoSplash = window.go;
+  window.go = function() {
+    if (_origGoSplash) _origGoSplash.apply(this, arguments);
+    if (document.querySelector('#m .kpis') || document.querySelector('#m table')) {
+      window.ocultarSplash();
+    }
+  };
+  setTimeout(window.ocultarSplash, 2500);
 
   window.addEventListener('load', () => {
     aplicarLogoEmpresa();
