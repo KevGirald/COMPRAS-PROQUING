@@ -1353,7 +1353,8 @@ const lineasConcl = d.splitTextToSize(concl, W - 4);
 const altConcl = Math.max(16, (lineasConcl.length * 3.8) + 5);
 if (y + altConcl > 202) { d.addPage(); y = 15; }
 pcell(d, X, y, W, altConcl, concl, { b: 1, s: 7.8, top: 1 });
-d.save(`Cuadro_Comparativo_${today()}.pdf`);
+    d.save(`Cuadro_Comparativo_${today()}.pdf`);
+  };
 };
   
 // --- GESTION DE CONSORCIOS Y APORTES DE SOCIOS ---
