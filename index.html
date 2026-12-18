@@ -3750,7 +3750,13 @@ onAuthStateChanged(auth, (user) => {
           delete limpia.V;
 
           promesas.push(setDoc(docRef, limpia));
-
+     // Dentro de window.guardarNube, justo antes de const promesas = tablas.map(...):
+        const totalRegistros = tablas.reduce((acc, tb) => acc + (Array.isArray(limpia[tb]) ? limpia[tb].length : 0), 0);
+        if (totalRegistros === 0 && !window._confirmarBorradoTotal) {
+        console.warn("Guardado detenido: intento de guardar base de datos completamente vacía.");
+        bloqueador = false;
+        return;
+       }
           await Promise.all(promesas);
           document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)}</span> · <strong>${empActiva.nombre}</strong> <span style="color:#16a34a;font-size:11.5px">(✓ Sincronizado)</span>`;
         } catch (err) {
