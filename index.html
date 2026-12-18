@@ -339,7 +339,11 @@ function list(k){
 if (k === 'A' && Array.isArray(DB.A)) DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
 const t=T[k],c=cx(),rows=vis(k,c),all=DB[k],sel=S.sel[k]||(S.sel[k]=new Set()),nc=t.c.length,xs=t.x||[],ty=[...t.c.map(x=>x[2]),...xs.map(x=>x[2])],hd=[...t.c.map(x=>lb(x[1])),...xs.map(x=>x[0])],gv=(r,i)=>i<nc?r[t.c[i][0]]:xs[i-nc][1](r,c);
 const body=rows.map(r=>{const id=key(k,r),a=`data-k="${k}" data-id="${E(id)}"`;return`<tr><td><input type="checkbox" data-a="chk" ${a} ${sel.has(id)?'checked':''}></td>${ty.map((y,i)=>`<td class="${al(y)}">${cell(gv(r,i),y)}</td>`).join('')}<td class="rb"><button class="b ib" data-a="edit" ${a} title="Editar">✎</button>${k==='A'?`<button class="b" onclick="abrirComparativo('${E(r.cod)}')" title="Comparar cotizaciones">📊</button>`:''}${k==='OC'?`<button class="b" data-a="ant" data-id="${E(id)}">💸 Anticipo</button><button class="b" data-a="pdf" data-id="${E(id)}">PDF</button><button class="b" data-a="firmas" data-id="${E(id)}">✍️ Firmas</button>`:''}</td></tr>`}).join('');
-const ft=ty.map((y,i)=>y==='m'?`<td class="n"><b>${f(rows.reduce((s,r)=>s+nn(gv(r,i)),0))}</b></td>`:'<td></td>').join('');
+cconst ft = '<td></td>' + ty.map((y, i) => 
+  (y === 'm' || y === 'q') 
+    ? `<td class="n" style="color:var(--ink);font-weight:800;font-size:14px"><b>${f(rows.reduce((s, r) => s + nn(gv(r, i)), 0))}</b></td>` 
+    : '<td></td>'
+).join('') + '<td></td>';
 return`<h2>${E(t.n)} <small>(${rows.length}${rows.length!==all.length?' de '+all.length:''})</small></h2><div class="ft"><button class="b pri" data-a="nuevo" data-k="${k}">+ Nuevo</button>${sel.size?`<button class="b dg" data-a="delsel" data-k="${k}" title="Eliminar seleccionados">🗑 (${sel.size})</button>`:''}</div>${rows.length?`<div class="w"><table><thead><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th>Acciones</th></tr></thead><tbody>${body}</tbody><tfoot>${ft}</tfoot></table></div>`:'<p class="em">Sin registros aún. Haz clic en "+ Nuevo".</p>'}`;
 (rows.length?`<div class="w"><table><tr><th><input type="checkbox" data-a="chkall" data-k="${k}" ${rows.every(r=>sel.has(key(k,r)))?'checked':''}></th>${hd.map((h,i)=>`<th class="${al(ty[i])}">${E(h)}</th>`).join('')}<th></th></tr>${body}<tfoot><tr><td></td>${ft}<td></td></tr></tfoot></table></div>`:'<div class="em">Sin registros. Use «+ Nuevo» o suba un archivo.</div>')}
 const V={Resumen(){if(!KS.some(k=>DB[k].length))return`<div class="fm"><h2>Comience aquí</h2><p>Suba su plantilla Excel o cree el primer proyecto. Todo queda guardado en este navegador y puede descargarse en cualquier momento.</p><div class="ac"><button class="b pri" data-a="pick">Subir archivo</button><button class="b" data-a="nuevo" data-k="P">Crear primer proyecto</button><button class="b" data-a="xemp">Descargar plantilla vacía</button></div></div>`;
@@ -362,9 +366,10 @@ const t=TABS.find(x=>x[0]===S.tab);$('m').innerHTML=S.tab==='Resumen'||S.tab==='
 function rGraficos(){
   if(S.tab!=='Resumen'||!window.Chart)return;
   const m=$('m');if(!m)return;
+  const prevBox = document.getElementById('box-graficos-resumen');
+  if (prevBox) prevBox.remove();
   const box=document.createElement('div');
-  box.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0';
-  box.innerHTML=`
+  box.id = 'box-graficos-resumen';
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Presupuesto vs. Comprometido</div><div style="height:155px;position:relative"><canvas id="ch-pres"></canvas></div></div>
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Distribución por Capítulo</div><div style="height:155px;position:relative"><canvas id="ch-cat"></canvas></div></div>
     <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Estado de Cartera y Pagos</div><div style="height:155px;position:relative"><canvas id="ch-pag"></canvas></div></div>
@@ -3189,12 +3194,14 @@ stScroll.textContent = `
     background: #f8fafc;
     box-shadow: 0 1px 0 #cbd5e1;
   }
-  #m .w table tfoot td {
-    position: sticky;
-    bottom: 0;
-    z-index: 4;
-    background: #f1f5f9;
-  }
+#m .w table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: #e2e8f0 !important;
+  border-top: 2px solid #94a3b8 !important;
+  color: #0f172a !important;
+}
 `;
 document.head.appendChild(stScroll);
 /* ---------- ACTUALIZAR Y EJECUTAR BOTÓN ELIMINAR (🗑) AL INSTANTE ---------- */
@@ -3671,28 +3678,19 @@ onAuthStateChanged(auth, (user) => {
           }
           ordenarCat();
           try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
-                      clearTimeout(window._timerRenderFB);
+          clearTimeout(window._timerRenderFB);
           window._timerRenderFB = setTimeout(() => {
-            const huellaActual = JSON.stringify({
-              P: window.DB.P, B: window.DB.B, R: window.DB.R, COT: window.DB.COT,
-              OC: window.DB.OC, L: window.DB.L, F: window.DB.F, G: window.DB.G,
-              C: window.DB.C, K: window.DB.K, ADM: window.DB.ADM, cfg: window.DB.cfg
-            });
-            if (huellaActual === window._ultimaHuellaDB) return;
-            window._ultimaHuellaDB = huellaActual;
-
-            const mdEl = document.getElementById('md');
-            const hayModalAbierto = (mdEl && mdEl.style.display === 'flex') || document.getElementById('cot-pdf-preview');
-            if (!hayModalAbierto) {
-              window.go();
-              if (esLimitado) {
-                const btnReq = document.querySelector('nav button[data-id="Requisiciones"]');
-                if (btnReq && !btnReq.classList.contains('on')) btnReq.click();
-              }
-            }
-          }, 180);
+          const huellaActual = JSON.stringify({
+          P: window.DB.P, B: window.DB.B, R: window.DB.R, COT: window.DB.COT,
+          OC: window.DB.OC, L: window.DB.L, F: window.DB.F, G: window.DB.G,
+          C: window.DB.C, K: window.DB.K, ADM: window.DB.ADM, cfg: window.DB.cfg
+         });
+      if (huellaActual === window._ultimaHuellaDB) return;
+       window._ultimaHuellaDB = huellaActual;
+        window.go();
+        }, 400);
           
-          document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)} · ${empActiva.nombre}</span>`;
+        document.getElementById('sv').innerHTML = `<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:12px;font-weight:700">👤 ${obtenerNombreUsuario(user.email)} · ${empActiva.nombre}</span>`;
         };
 
         let datosBaseCache = {};
