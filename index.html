@@ -5767,23 +5767,25 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
 <!-- === ARRANCADOR SIN PARPADEO + EDITOR UNIVERSAL DE CONSECUTIVOS === -->
 <script>   
 (() => {
-  // 1. ELIMINAR PARPADEO DE INICIO: Pintar caché local al instante y cerrar splash sin espera
+    // 1. ARRANCAR CON DATOS COMPLETOS DESDE EL INSTANTE 0 (CERO DOBLE RENDERIZADO)
   try {
     const empAct = localStorage.getItem('proquing_empresa_activa') || 'proquing';
     const rawCache = localStorage.getItem('proquing_cache_db_' + empAct);
     if (rawCache && window.DB) {
       const parsed = JSON.parse(rawCache);
-      Object.keys(parsed).forEach(k => { if (parsed[k]) window.DB[k] = parsed[k]; });
+      Object.keys(parsed).forEach(k => { if (parsed[k] !== undefined) window.DB[k] = parsed[k]; });
+      window._ultimaHuellaDB = JSON.stringify({
+        P: window.DB.P, B: window.DB.B, R: window.DB.R, COT: window.DB.COT,
+        OC: window.DB.OC, L: window.DB.L, F: window.DB.F, G: window.DB.G,
+        C: window.DB.C, K: window.DB.K, ADM: window.DB.ADM, cfg: window.DB.cfg
+      });
       if (typeof window.go === 'function') window.go();
     }
   } catch (e) {}
 
   const sp = document.getElementById('app-splash');
   if (sp) {
-    sp.style.transition = 'opacity 0.15s ease';
-    sp.style.opacity = '0';
-    sp.style.pointerEvents = 'none';
-    setTimeout(() => { sp.style.display = 'none'; }, 160);
+    sp.style.display = 'none';
   }
 
   // 2. EDITOR UNIVERSAL DE CÓDIGOS CONSECUTIVOS (OC, Requisiciones, Pagos, Gastos, Facturas, Caja)
