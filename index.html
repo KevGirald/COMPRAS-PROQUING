@@ -217,7 +217,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     <div class="sb" id="sbx" style="flex:1;min-width:120px;max-width:250px;margin:0 auto"><span id="ico-s"></span><input id="q" placeholder="Buscar..." autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
     <details class="mn" id="ex" style="display:none"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
     <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo" style="display:none"></button>
-    <div id="saas-user-pill" class="saas-user-pill" style="display:none;flex-shrink:0"></div>
+    <div id="saas-user-pill" class="saas-user-pill" style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0"></div>
     <button class="b ib" id="btn-logout" title="Cerrar sesión" style="flex-shrink:0"></button>
   </div>
 </header>
@@ -5919,6 +5919,63 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     flex-wrap: nowrap !important;
     gap: 8px !important;
     margin: 0 !important;
+  }
+<style id="saas-kpi-fix">
+  /* Evitar que el encabezado tape las tarjetas KPI */
+  body.tab-resumen main#m {
+    padding-top: 22px !important;
+    position: static !important;
+  }
+  body.tab-resumen main#m #saas-resumen-hd {
+    position: static !important;
+    margin-bottom: 18px !important;
+  }
+
+  /* Tarjetas KPI completas sin recortes */
+  .kpis {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+    gap: 14px !important;
+    margin-bottom: 18px !important;
+  }
+  .k, .k.hero {
+    min-height: 76px !important;
+    padding: 16px 18px !important;
+    border-radius: 14px !important;
+    display: grid !important;
+    grid-template-columns: 1fr 40px !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    column-gap: 12px !important;
+    row-gap: 4px !important;
+    overflow: visible !important;
+  }
+  .k > span {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    color: #64748b !important;
+    line-height: 1.2 !important;
+  }
+  .k > b, .k.hero > b {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+    font-size: 19px !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+  .k > .ico {
+    grid-column: 2 !important;
+    grid-row: 1 / span 2 !important;
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 </style>
 <script>
