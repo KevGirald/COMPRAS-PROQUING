@@ -5761,11 +5761,11 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
   if (svObs) {
     new MutationObserver(actualizarUsuarioYRol).observe(svObs, { childList: true, characterData: true, subtree: true });
   }
+  renderizarInterfazUnificada();
 })();
-</script>  
-renderizarInterfazUnificada();    
+</script>
 <!-- === ARRANCADOR SIN PARPADEO + EDITOR UNIVERSAL DE CONSECUTIVOS === -->
-<script>
+<script>   
 (() => {
   // 1. ELIMINAR PARPADEO DE INICIO: Pintar caché local al instante y cerrar splash sin espera
   try {
