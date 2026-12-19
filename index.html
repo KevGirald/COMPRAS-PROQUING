@@ -6048,6 +6048,265 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
   sincronizarPerfilSuperior();
   setTimeout(sincronizarPerfilSuperior, 300);
   setTimeout(sincronizarPerfilSuperior, 1200);
+<script>
+// 1. IMPORTADOR DE PRESUPUESTO CON CAPÍTULOS (CANTIDADES Y PRECIOS REALES)
+window.importarPresupuestoObra = function(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  const proySel = document.getElementById('pr')?.value;
+  if (!proySel || proySel === 'ALL' || proySel === 'TODOS') {
+    input.value = '';
+    return toast('⚠️ Selecciona arriba un Proyecto específico antes de importar su presupuesto.');
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let capPrincipal = '';
+    let subCapitulo = '';
+    let cargados = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].map(c => String(c ?? '').trim());
+      const lineaTxt = r.join(' ').toUpperCase();
+
+      if (lineaTxt.includes('SUBTOTAL COSTOS DIRECTOS')) break;
+      if (lineaTxt.includes('SUBTOTAL')) continue;
+
+      const colItem = r[1] || r[0];
+      const colDes = (r[2] || '').replace(/\s+/g, ' ').trim();
+      const colUnd = (r[3] || '').replace(/\./g, '').trim().toUpperCase();
+      const colCan = nn(r[4]);
+      const colVu = nn(r[5]);
+
+      if (/^\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
+        capPrincipal = `${colItem}. ${colDes}`;
+        subCapitulo = '';
+        continue;
+      }
+
+      if (/^\d+\.\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
+        subCapitulo = `${colItem} ${colDes}`;
+        continue;
+      }
+
+      if (/^\d+[.,]\d+([.,]\d+)?$/.test(colItem) && colDes && colUnd && colCan > 0) {
+        const capFinal = subCapitulo || capPrincipal || 'GENERAL';
+        const codLimpio = colItem.replace(/,/g, '.');
+        const ex = (DB.B || []).find(b => b.p === proySel && b.cod === codLimpio);
+        if (ex) {
+          ex.cap = capFinal; ex.des = colDes; ex.und = colUnd; ex.cant = colCan; ex.vu = colVu;
+        } else {
+          DB.B.push({
+            id: nid('B'),
+            p: proySel,
+            cap: capFinal,
+            cod: codLimpio,
+            des: colDes,
+            und: colUnd,
+            cant: colCan,
+            vu: colVu
+          });
+        }
+        cargados++;
+      }
+    }
+
+    input.value = '';
+    if (!cargados) return toast('⚠️ No se encontraron ítems válidos antes de SUBTOTAL COSTOS DIRECTOS.');
+    persist();
+    go();
+    toast(`✓ ${cargados} partidas importadas con sus capítulos al proyecto ${proySel}.`);
+  };
+  reader.readAsArrayBuffer(file);
+};
+
+// 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
+window.abrirActasContrato = function(ctId) {
+  const ct = (DB.K || []).find(x => x.id === ctId);
+  if (!ct) return toast('Contrato no encontrado.');
+  if (!Array.isArray(ct.actas)) ct.actas = [];
+
+  const valCtto = nn(ct.v);
+  const pctAnt = nn(ct.an);
+  const antTotal = nn(ct.ant_val) || Math.round(valCtto * (pctAnt / 100));
+
+  let sumSub = 0, sumIva = 0, sumDescAnt = 0, sumMO = 0, sumIca = 0, sumRetGar = 0, sumVrPagar = 0, sumPagado = 0;
+
+  const filas = ct.actas.map((a, idx) => {
+    const sub = nn(a.sub);
+    const iva = nn(a.iva);
+    const dAnt = nn(a.dAnt);
+    const dMo = nn(a.dMo);
+    const dIca = nn(a.dIca);
+    const dGar = nn(a.dGar);
+    const vrPagar = sub + iva - dAnt - dMo - dIca - dGar;
+    const pag = nn(a.ab1) + nn(a.ab2) + nn(a.ab3) + nn(a.ab4);
+    const dif = vrPagar - pag;
+
+    sumSub += sub; sumIva += iva; sumDescAnt += dAnt; sumMO += dMo;
+    sumIca += dIca; sumRetGar += dGar; sumVrPagar += vrPagar; sumPagado += pag;
+
+    return `<tr>
+      <td>${E(a.f || '')}</td>
+      <td><b>${E(a.no || '')}</b></td>
+      <td class="n">${f(sub)}</td>
+      <td class="n">${f(iva)}</td>
+      <td class="n">${f(dAnt)}</td>
+      <td class="n">${f(dMo)}</td>
+      <td class="n">${f(dIca)}</td>
+      <td class="n">${f(dGar)}</td>
+      <td class="n"><b>${f(vrPagar)}</b></td>
+      <td class="n">${a.ab1 ? f(a.ab1) : '—'}</td>
+      <td class="n">${a.ab2 ? f(a.ab2) : '—'}</td>
+      <td class="n">${a.ab3 ? f(a.ab3) : '—'}</td>
+      <td class="n">${a.ab4 ? f(a.ab4) : '—'}</td>
+      <td class="n" style="color:#15803d"><b>${f(pag)}</b></td>
+      <td class="n" style="color:${Math.abs(dif) > 1 ? '#dc2626' : '#64748b'}">${f(dif)}</td>
+      <td><button type="button" class="b dg" style="padding:2px 6px" onclick="eliminarActaCtto('${E(ctId)}',${idx})">✕</button></td>
+    </tr>`;
+  }).join('');
+
+  const cobrado = sumSub + sumIva;
+  const saldoCtto = valCtto - cobrado;
+  const saldoAmortizar = Math.max(0, antTotal - sumDescAnt);
+
+  modal(`<h2>📑 Anticipos y Actas · ${E(ct.id)} (${E(ct.con || '')})</h2>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px">
+      <div class="fm" style="margin:0;padding:10px 12px">
+        <div style="font-weight:700;font-size:12px;color:#0284c7;margin-bottom:6px">ESTADO DEL CONTRATO Y ANTICIPO</div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>VALOR CTTO:</span><b>${f(valCtto)}</b></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>SALDO CTTO:</span><b style="color:${saldoCtto < 0 ? '#dc2626' : '#0f172a'}">${f(saldoCtto)}</b></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0;border-top:1px dashed #cbd5e1;margin-top:4px;padding-top:4px">
+          <span>ANTICIPO (${pctAnt}%):</span>
+          <div style="display:flex;align-items:center;gap:4px">
+            <input id="ct-ant-edit" type="number" min="0" value="${antTotal}" style="width:125px;padding:3px 6px;font-weight:700;text-align:right">
+            <button type="button" class="b" style="padding:3px 7px;font-size:11px" onclick="guardarAnticipoCtto('${E(ctId)}')">💾</button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>SALDO A AMORTIZAR:</span><b style="color:#b45309">${f(saldoAmortizar)}</b></div>
+      </div>
+
+      <div class="fm" style="margin:0;padding:10px 12px">
+        <div style="font-weight:700;font-size:12px;color:#0284c7;margin-bottom:6px">RESUMEN DE CUENTAS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:12.5px">
+          <div style="display:flex;justify-content:space-between"><span>COBRADO:</span><b>${f(cobrado)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>PAGADO:</span><b style="color:#15803d">${f(sumPagado)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>DESC M.O (2%):</span><b>${f(sumMO)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>DESC RETEICA:</span><b>${f(sumIca)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>DESC ANTICIPO:</span><b>${f(sumDescAnt)}</b></div>
+          <div style="display:flex;justify-content:space-between"><span>RETEGARANTÍA (5%):</span><b>${f(sumRetGar)}</b></div>
+          <div style="display:flex;justify-content:space-between;grid-column:1/-1;border-top:1px dashed #cbd5e1;margin-top:3px;padding-top:3px"><span>ANTICIPO POR AMORTIZAR:</span><b>${f(saldoAmortizar)}</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fm" style="padding:10px;margin-bottom:12px">
+      <div style="font-weight:700;font-size:12.5px;margin-bottom:8px">+ Registrar Acta / Factura de Contratista</div>
+      <div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
+        <div class="fl">Fecha<input id="act-f" type="date" value="${today()}"></div>
+        <div class="fl">Fact No *<input id="act-no" placeholder="Ej. FV-01"></div>
+        <div class="fl">Valor Antes de IVA *<input id="act-sub" type="number" min="0" step="any"></div>
+        <div class="fl">IVA 19%<input id="act-iva" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Desc. Anticipo (${pctAnt}%)<input id="act-dant" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Mano de Obra (2%)<input id="act-dmo" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">ReteICA (3.3/1000)<input id="act-dica" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Retegarantía (5%)<input id="act-dgar" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Abono 1<input id="act-ab1" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Abono 2<input id="act-ab2" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Abono 3<input id="act-ab3" type="number" min="0" step="any" value="0"></div>
+        <div class="fl">Abono 4<input id="act-ab4" type="number" min="0" step="any" value="0"></div>
+      </div>
+      <div class="ac" style="margin-top:8px">
+        <button type="button" class="b pri" id="act-add">💾 Guardar Acta</button>
+        <button type="button" class="b dg" data-a="x">✕</button>
+      </div>
+    </div>
+
+    <div class="w"><table>
+      <thead><tr><th>Fecha</th><th>Fact No</th><th class="n">Valor Antes IVA</th><th class="n">IVA</th><th class="n">Desc. Ant.</th><th class="n">M.O. 2%</th><th class="n">ReteICA</th><th class="n">Retegarantía</th><th class="n">Vr a Pagar</th><th class="n">Abono 1</th><th class="n">Abono 2</th><th class="n">Abono 3</th><th class="n">Abono 4</th><th class="n">Total Pagado</th><th class="n">Saldo</th><th></th></tr></thead>
+      <tbody>${filas || '<tr><td colspan="16" class="em">Sin actas registradas en este contrato.</td></tr>'}</tbody>
+${ct.actas.length ? <tfoot><tr><td colspan="2"><b>TOTALES</b></td><td class="n"><b>${f(sumSub)}</b></td><td class="n"><b>${f(sumIva)}</b></td><td class="n"><b>${f(sumDescAnt)}</b></td><td class="n"><b>${f(sumMO)}</b></td><td class="n"><b>${f(sumIca)}</b></td><td class="n"><b>${f(sumRetGar)}</b></td><td class="n"><b>${f(sumVrPagar)}</b></td><td colspan="4"></td><td class="n"><b>${f(sumPagado)}</b></td><td class="n"><b>${f(sumVrPagar - sumPagado)}</b></td><td></td></tr></tfoot> : ''}
+`);
+const recalcActa = () => {
+const s = nn($('act-sub').value);
+const iv = nn($('act-iva').value);
+const dAnt = Math.round(s * (pctAnt / 100));
+const dMo = Math.round(s * 0.02);
+const dIca = Math.round(s * 0.0033);
+const dGar = Math.round((s + iv) * 0.05);
+$('act-dant').value = dAnt;
+$('act-dmo').value = dMo;
+$('act-dica').value = dIca;
+$('act-dgar').value = dGar;
+$('act-ab1').value = Math.max(0, Math.round(s + iv - dAnt - dMo - dIca - dGar));
+};
+$('act-sub').oninput = recalcActa;
+$('act-iva').oninput = recalcActa;
+$('act-add').onclick = () => {
+const no = $('act-no').value.trim().toUpperCase();
+const sub = nn($('act-sub').value);
+if (!no || sub <= 0) return toast('Escribe el número de factura y el valor antes de IVA.');
+ct.actas.push({
+f: $('act-f').value || today(),
+no,
+sub,
+iva: nn($('act-iva').value),
+dAnt: nn($('act-dant').value),
+dMo: nn($('act-dmo').value),
+dIca: nn($('act-dica').value),
+dGar: nn($('act-dgar').value),
+ab1: nn($('act-ab1').value),
+ab2: nn($('act-ab2').value),
+ab3: nn($('act-ab3').value),
+ab4: nn($('act-ab4').value)
+});
+persist();
+abrirActasContrato(ctId);
+toast(✓ Acta ${no} registrada.);
+};
+};
+window.guardarAnticipoCtto = function(ctId) {
+const ct = (DB.K || []).find(x => x.id === ctId);
+if (!ct) return;
+ct.ant_val = nn($('ct-ant-edit').value);
+persist();
+abrirActasContrato(ctId);
+toast('✓ Valor de anticipo inicial actualizado.');
+};
+window.eliminarActaCtto = function(ctId, idx) {
+const ct = (DB.K || []).find(x => x.id === ctId);
+if (!ct || !Array.isArray(ct.actas)) return;
+ct.actas.splice(idx, 1);
+persist();
+abrirActasContrato(ctId);
+};
+// Inyectar botón "📑 Actas" en cada fila de Contratos
+const _origGoActas = window.go;
+window.go = function() {
+if (_origGoActas) _origGoActas.apply(this, arguments);
+if (window.S && S.tab === 'Contratos') {
+document.querySelectorAll('#m tbody tr').forEach(tr => {
+const btnEd = tr.querySelector('[data-a="edit"]');
+const tdAc = btnEd?.closest('td');
+if (btnEd && tdAc && !tdAc.querySelector('.btn-actas-ct')) {
+const ctId = btnEd.dataset.id;
+const ctObj = (DB.K || []).find(x => x.id === ctId);
+const cnt = ctObj?.actas?.length || 0;
+const bAct = document.createElement('button');
+bAct.type = 'button';
+bAct.className = 'b btn-actas-ct';
+bAct.textContent = cnt ? 📑 Actas (${cnt}) : '📑 Actas';
+bAct.onclick = () => abrirActasContrato(ctId);
+tdAc.appendChild(bAct);
+}
+});
+}
+};  
 })();
 </script>
 </body></html>
