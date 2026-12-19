@@ -3739,7 +3739,7 @@ onAuthStateChanged(auth, (user) => {
         if (!auth.currentUser || !window._nubeLista) return;
         bloqueador = true;
         try {
-          ordenarCat();
+          if (typeof window.ordenarCat === 'function') window.ordenarCat();
           const limpia = JSON.parse(JSON.stringify(window.DB));
           const tablas = ['P', 'B', 'R', 'COT', 'OC', 'L', 'F', 'G', 'C', 'K', 'SOC', 'ADM'];
 
