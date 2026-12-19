@@ -208,12 +208,19 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     document.getElementById('app-splash').style.display = 'none';
   }
 </script  
-<header><div class="hb"><img id="lg" src="image%20(9).png" alt="PROQUING SAS"><div><h1 id="t"></h1><div class="sub">Compras, presupuesto, cuentas por pagar y caja menor · COP · <span id="sv"></span></div></div></div>
-<div class="bar"><label>Proyecto <select id="pr"></select></label><label>Fecha de corte <input type="date" id="co"></label>
-<div class="sb" id="sbx"><span id="ico-s"></span><input id="q" placeholder="Buscar…" autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
-<details class="mn" id="ex"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
-<button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><div id="saas-user-pill" class="saas-user-pill" style="display:none"></div><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
-</div>
+<header style="display:flex;align-items:center;flex-wrap:nowrap;padding:10px 18px;gap:8px;overflow:visible">
+  <div class="hb" style="display:none"><img id="lg" src="image%20(9).png" alt="PROQUING SAS"><div><h1 id="t"></h1><div class="sub"><span id="sv"></span></div></div></div>
+  <div class="bar" style="flex:1;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;margin:0;min-width:0">
+    <button type="button" class="b ib" onclick="document.body.classList.toggle('nav-collapsed')" title="Ocultar / Mostrar menú">☰</button>
+    <label>Proyecto <select id="pr"></select></label>
+    <label>Fecha de corte <input type="date" id="co"></label>
+    <div class="sb" id="sbx" style="flex:1;min-width:120px;max-width:250px;margin:0 auto"><span id="ico-s"></span><input id="q" placeholder="Buscar..." autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
+    <details class="mn" id="ex" style="display:none"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
+    <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo" style="display:none"></button>
+    <div id="saas-user-pill" class="saas-user-pill" style="display:none;flex-shrink:0"></div>
+    <button class="b ib" id="btn-logout" title="Cerrar sesión" style="flex-shrink:0"></button>
+  </div>
+</header>
 <script>
   const empSplash = localStorage.getItem('proquing_empresa_activa') || '';
   const imgEmp = empSplash.includes('consorcio') ? 'logo-consorcio.png' : empSplash.includes('city') ? 'logo-city.png' : 'image%20(9).png';
