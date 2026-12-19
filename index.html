@@ -5762,6 +5762,116 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     new MutationObserver(actualizarUsuarioYRol).observe(svObs, { childList: true, characterData: true, subtree: true });
   }
 renderizarInterfazUnificada();    
+<!-- === ARRANCADOR SIN PARPADEO + EDITOR UNIVERSAL DE CONSECUTIVOS === -->
+<script>
+(() => {
+  // 1. ELIMINAR PARPADEO DE INICIO: Pintar caché local al instante y cerrar splash sin espera
+  try {
+    const empAct = localStorage.getItem('proquing_empresa_activa') || 'proquing';
+    const rawCache = localStorage.getItem('proquing_cache_db_' + empAct);
+    if (rawCache && window.DB) {
+      const parsed = JSON.parse(rawCache);
+      Object.keys(parsed).forEach(k => { if (parsed[k]) window.DB[k] = parsed[k]; });
+      if (typeof window.go === 'function') window.go();
+    }
+  } catch (e) {}
+
+  const sp = document.getElementById('app-splash');
+  if (sp) {
+    sp.style.transition = 'opacity 0.15s ease';
+    sp.style.opacity = '0';
+    sp.style.pointerEvents = 'none';
+    setTimeout(() => { sp.style.display = 'none'; }, 160);
+  }
+
+  // 2. EDITOR UNIVERSAL DE CÓDIGOS CONSECUTIVOS (OC, Requisiciones, Pagos, Gastos, Facturas, Caja)
+  const MODULOS_CONSECUTIVO = {
+    'OC':  { titulo: 'Código Orden de Compra', campo: 'no' },
+    'R':   { titulo: 'Código Requisición',     campo: 'no' },
+    'G':   { titulo: 'Código Comprobante Pago',campo: 'id' },
+    'ADM': { titulo: 'Código Gasto Interno',   campo: 'id' },
+    'F':   { titulo: 'Código / No. Factura',   campo: 'no' },
+    'C':   { titulo: 'Código Vale Caja Menor', campo: 'id' }
+  };
+
+  const _origFormConsec = window.form;
+  window.form = function(k, id, pre) {
+    if (_origFormConsec) _origFormConsec.apply(this, arguments);
+
+    const cfgMod = MODULOS_CONSECUTIVO[k];
+    if (!cfgMod || !id) return; // Solo aplica al editar un registro existente
+
+    setTimeout(() => {
+      const md = document.getElementById('md');
+      if (!md || document.getElementById('box-edit-consecutivo')) return;
+
+      const lista = window.DB?.[k] || [];
+      const reg = lista.find(x => x.id === id || x.no === id);
+      if (!reg) return;
+
+      const valorActual = reg[cfgMod.campo] || reg.no || reg.id || '';
+      const formGrid = md.querySelector('.fg, form, .fm') || md.querySelector('div > div');
+      if (!formGrid) return;
+
+      // Si el campo ya existe en el formulario como readonly, desbloquearlo directamente
+      const inpExistente = md.querySelector(`#f_${cfgMod.campo}`);
+      if (inpExistente) {
+        inpExistente.removeAttribute('readonly');
+        inpExistente.removeAttribute('disabled');
+        inpExistente.style.background = '#fffbeb';
+        inpExistente.style.borderColor = '#f59e0b';
+        inpExistente.style.fontWeight = '700';
+        return;
+      }
+
+      // Si no estaba visible en el formulario, insertar caja editable arriba
+      const box = document.createElement('div');
+      box.id = 'box-edit-consecutivo';
+      box.className = 'fl';
+      box.style.cssText = 'grid-column:1/-1;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:10px';
+      box.innerHTML = `
+        <label style="font-weight:700;font-size:12.5px;color:#92400e;margin:0">✏️ ${cfgMod.titulo}:</label>
+        <input id="inp-nuevo-consec" type="text" value="${String(valorActual).replace(/"/g, '&quot;')}"
+               style="max-width:210px;font-weight:800;text-transform:uppercase;padding:5px 9px;border:1px solid #f59e0b;border-radius:6px;background:#fff;color:#0f172a">
+      `;
+      formGrid.insertBefore(box, formGrid.firstChild);
+
+      // Guardar el nuevo consecutivo y actualizar referencias cruzadas al pulsar Guardar
+      md.addEventListener('click', (ev) => {
+        if (!ev.target.closest('[data-a="ok"], [data-a="okn"]')) return;
+        const nuevoCod = (document.getElementById('inp-nuevo-consec')?.value || '').trim().toUpperCase();
+        if (!nuevoCod || nuevoCod === valorActual) return;
+
+        // Verificar que no exista otro registro con ese mismo código
+        const duplicado = lista.some(x => x !== reg && (x[cfgMod.campo] === nuevoCod || x.no === nuevoCod || x.id === nuevoCod));
+        if (duplicado) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          if (typeof window.toast === 'function') toast(`⚠️ El código ${nuevoCod} ya existe en este módulo.`);
+          return;
+        }
+
+        setTimeout(() => {
+          const viejoCod = reg[cfgMod.campo];
+          reg[cfgMod.campo] = nuevoCod;
+          if (cfgMod.campo === 'no' && reg.id === viejoCod) reg.id = nuevoCod;
+
+          // Actualizar referencias cruzadas automáticamente
+          if (k === 'R') {
+            (DB.OC || []).forEach(o => { if (o.req === viejoCod) o.req = nuevoCod; });
+            (DB.COT || []).forEach(c => { if (c.req === viejoCod) c.req = nuevoCod; });
+          } else if (k === 'OC') {
+            (DB.F || []).forEach(f => { if (f.oc === viejoCod) f.oc = nuevoCod; });
+            (DB.G || []).forEach(g => { if (g.oc === viejoCod) g.oc = nuevoCod; });
+          }
+
+          if (typeof window.persist === 'function') persist();
+          if (typeof window.go === 'function') go();
+          if (typeof window.toast === 'function') toast(`✓ Consecutivo actualizado a ${nuevoCod}`);
+        }, 60);
+      }, true);
+    }, 40);
+  };
 })();
 </script>
 </body></html>
