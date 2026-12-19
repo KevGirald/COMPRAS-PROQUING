@@ -203,12 +203,16 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 <div id="app-splash">
   <img id="splash-img" src="image%20(9).png" alt="PROQUING S.A.S." style="width:170px;height:auto;object-fit:contain">
 </div>
+<script>
+  if (localStorage.getItem('saas_cache_user_pill')) {
+    document.getElementById('app-splash').style.display = 'none';
+  }
+</script  
 <header><div class="hb"><img id="lg" src="image%20(9).png" alt="PROQUING SAS"><div><h1 id="t"></h1><div class="sub">Compras, presupuesto, cuentas por pagar y caja menor · COP · <span id="sv"></span></div></div></div>
 <div class="bar"><label>Proyecto <select id="pr"></select></label><label>Fecha de corte <input type="date" id="co"></label>
 <div class="sb" id="sbx"><span id="ico-s"></span><input id="q" placeholder="Buscar…" autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
 <details class="mn" id="ex"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
 <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><div id="saas-user-pill" class="saas-user-pill" style="display:none"></div><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
-<button class="b ib" id="ico-u" data-a="pick" title="Subir archivo"></button><button class="b ib" id="btn-logout" title="Cerrar sesión"></button>
 </div>
 <script>
   const empSplash = localStorage.getItem('proquing_empresa_activa') || '';
@@ -5506,6 +5510,18 @@ setInterval(() => {
   [id*="modal"],
   [class*="modal"] {
     z-index: 9999 !important;
+  }
+  /* Reservar espacio del encabezado ejecutivo para evitar salto vertical del tacómetro */
+  body.tab-resumen main#m {
+    padding-top: 84px !important;
+    position: relative !important;
+  }
+  body.tab-resumen main#m #saas-resumen-hd {
+    position: absolute !important;
+    top: 20px !important;
+    left: 26px !important;
+    right: 26px !important;
+    margin-bottom: 0 !important;
   }  
 </style> 
 <script>
