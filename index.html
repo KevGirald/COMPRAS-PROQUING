@@ -5891,7 +5891,41 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
         }, 60);
       }, true);
     }, 40);
-  };
+  };  
 })();
 </script>
+<style id="saas-header-lock">
+  header .hb { display: none !important; }
+  header #ex, header #ico-u { display: none !important; }
+  header {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    padding: 10px 18px !important;
+    overflow: visible !important;
+  }
+  header .bar {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    margin: 0 !important;
+  }
+</style>
+<script>
+(() => {
+  const bar = document.querySelector('header .bar');
+  if (bar && !Array.from(bar.querySelectorAll('button')).some(b => b.textContent.includes('☰'))) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'b ib';
+    b.textContent = '☰';
+    b.title = 'Ocultar / Mostrar menú';
+    b.onclick = () => document.body.classList.toggle('nav-collapsed');
+    bar.insertBefore(b, bar.firstChild);
+  }
+})();
+</script>  
 </body></html>
