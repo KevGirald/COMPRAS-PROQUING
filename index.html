@@ -207,7 +207,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
   if (localStorage.getItem('saas_cache_user_pill')) {
     document.getElementById('app-splash').style.display = 'none';
   }
-</script  
+</script>
 <header style="display:flex;align-items:center;flex-wrap:nowrap;padding:10px 18px;gap:8px;overflow:visible">
   <div class="hb" style="display:none"><img id="lg" src="image%20(9).png" alt="PROQUING SAS"><div><h1 id="t"></h1><div class="sub"><span id="sv"></span></div></div></div>
   <div class="bar" style="flex:1;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;margin:0;min-width:0">
@@ -5920,7 +5920,7 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     gap: 8px !important;
     margin: 0 !important;
   }
-<style id="saas-kpi-fix">
+
   /* Evitar que el encabezado tape las tarjetas KPI */
   body.tab-resumen main#m {
     padding-top: 22px !important;
@@ -5978,18 +5978,77 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     justify-content: center !important;
   }
 </style>
+
 <script>
 (() => {
-  const bar = document.querySelector('header .bar');
-  if (bar && !Array.from(bar.querySelectorAll('button')).some(b => b.textContent.includes('☰'))) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'b ib';
-    b.textContent = '☰';
-    b.title = 'Ocultar / Mostrar menú';
-    b.onclick = () => document.body.classList.toggle('nav-collapsed');
-    bar.insertBefore(b, bar.firstChild);
-  }
+  const NOMBRES_MAP = {
+    'coordinadordecomprasjunior@gmail.com': 'Kevin Gonzalo Giraldo',
+    'auxadministrativa@proquing.com': 'Auxiliar Administrativa',
+    'compras@proquing.com': 'Jairo Ramirez',
+    'alejomaocho@gmail.com': 'Alejandro Madroñero',
+    'ingeniero.residente@proquing.com': 'Gabriela Ospina'
+  };
+  const ADMINS = ['kevin', 'jairo', 'compras', 'gerencia', 'admin'];
+
+  const sincronizarPerfilSuperior = () => {
+    const bar = document.querySelector('header .bar');
+    const pill = document.getElementById('saas-user-pill');
+    const btnOut = document.getElementById('btn-logout');
+    if (!bar || !pill) return;
+
+    // 1. Asegurar que #saas-user-pill quede SIEMPRE a la derecha de la tuerca ⚙️ y antes de Salir [→]
+    if (btnOut && pill.nextElementSibling !== btnOut) {
+      bar.insertBefore(pill, btnOut);
+    }
+
+    // 2. Detectar nombre y correo activo desde #sv, Firebase o caché local
+    const svEl = document.getElementById('sv');
+    let nombre = '';
+    let email = '';
+
+    if (svEl && svEl.textContent.includes('👤')) {
+      nombre = svEl.textContent.replace('👤', '').split('·')[0].trim();
+    }
+    if (!nombre) {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('firebase:authUser:')) {
+          try {
+            const u = JSON.parse(localStorage.getItem(k) || '{}');
+            if (u.email) {
+              email = u.email.toLowerCase();
+              nombre = NOMBRES_MAP[email] || email.split('@')[0].replace(/[._]/g, ' ');
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+    }
+    if (!nombre) {
+      try {
+        const c = JSON.parse(localStorage.getItem('saas_cache_user_pill') || '{}');
+        nombre = c.nombre || '';
+      } catch (e) {}
+    }
+    if (!nombre) return;
+
+    const esAdmin = ADMINS.some(a => nombre.toLowerCase().includes(a) || email.includes(a));
+    const rol = esAdmin ? 'Administrador' : 'Ingeniero / Residente';
+
+    try { localStorage.setItem('saas_cache_user_pill', JSON.stringify({ nombre, rol })); } catch (e) {}
+
+    const palabras = nombre.trim().split(/\s+/);
+    const nombreCorto = palabras.length >= 3 ? `${palabras[0]} ${palabras[2]}` : palabras.join(' ');
+    const iniciales = ((palabras[0]?.[0] || '') + (palabras[2]?.[0] || palabras[1]?.[0] || '')).toUpperCase() || 'KG';
+
+    pill.innerHTML = `<div class="saas-avatar">${iniciales}</div><div class="saas-user-info"><strong>${nombreCorto}</strong><span>${rol}</span></div>`;
+    pill.style.display = 'inline-flex';
+  };
+
+  sincronizarPerfilSuperior();
+  setTimeout(sincronizarPerfilSuperior, 300);
+  setTimeout(sincronizarPerfilSuperior, 1200);
 })();
-</script>  
+</script>
 </body></html>
+
