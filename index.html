@@ -6230,8 +6230,9 @@ window.abrirActasContrato = function(ctId) {
     <div class="w"><table>
       <thead><tr><th>Fecha</th><th>Fact No</th><th class="n">Valor Antes IVA</th><th class="n">IVA</th><th class="n">Desc. Ant.</th><th class="n">M.O. 2%</th><th class="n">ReteICA</th><th class="n">Retegarantía</th><th class="n">Vr a Pagar</th><th class="n">Abono 1</th><th class="n">Abono 2</th><th class="n">Abono 3</th><th class="n">Abono 4</th><th class="n">Total Pagado</th><th class="n">Saldo</th><th></th></tr></thead>
       <tbody>${filas || '<tr><td colspan="16" class="em">Sin actas registradas en este contrato.</td></tr>'}</tbody>
-${ct.actas.length ? <tfoot><tr><td colspan="2"><b>TOTALES</b></td><td class="n"><b>${f(sumSub)}</b></td><td class="n"><b>${f(sumIva)}</b></td><td class="n"><b>${f(sumDescAnt)}</b></td><td class="n"><b>${f(sumMO)}</b></td><td class="n"><b>${f(sumIca)}</b></td><td class="n"><b>${f(sumRetGar)}</b></td><td class="n"><b>${f(sumVrPagar)}</b></td><td colspan="4"></td><td class="n"><b>${f(sumPagado)}</b></td><td class="n"><b>${f(sumVrPagar - sumPagado)}</b></td><td></td></tr></tfoot> : ''}
-`);
+      ${ct.actas.length ? <tfoot><tr><td colspan="2"><b>TOTALES</b></td><td class="n"><b>${f(sumSub)}</b></td><td class="n"><b>${f(sumIva)}</b></td><td class="n"><b>${f(sumDescAnt)}</b></td><td class="n"><b>${f(sumMO)}</b></td><td class="n"><b>${f(sumIca)}</b></td><td class="n"><b>${f(sumRetGar)}</b></td><td class="n"><b>${f(sumVrPagar)}</b></td><td colspan="4"></td><td class="n"><b>${f(sumPagado)}</b></td><td class="n"><b>${f(sumVrPagar - sumPagado)}</b></td><td></td></tr></tfoot> : ''}
+</table></div>`);
+  
 const recalcActa = () => {
 const s = nn($('act-sub').value);
 const iv = nn($('act-iva').value);
@@ -6300,14 +6301,14 @@ const cnt = ctObj?.actas?.length || 0;
 const bAct = document.createElement('button');
 bAct.type = 'button';
 bAct.className = 'b btn-actas-ct';
-bAct.textContent = cnt ? 📑 Actas (${cnt}) : '📑 Actas';
+bAct.textContent = cnt ? `📑 Actas (${cnt})` : '📑 Actas';
 bAct.onclick = () => abrirActasContrato(ctId);
 tdAc.appendChild(bAct);
-}
-});
-}
-};  
-})();
+      }
+    });
+  }
+};
 </script>
 </body></html>
+
 
