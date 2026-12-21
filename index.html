@@ -6062,64 +6062,42 @@ window.importarPresupuestoObra = function(input) {
   const reader = new FileReader();
   reader.onload = (e) => {
     const wb = XLSX.read(e.target.result, { type: 'array' });
-    const ws = wb.Sheets[wb.SheetNames[0]];
+    // Buscar la hoja codificada si existe, o tomar la primera
+    const nomHoja = wb.SheetNames.find(n => /codificado|control/i.test(n)) || wb.SheetNames[0];
+    const ws = wb.Sheets[nomHoja];
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
 
-    let capPrincipal = '';
-    let subCapitulo = '';
     let cargados = 0;
 
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i].map(c => String(c ?? '').trim());
-      const lineaTxt = r.join(' ').toUpperCase();
+      // Detectar filas del formato codificado: Col A = "01.01.001" (GG.CC.III)
+      if (/^\d{2}\.\d{2}\.\d{3}$/.test(r[0])) {
+        const cod = r[0];
+        const grupo = r[2] ? `${r[1]}. ${r[2]}` : '';
+        const cap = `${r[3]} ${r[4]}`.trim(); // Ej: "01.05 CONCRETOS"
+        const des = r[6].replace(/\s+/g, ' ').trim();
+        const und = r[7].replace(/\./g, '').trim().toUpperCase();
+        const cant = nn(r[8]);
+        const vu = nn(r[9]);
 
-      if (lineaTxt.includes('SUBTOTAL COSTOS DIRECTOS')) break;
-      if (lineaTxt.includes('SUBTOTAL')) continue;
-
-      const colItem = r[1] || r[0];
-      const colDes = (r[2] || '').replace(/\s+/g, ' ').trim();
-      const colUnd = (r[3] || '').replace(/\./g, '').trim().toUpperCase();
-      const colCan = nn(r[4]);
-      const colVu = nn(r[5]);
-
-      if (/^\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
-        capPrincipal = `${colItem}. ${colDes}`;
-        subCapitulo = '';
-        continue;
-      }
-
-      if (/^\d+\.\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
-        subCapitulo = `${colItem} ${colDes}`;
-        continue;
-      }
-
-      if (/^\d+[.,]\d+([.,]\d+)?$/.test(colItem) && colDes && colUnd && colCan > 0) {
-        const capFinal = subCapitulo || capPrincipal || 'GENERAL';
-        const codLimpio = colItem.replace(/,/g, '.');
-        const ex = (DB.B || []).find(b => b.p === proySel && b.cod === codLimpio);
-        if (ex) {
-          ex.cap = capFinal; ex.des = colDes; ex.und = colUnd; ex.cant = colCan; ex.vu = colVu;
-        } else {
-          DB.B.push({
-            id: nid('B'),
-            p: proySel,
-            cap: capFinal,
-            cod: codLimpio,
-            des: colDes,
-            und: colUnd,
-            cant: colCan,
-            vu: colVu
-          });
+        if (des && und && cant > 0) {
+          const ex = (DB.B || []).find(b => b.p === proySel && b.cod === cod);
+          if (ex) {
+            ex.grp = grupo; ex.cap = cap; ex.des = des; ex.und = und; ex.cant = cant; ex.vu = vu;
+          } else {
+            DB.B.push({ id: nid('B'), p: proySel, grp: grupo, cap, cod, des, und, cant, vu });
+          }
+          cargados++;
         }
-        cargados++;
       }
     }
 
     input.value = '';
-    if (!cargados) return toast('⚠️ No se encontraron ítems válidos antes de SUBTOTAL COSTOS DIRECTOS.');
+    if (!cargados) return toast('⚠️ No se encontraron filas con código GG.CC.III (ej. 01.01.001).');
     persist();
     go();
-    toast(`✓ ${cargados} partidas importadas con sus capítulos al proyecto ${proySel}.`);
+    toast(`✓ ${cargados} partidas codificadas importadas con sus grupos y capítulos.`);
   };
   reader.readAsArrayBuffer(file);
 };
