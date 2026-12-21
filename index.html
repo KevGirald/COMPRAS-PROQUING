@@ -6079,17 +6079,40 @@ window.importarPresupuestoObra = function(input) {
     if (esJson) {
       try {
         const data = JSON.parse(e.target.result);
-        const lista = Array.isArray(data) ? data : (data.items || data.partidas || data.B || []);
-        lista.forEach(it => {
-          const cod = String(it.Código || it.codigo || it.cod || '').trim();
-          const grp = it.Grupo ? `${it['Cód. grupo'] || ''}. ${it.Grupo}`.trim() : (it.grp || '');
-          const cap = it.Capítulo ? `${it['Cód. capítulo'] || ''} ${it.Capítulo}`.trim() : (it.cap || 'GENERAL');
-          const des = String(it.Descripción || it.descripcion || it.des || '').replace(/\s+/g, ' ').trim();
-          const und = String(it.Und || it.und || '').replace(/\./g, '').trim().toUpperCase();
-          const cant = nn(it['Cant. presupuestada'] ?? it.cant ?? it.can);
-          const vu = nn(it['Vr. unitario'] ?? it.vu ?? it.pu);
-          guardarPartida(grp, cap, cod, des, und, cant, vu);
-        });
+        // 1. Formato jerárquico: grupos -> capitulos -> items
+        if (Array.isArray(data.grupos)) {
+          data.grupos.forEach(g => {
+            const grpNom = `${g.codigo || ''}. ${g.nombre || ''}`.trim();
+            (g.capitulos || []).forEach(c => {
+              const capNom = `${c.codigo || ''} ${c.nombre || ''}`.trim();
+              (c.items || []).forEach(it => {
+                guardarPartida(
+                  grpNom,
+                  capNom,
+                  String(it.codigo || '').trim(),
+                  String(it.descripcion || '').replace(/\s+/g, ' ').trim(),
+                  String(it.unidad || '').replace(/\./g, '').trim().toUpperCase(),
+                  nn(it.cantidad),
+                  nn(it.precio_unitario)
+                );
+              });
+            });
+          });
+        } else {
+          // 2. Respaldo para formato plano
+          const lista = Array.isArray(data) ? data : (data.items || data.partidas || data.B || []);
+          lista.forEach(it => {
+            guardarPartida(
+              it.grp || '',
+              it.cap || 'GENERAL',
+              String(it.codigo || it.cod || '').trim(),
+              String(it.descripcion || it.des || '').replace(/\s+/g, ' ').trim(),
+              String(it.unidad || it.und || '').replace(/\./g, '').trim().toUpperCase(),
+              nn(it.cantidad ?? it.cant),
+              nn(it.precio_unitario ?? it.vu)
+            );
+          });
+        }
       } catch (err) {
         input.value = '';
         return toast('⚠️ El archivo JSON no tiene un formato válido.');
@@ -6114,7 +6137,7 @@ window.importarPresupuestoObra = function(input) {
     if (!cargados) return toast('⚠️ No se encontraron partidas válidas en el archivo.');
     persist();
     go();
-    toast(`✓ ${cargados} partidas importadas al proyecto ${proySel}.`);
+    toast(`✓ ${cargados} partidas importadas con sus capítulos al proyecto ${proySel}.`);
   };
 
   if (esJson) reader.readAsText(file, 'UTF-8');
