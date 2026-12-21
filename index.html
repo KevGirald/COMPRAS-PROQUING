@@ -6435,6 +6435,67 @@ tdAc.appendChild(bAct);
       }
     }, 50);
   };
+  // === ACTUALIZAR GRÁFICOS DEL RESUMEN CON TODOS LOS CAPÍTULOS COMPLETOS ===
+  const actualizarGraficosPorCapitulo = () => {
+    if (!window.S || S.tab !== 'Resumen') return;
+    const pSel = document.getElementById('pr')?.value || 'ALL';
+    const partidas = (DB.B || []).filter(b => pSel === 'ALL' || pSel === 'TODOS' || b.p === pSel);
+    if (!partidas.length) return;
+
+    // Agrupar Presupuesto y Comprometido (OC) por Capítulo completo
+    const mapaCaps = {};
+    partidas.forEach(b => {
+      const cap = b.cap || 'SIN CAPÍTULO';
+      if (!mapaCaps[cap]) mapaCaps[cap] = { cap, pres: 0, comp: 0 };
+      mapaCaps[cap].pres += nn(b.cant ?? b.can) * nn(b.vu ?? b.pu);
+    });
+
+    const c = typeof cx === 'function' ? cx() : { ot: {} };
+    (DB.OC || []).forEach(o => {
+      if (o.est === 'Anulada') return;
+      if (pSel !== 'ALL' && pSel !== 'TODOS' && o.p !== pSel) return;
+      const capOc = String(o.cap || '').split('›')[0].trim();
+      if (capOc && mapaCaps[capOc]) {
+        mapaCaps[capOc].comp += (c.ot[o.no]?.t || 0);
+      }
+    });
+
+    const listaCaps = Object.values(mapaCaps).sort((a, b) => b.pres - a.pres);
+    const totalPres = listaCaps.reduce((s, x) => s + x.pres, 0) || 1;
+
+    // Actualizar gráfico de Dona (Distribución por Capítulo completo)
+    const canvases = document.querySelectorAll('#m canvas');
+    if (canvases.length >= 2 && window.Chart) {
+      const chBarras = Chart.getChart(canvases[0]);
+      const chDona = Chart.getChart(canvases[1]);
+
+      if (chBarras) {
+        const topBarras = listaCaps.slice(0, 10);
+        chBarras.data.labels = topBarras.map(x => x.cap.slice(0, 20));
+        chBarras.data.datasets[0].data = topBarras.map(x => x.pres);
+        chBarras.data.datasets[1].data = topBarras.map(x => x.comp);
+        chBarras.update('none');
+      }
+
+      if (chDona) {
+        const topDona = listaCaps.slice(0, 7);
+        const restoPres = listaCaps.slice(7).reduce((s, x) => s + x.pres, 0);
+        if (restoPres > 0) topDona.push({ cap: 'Otros capítulos', pres: restoPres });
+
+        chDona.data.labels = topDona.map(x => `${x.cap.slice(0, 22)} (${((x.pres / totalPres) * 100).toFixed(1)}%)`);
+        chDona.data.datasets[0].data = topDona.map(x => x.pres);
+        chDona.data.datasets[0].backgroundColor = ['#0f2942', '#0d9488', '#ea580c', '#2563eb', '#7c3aed', '#d97706', '#059669', '#64748b'];
+        chDona.update('none');
+      }
+    }
+  };
+
+  const _origGoCharts = window.go;
+  window.go = function() {
+    if (_origGoCharts) _origGoCharts.apply(this, arguments);
+    setTimeout(actualizarGraficosPorCapitulo, 60);
+  };
+  setTimeout(actualizarGraficosPorCapitulo, 150);  
 })();
 </script>
 </body></html>
