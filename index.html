@@ -6049,7 +6049,7 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
   setTimeout(sincronizarPerfilSuperior, 300);
   setTimeout(sincronizarPerfilSuperior, 1200);
 
-// 1. IMPORTADOR DE PRESUPUESTO CON CAPÍTULOS (CANTIDADES Y PRECIOS REALES)
+// 1. IMPORTADOR DE PRESUPUESTO (LEE CÓDIGOS PRINCIPALES 1..6 + SUBCAPÍTULOS 1.1, 1.2... + ÍTEMS)
 window.importarPresupuestoObra = function(input) {
   const file = input.files?.[0];
   if (!file) return;
@@ -6059,89 +6059,132 @@ window.importarPresupuestoObra = function(input) {
     return toast('⚠️ Selecciona arriba un Proyecto específico antes de importar su presupuesto.');
   }
 
-  const esJson = file.name.toLowerCase().endsWith('.json');
   const reader = new FileReader();
-
   reader.onload = (e) => {
+    const wb = XLSX.read(e.target.result, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+    let grupoPrincipal = '';
+    let subCapitulo = '';
     let cargados = 0;
 
-    const guardarPartida = (grp, cap, cod, des, und, cant, vu) => {
-      if (!des || !und || cant <= 0) return;
-      const ex = (DB.B || []).find(b => b.p === proySel && b.cod === cod);
-      if (ex) {
-        ex.grp = grp; ex.cap = cap; ex.des = des; ex.und = und; ex.cant = cant; ex.vu = vu;
-      } else {
-        DB.B.push({ id: nid('B'), p: proySel, grp, cap, cod, des, und, cant, vu });
-      }
-      cargados++;
-    };
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].map(c => String(c ?? '').trim());
+      const lineaTxt = r.join(' ').toUpperCase();
 
-    if (esJson) {
-      try {
-        const data = JSON.parse(e.target.result);
-        // 1. Formato jerárquico: grupos -> capitulos -> items
-        if (Array.isArray(data.grupos)) {
-          data.grupos.forEach(g => {
-            const grpNom = `${g.codigo || ''}. ${g.nombre || ''}`.trim();
-            (g.capitulos || []).forEach(c => {
-              const capNom = `${c.codigo || ''} ${c.nombre || ''}`.trim();
-              (c.items || []).forEach(it => {
-                guardarPartida(
-                  grpNom,
-                  capNom,
-                  String(it.codigo || '').trim(),
-                  String(it.descripcion || '').replace(/\s+/g, ' ').trim(),
-                  String(it.unidad || '').replace(/\./g, '').trim().toUpperCase(),
-                  nn(it.cantidad),
-                  nn(it.precio_unitario)
-                );
-              });
-            });
-          });
+      // Detener al llegar al cierre de costos directos (evita leer AIU, APUs o insumos de abajo)
+      if (lineaTxt.includes('SUBTOTAL COSTOS DIRECTOS')) break;
+      if (r[1] === 'CAP' || lineaTxt.includes('SUBTOTAL') || lineaTxt.includes('DUBTOTAL')) continue;
+
+      const colItem = r[1] || r[0];
+      const colDes = (r[2] || '').replace(/\s+/g, ' ').trim();
+      const colUnd = (r[3] || '').replace(/\./g, '').trim().toUpperCase();
+      const colCan = nn(r[4]);
+      const colVu = nn(r[5]);
+
+      // 1. CÓDIGO PRINCIPAL (Celdas negras): "1", "2", "3", "4", "5", "6" sin unidad ni cantidad
+      if (/^\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
+        grupoPrincipal = `${colItem}. ${colDes}`;
+        subCapitulo = grupoPrincipal; // Por defecto si no tiene subcapítulo intermedio
+        continue;
+      }
+
+      // 2. SUBCAPÍTULO / VARIANTE (Celdas grises): "1.1", "1.2", "3.1", "4.1", "6.1" sin unidad ni cantidad
+      if (/^\d+\.\d+$/.test(colItem) && colDes && !colUnd && colCan === 0) {
+        subCapitulo = `${colItem} ${colDes}`;
+        continue;
+      }
+
+      // 3. ÍTEM PRESUPUESTAL VÁLIDO (Ej: "1,1,1", "1.1" en Redes Secas con unidad, "5.1" en PMT con unidad)
+      if (/^\d+[.,]\d+([.,]\d+)?$/.test(colItem) && colDes && colUnd && colCan > 0) {
+        const capFinal = /^\d+\.\d+$/.test(colItem) && subCapitulo === grupoPrincipal
+          ? `${colItem} ${colDes.slice(0, 45)}`
+          : (subCapitulo || grupoPrincipal || 'GENERAL');
+
+        // Generar código único compuesto (ej: "04.01-1.1" o "01.01-1.1.1") para evitar colisiones
+        const prefGrp = (grupoPrincipal.split('.')[0] || '0').padStart(2, '0');
+        const codUnico = `${prefGrp}-${colItem.replace(/,/g, '.')}`;
+
+        const ex = (DB.B || []).find(b => b.p === proySel && b.cod === codUnico);
+        if (ex) {
+          ex.grp = grupoPrincipal; ex.cap = capFinal; ex.des = colDes; ex.und = colUnd; ex.cant = colCan; ex.vu = colVu;
         } else {
-          // 2. Respaldo para formato plano
-          const lista = Array.isArray(data) ? data : (data.items || data.partidas || data.B || []);
-          lista.forEach(it => {
-            guardarPartida(
-              it.grp || '',
-              it.cap || 'GENERAL',
-              String(it.codigo || it.cod || '').trim(),
-              String(it.descripcion || it.des || '').replace(/\s+/g, ' ').trim(),
-              String(it.unidad || it.und || '').replace(/\./g, '').trim().toUpperCase(),
-              nn(it.cantidad ?? it.cant),
-              nn(it.precio_unitario ?? it.vu)
-            );
+          DB.B.push({
+            id: nid('B'),
+            p: proySel,
+            grp: grupoPrincipal,
+            cap: capFinal,
+            cod: codUnico,
+            des: colDes,
+            und: colUnd,
+            cant: colCan,
+            vu: colVu
           });
         }
-      } catch (err) {
-        input.value = '';
-        return toast('⚠️ El archivo JSON no tiene un formato válido.');
-      }
-    } else {
-      const wb = XLSX.read(e.target.result, { type: 'array' });
-      const nomHoja = wb.SheetNames.find(n => /codificado|control/i.test(n)) || wb.SheetNames[0];
-      const ws = wb.Sheets[nomHoja];
-      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-
-      for (let i = 0; i < rows.length; i++) {
-        const r = rows[i].map(c => String(c ?? '').trim());
-        if (/^\d{2}\.\d{2}\.\d{3}$/.test(r[0])) {
-          const grupo = r[2] ? `${r[1]}. ${r[2]}` : '';
-          const cap = `${r[3]} ${r[4]}`.trim();
-          guardarPartida(grupo, cap, r[0], r[6].replace(/\s+/g, ' ').trim(), r[7].replace(/\./g, '').trim().toUpperCase(), nn(r[8]), nn(r[9]));
-        }
+        cargados++;
       }
     }
 
     input.value = '';
-    if (!cargados) return toast('⚠️ No se encontraron partidas válidas en el archivo.');
+    if (!cargados) return toast('⚠️ No se encontraron partidas válidas antes de SUBTOTAL COSTOS DIRECTOS.');
     persist();
     go();
-    toast(`✓ ${cargados} partidas importadas con sus capítulos al proyecto ${proySel}.`);
+    toast(`✓ ${cargados} partidas importadas en 6 Códigos Principales al proyecto ${proySel}.`);
   };
+  reader.readAsArrayBuffer(file);
+};
 
-  if (esJson) reader.readAsText(file, 'UTF-8');
-  else reader.readAsArrayBuffer(file);
+// 2. INDICADORES DEL TABLERO AGRUPADOS POR LOS CÓDIGOS PRINCIPALES (1..6)
+const actualizarGraficosPorCapitulo = () => {
+  if (!window.S || S.tab !== 'Resumen') return;
+  const pSel = document.getElementById('pr')?.value || 'ALL';
+  const partidas = (DB.B || []).filter(b => pSel === 'ALL' || pSel === 'TODOS' || b.p === pSel);
+  if (!partidas.length) return;
+
+  // Agrupar Presupuesto y Comprometido (OC) por Código Principal (grp)
+  const mapaPrincipales = {};
+  partidas.forEach(b => {
+    const prin = b.grp || b.cap || 'SIN GRUPO';
+    if (!mapaPrincipales[prin]) mapaPrincipales[prin] = { nom: prin, pres: 0, comp: 0 };
+    mapaPrincipales[prin].pres += nn(b.cant ?? b.can) * nn(b.vu ?? b.pu);
+  });
+
+  const c = typeof cx === 'function' ? cx() : { ot: {} };
+  (DB.OC || []).forEach(o => {
+    if (o.est === 'Anulada') return;
+    if (pSel !== 'ALL' && pSel !== 'TODOS' && o.p !== pSel) return;
+    const capOc = String(o.cap || '').split('›')[0].trim();
+    // Buscar a qué Código Principal pertenece el subcapítulo de la OC
+    const partidaRef = partidas.find(b => b.cap === capOc || b.grp === capOc);
+    const prinDestino = partidaRef ? (partidaRef.grp || partidaRef.cap) : capOc;
+    if (prinDestino && mapaPrincipales[prinDestino]) {
+      mapaPrincipales[prinDestino].comp += (c.ot[o.no]?.t || 0);
+    }
+  });
+
+  const listaPrin = Object.values(mapaPrincipales).sort((a, b) => a.nom.localeCompare(b.nom, undefined, { numeric: true }));
+  const totalPres = listaPrin.reduce((s, x) => s + x.pres, 0) || 1;
+
+  const canvases = document.querySelectorAll('#m canvas');
+  if (canvases.length >= 2 && window.Chart) {
+    const chBarras = Chart.getChart(canvases[0]);
+    const chDona = Chart.getChart(canvases[1]);
+
+    if (chBarras) {
+      chBarras.data.labels = listaPrin.map(x => x.nom.slice(0, 22));
+      chBarras.data.datasets[0].data = listaPrin.map(x => x.pres);
+      chBarras.data.datasets[1].data = listaPrin.map(x => x.comp);
+      chBarras.update('none');
+    }
+
+    if (chDona) {
+      chDona.data.labels = listaPrin.map(x => `${x.nom.slice(0, 24)} (${((x.pres / totalPres) * 100).toFixed(1)}%)`);
+      chDona.data.datasets[0].data = listaPrin.map(x => x.pres);
+      chDona.data.datasets[0].backgroundColor = ['#0f2942', '#0d9488', '#ea580c', '#2563eb', '#7c3aed', '#d97706', '#059669'];
+      chDona.update('none');
+    }
+  }
 };
 
 // 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
