@@ -239,7 +239,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
   document.getElementById('lg').src = imgEmp;
 </script>
 <nav id="nav"></nav></header>
-<main id="m"></main><div id="md"></div><div class="tt" id="tt"></div><input type="file" id="fi" hidden accept=".xlsx,.xls,.csv">
+<main id="m"></main><div id="md"></div><div class="tt" id="tt"></div><input type="file" id="fi" hidden accept=".xlsx,.xls,.csv,.json">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
  <script>
@@ -6059,47 +6059,66 @@ window.importarPresupuestoObra = function(input) {
     return toast('⚠️ Selecciona arriba un Proyecto específico antes de importar su presupuesto.');
   }
 
+  const esJson = file.name.toLowerCase().endsWith('.json');
   const reader = new FileReader();
-  reader.onload = (e) => {
-    const wb = XLSX.read(e.target.result, { type: 'array' });
-    // Buscar la hoja codificada si existe, o tomar la primera
-    const nomHoja = wb.SheetNames.find(n => /codificado|control/i.test(n)) || wb.SheetNames[0];
-    const ws = wb.Sheets[nomHoja];
-    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
 
+  reader.onload = (e) => {
     let cargados = 0;
 
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i].map(c => String(c ?? '').trim());
-      // Detectar filas del formato codificado: Col A = "01.01.001" (GG.CC.III)
-      if (/^\d{2}\.\d{2}\.\d{3}$/.test(r[0])) {
-        const cod = r[0];
-        const grupo = r[2] ? `${r[1]}. ${r[2]}` : '';
-        const cap = `${r[3]} ${r[4]}`.trim(); // Ej: "01.05 CONCRETOS"
-        const des = r[6].replace(/\s+/g, ' ').trim();
-        const und = r[7].replace(/\./g, '').trim().toUpperCase();
-        const cant = nn(r[8]);
-        const vu = nn(r[9]);
+    const guardarPartida = (grp, cap, cod, des, und, cant, vu) => {
+      if (!des || !und || cant <= 0) return;
+      const ex = (DB.B || []).find(b => b.p === proySel && b.cod === cod);
+      if (ex) {
+        ex.grp = grp; ex.cap = cap; ex.des = des; ex.und = und; ex.cant = cant; ex.vu = vu;
+      } else {
+        DB.B.push({ id: nid('B'), p: proySel, grp, cap, cod, des, und, cant, vu });
+      }
+      cargados++;
+    };
 
-        if (des && und && cant > 0) {
-          const ex = (DB.B || []).find(b => b.p === proySel && b.cod === cod);
-          if (ex) {
-            ex.grp = grupo; ex.cap = cap; ex.des = des; ex.und = und; ex.cant = cant; ex.vu = vu;
-          } else {
-            DB.B.push({ id: nid('B'), p: proySel, grp: grupo, cap, cod, des, und, cant, vu });
-          }
-          cargados++;
+    if (esJson) {
+      try {
+        const data = JSON.parse(e.target.result);
+        const lista = Array.isArray(data) ? data : (data.items || data.partidas || data.B || []);
+        lista.forEach(it => {
+          const cod = String(it.Código || it.codigo || it.cod || '').trim();
+          const grp = it.Grupo ? `${it['Cód. grupo'] || ''}. ${it.Grupo}`.trim() : (it.grp || '');
+          const cap = it.Capítulo ? `${it['Cód. capítulo'] || ''} ${it.Capítulo}`.trim() : (it.cap || 'GENERAL');
+          const des = String(it.Descripción || it.descripcion || it.des || '').replace(/\s+/g, ' ').trim();
+          const und = String(it.Und || it.und || '').replace(/\./g, '').trim().toUpperCase();
+          const cant = nn(it['Cant. presupuestada'] ?? it.cant ?? it.can);
+          const vu = nn(it['Vr. unitario'] ?? it.vu ?? it.pu);
+          guardarPartida(grp, cap, cod, des, und, cant, vu);
+        });
+      } catch (err) {
+        input.value = '';
+        return toast('⚠️ El archivo JSON no tiene un formato válido.');
+      }
+    } else {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const nomHoja = wb.SheetNames.find(n => /codificado|control/i.test(n)) || wb.SheetNames[0];
+      const ws = wb.Sheets[nomHoja];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i].map(c => String(c ?? '').trim());
+        if (/^\d{2}\.\d{2}\.\d{3}$/.test(r[0])) {
+          const grupo = r[2] ? `${r[1]}. ${r[2]}` : '';
+          const cap = `${r[3]} ${r[4]}`.trim();
+          guardarPartida(grupo, cap, r[0], r[6].replace(/\s+/g, ' ').trim(), r[7].replace(/\./g, '').trim().toUpperCase(), nn(r[8]), nn(r[9]));
         }
       }
     }
 
     input.value = '';
-    if (!cargados) return toast('⚠️ No se encontraron filas con código GG.CC.III (ej. 01.01.001).');
+    if (!cargados) return toast('⚠️ No se encontraron partidas válidas en el archivo.');
     persist();
     go();
-    toast(`✓ ${cargados} partidas codificadas importadas con sus grupos y capítulos.`);
+    toast(`✓ ${cargados} partidas importadas al proyecto ${proySel}.`);
   };
-  reader.readAsArrayBuffer(file);
+
+  if (esJson) reader.readAsText(file, 'UTF-8');
+  else reader.readAsArrayBuffer(file);
 };
 
 // 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
