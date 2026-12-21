@@ -6382,24 +6382,18 @@ tdAc.appendChild(bAct);
         const partidas = (DB.B || []).filter(b => b.p === pId);
         const caps = [...new Set(partidas.map(b => b.cap).filter(Boolean))];
 
-        let htmlOpts = `<option value="">-- Seleccionar capítulo de presupuesto (${partidas.length} partidas cargadas) --</option>`;
+                let htmlOpts = `<option value="">-- Seleccionar capítulo de presupuesto (${caps.length} capítulos) --</option>`;
         caps.forEach(cNom => {
           const items = partidas.filter(b => b.cap === cNom);
           const totCap = items.reduce((s, b) => s + (nn(b.cant ?? b.can) * nn(b.vu ?? b.pu)), 0);
-          htmlOpts += `<optgroup label="${E(cNom)} · Presup: ${f(totCap)}">`;
-          htmlOpts += `<option value="${E(cNom)}">📁 TODO EL CAPÍTULO: ${E(cNom)}</option>`;
-          items.forEach(it => {
-            const cantIt = nn(it.cant ?? it.can);
-            const valIt = `${cNom} › ${it.cod} ${it.des}`;
-            htmlOpts += `<option value="${E(valIt)}">${E(it.cod)} · ${E(it.des)} (${cantIt} ${E(it.und || '')})</option>`;
-          });
+          htmlOpts += `<option value="${E(cNom)}">📁 ${E(cNom)} · Presup: ${f(totCap)}</option>`;
+        });
           htmlOpts += `</optgroup>`;
         });
         selCap.innerHTML = htmlOpts;
         if (regActual?.cap) selCap.value = regActual.cap;
         actualizarSaldoCap();
       };
-
       const actualizarSaldoCap = () => {
         const val = selCap.value;
         const pId = selProy.value;
