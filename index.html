@@ -60,8 +60,10 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 </style>
 <script>
   if (sessionStorage.getItem('cambio_empresa_activo') === '1' || sessionStorage.getItem('cerrando_sesion_activo') === '1') {
-    document.documentElement.classList.add('cambiando-emp');
+  if (localStorage.getItem('saas_cache_user_pill') || Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
+  document.documentElement.classList.add('sesion-activa', 'auth-previa');
   }
+
 </script>
 <style id="splash-style">
   #app-splash {
@@ -196,8 +198,10 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     #md .req-item-row .cant-art-req {
       flex: 1 !important;
       width: auto !important;
-    }
+      }
   }
+  html.sesion-activa #app-splash,
+  html.sesion-activa #login-box { display: none !important; }
 </style>
 </head><body>
 <div id="app-splash">
@@ -6584,7 +6588,67 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
       }
     }, 40);
   };
+<script>
+(() => {
+  // 1. Mantener oculto login y splash si la sesión está activa
+  if (document.documentElement.classList.contains('sesion-activa')) {
+    const lb = document.getElementById('login-box');
+    const sp = document.getElementById('app-splash');
+    if (lb) lb.style.display = 'none';
+    if (sp) sp.style.display = 'none';
+  }
+
+  // 2. Evitar repintados innecesarios cuando Firebase devuelve los mismos datos de la caché
+  const _goMaestro = window.go;
+  let _huellaVista = '';
+  let _lockGo = false;
+
+  window.go = function(forzar = false) {
+    if (_lockGo) return;
+    const estadoActual = JSON.stringify({
+      tab: window.S?.tab,
+      pr: window.S?.pr,
+      co: window.S?.co,
+      q: window.S?.q,
+      sel: window.S?.sel ? Object.fromEntries(Object.entries(window.S.sel).map(([k, v]) => [k, [...v]])) : {},
+      p: window.DB?.P?.length,
+      b: window.DB?.B?.length,
+      r: window.DB?.R,
+      oc: window.DB?.OC,
+      l: window.DB?.L,
+      f: window.DB?.F,
+      g: window.DB?.G,
+      k: window.DB?.K,
+      adm: window.DB?.ADM,
+      cot: window.DB?.COT?.length,
+      a: window.DB?.A?.length,
+      v: window.DB?.V?.length
+    });
+
+    // Si los datos y filtros son idénticos a lo que ya está dibujado en pantalla, no destruir el DOM
+    if (!forzar && estadoActual === _huellaVista && document.querySelector('#m')?.innerHTML.trim()) {
+      return;
+    }
+
+    _lockGo = true;
+    try {
+      _huellaVista = estadoActual;
+      if (_goMaestro) _goMaestro.apply(this, arguments);
+    } finally {
+      _lockGo = false;
+    }
+  };
+
+  // Forzar repintado limpio cuando el usuario cambia pestaña, proyecto, fecha o búsqueda
+  ['pr', 'co', 'q'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', () => { _huellaVista = ''; });
+    document.getElementById(id)?.addEventListener('input', () => { _huellaVista = ''; });
+  });
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-a="tab"], [data-a="ok"], [data-a="okn"], [data-a="yes"], [data-a="chk"], [data-a="chkall"]')) {
+      _huellaVista = '';
+    }
+  }, true);
 })();
 </script>
-</body></html>
-  
+</body></html> 
