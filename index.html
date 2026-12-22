@@ -15,6 +15,8 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14191b;--card:#1e2528;--ink:#e8ecec;--mut:#98a5a8;--line:#323c40;--acc:#6fa8c9;--ok:#4cb784;--warn:#e0b04a;--bad:#e5766c;--hd:#0d1112;--hdt:#e8ecec}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#14191b;--card:#1e2528;--ink:#e8ecec;--mut:#98a5a8;--line:#323c40;--acc:#6fa8c9;--ok:#4cb784;--warn:#e0b04a;--bad:#e5766c;--hd:#0d1112;--hdt:#e8ecec}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+svg.ic{width:20px;height:20px;flex:none;vertical-align:middle}
+html.sesion-activa #login-box{display:none!important}  
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,Arial,sans-serif}
 header{background:var(--hd);color:var(--hdt);padding:14px 20px 0}
 h1{font:700 26px 'Barlow Condensed',Barlow,sans-serif;margin:0}.hb{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.hb img{height:52px;width:auto;background:#fff;border-radius:6px;padding:3px 6px;display:block}.sub{color:#9fb0b5;font-size:13px}
@@ -6524,8 +6526,63 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
     url.searchParams.set('emp', selEmp.value);
     window.location.replace(url.toString());
   }, true);
-  
+<script>
+(() => {
+  // 1. Ocultar login y pantalla de carga de inmediato si ya hay sesión abierta
+  if (localStorage.getItem('saas_cache_user_pill') || Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
+    document.documentElement.classList.add('sesion-activa');
+    const sp = document.getElementById('app-splash');
+    if (sp) sp.style.display = 'none';
+  }
+
+  // 2. Eliminar "RAMPAS" de CITY G&R S.A.S. automáticamente
+  const limpiarRampasDeCity = () => {
+    const emp = String(localStorage.getItem('proquing_empresa_activa') || '').toLowerCase();
+    if (!emp.includes('city') || !window.DB || !Array.isArray(DB.P)) return;
+    const antes = DB.P.length;
+    DB.P = DB.P.filter(p => String(p.nom || '').trim().toUpperCase() !== 'RAMPAS');
+    if (DB.P.length !== antes && typeof window.persist === 'function') {
+      persist();
+      if (typeof window.go === 'function') go();
+    }
+  };
+  setTimeout(limpiarRampasDeCity, 800);
+  setTimeout(limpiarRampasDeCity, 2500);
+
+  // 3. Permitir editar / recodificar el ID de los Proyectos (P-001, P-002...) sin perder datos
+  const _origFormProy = window.form;
+  window.form = function(k, id, pre) {
+    if (_origFormProy) _origFormProy.apply(this, arguments);
+    if (k !== 'P' || !id) return;
+
+    setTimeout(() => {
+      const inpId = document.getElementById('f_id');
+      if (!inpId) return;
+      inpId.removeAttribute('disabled');
+      inpId.removeAttribute('readonly');
+      inpId.style.background = '#fffbeb';
+      inpId.style.borderColor = '#f59e0b';
+      inpId.style.fontWeight = '700';
+
+      const md = document.getElementById('md');
+      if (md && !md.dataset.proyHook) {
+        md.dataset.proyHook = '1';
+        md.addEventListener('click', ev => {
+          if (!ev.target.closest('[data-a="ok"], [data-a="okn"]')) return;
+          const nuevoId = (document.getElementById('f_id')?.value || '').trim().toUpperCase();
+          if (!nuevoId || nuevoId === id) return;
+          setTimeout(() => {
+            ['B', 'OC', 'C', 'R', 'K', 'SOC'].forEach(tb => {
+              (DB[tb] || []).forEach(reg => { if (reg.p === id) reg.p = nuevoId; });
+            });
+            if (typeof window.persist === 'function') persist();
+            if (typeof window.go === 'function') go();
+          }, 80);
+        }, true);
+      }
+    }, 40);
+  };
 })();
 </script>
-  
 </body></html>
+  
