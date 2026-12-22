@@ -39,7 +39,6 @@ th{font-weight:600;color:var(--mut);font-size:13px;background:var(--bg)}td.n,th.
 .bx{background:var(--card);border:1px solid var(--line);padding:16px;max-width:1000px;width:100%}.bx h2{margin-top:0}#fm{color:var(--bad)}
 .tt{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--hd);color:var(--hdt);padding:8px 16px;border-radius:4px;display:none;z-index:30;max-width:90%}
 ul.lg{margin:6px 0;padding-left:20px;color:var(--mut)}
-@import url('https://googleapis.com');
 header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing: 1.5px; }
 #login-screen h1, #login-screen h2, .auth-box h1, .auth-box h2, #auth-modal h1, #auth-modal h2 {
   font-family: 'Montserrat', sans-serif !important;
@@ -238,7 +237,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
   document.getElementById('splash-img').src = imgEmp;
   document.getElementById('lg').src = imgEmp;
 </script>
-<nav id="nav"></nav></header>
+<nav id="nav"></nav>
 <main id="m"></main><div id="md"></div><div class="tt" id="tt"></div><input type="file" id="fi" hidden accept=".xlsx,.xls,.csv,.json">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -6135,7 +6134,7 @@ window.importarPresupuestoObra = function(input) {
   reader.readAsArrayBuffer(file);
 };
 
-// 2. INDICADORES DEL TABLERO AGRUPADOS POR LOS CÓDIGOS PRINCIPALES (1..6)
+// 2. INDICADORES Y TABLA DEL TABLERO AGRUPADOS POR LOS 6 CÓDIGOS PRINCIPALES (1..6)
 const actualizarGraficosPorCapitulo = () => {
   if (!window.S || S.tab !== 'Resumen') return;
   const pSel = document.getElementById('pr')?.value || 'ALL';
@@ -6155,7 +6154,6 @@ const actualizarGraficosPorCapitulo = () => {
     if (o.est === 'Anulada') return;
     if (pSel !== 'ALL' && pSel !== 'TODOS' && o.p !== pSel) return;
     const capOc = String(o.cap || '').split('›')[0].trim();
-    // Buscar a qué Código Principal pertenece el subcapítulo de la OC
     const partidaRef = partidas.find(b => b.cap === capOc || b.grp === capOc);
     const prinDestino = partidaRef ? (partidaRef.grp || partidaRef.cap) : capOc;
     if (prinDestino && mapaPrincipales[prinDestino]) {
@@ -6166,6 +6164,7 @@ const actualizarGraficosPorCapitulo = () => {
   const listaPrin = Object.values(mapaPrincipales).sort((a, b) => a.nom.localeCompare(b.nom, undefined, { numeric: true }));
   const totalPres = listaPrin.reduce((s, x) => s + x.pres, 0) || 1;
 
+  // Actualizar gráficos (Barras y Dona) con los 6 grupos principales
   const canvases = document.querySelectorAll('#m canvas');
   if (canvases.length >= 2 && window.Chart) {
     const chBarras = Chart.getChart(canvases[0]);
@@ -6184,33 +6183,35 @@ const actualizarGraficosPorCapitulo = () => {
       chDona.data.datasets[0].backgroundColor = ['#0f2942', '#0d9488', '#ea580c', '#2563eb', '#7c3aed', '#d97706', '#059669'];
       chDona.update('none');
     }
-    // Reconstruir también la tabla "Por capítulo de obra" para mostrar solo los 6 Códigos Principales
-    const secTabla = Array.from(document.querySelectorAll('#m h2, #m h3, #m .st, #m div'))
-      .find(el => el.textContent.trim() === 'Por capítulo de obra');
-    const tbodyCap = secTabla?.parentElement?.querySelector('tbody') || document.querySelector('#m table tbody');
+  }
 
-    if (tbodyCap && listaPrin.length) {
-      tbodyCap.innerHTML = listaPrin.map(x => {
-        const disp = x.pres - x.comp;
-        const pct = x.pres > 0 ? ((x.comp / x.pres) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
-        const alerta = disp < 0
-          ? '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">EXCEDIDO</span>'
-          : '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">OK</span>';
+  // Reconstruir ÚNICAMENTE la tabla "Por capítulo de obra" con los 6 grupos principales
+  const tablaCap = Array.from(document.querySelectorAll('#m table')).find(tb =>
+    tb.querySelector('th')?.textContent.trim().toUpperCase().includes('CAPÍTULO')
+  );
+  const tbodyCap = tablaCap?.querySelector('tbody');
 
-        return `<tr>
-          <td><b>${E(x.nom)}</b></td>
-          <td class="n">${f(x.pres)}</td>
-          <td class="n">${f(x.comp)}</td>
-          <td class="n">${f(disp)}</td>
-          <td class="n">${pct}</td>
-          <td>${alerta}</td>
-        </tr>`;
-            }).join('');
-      }
-    }
-  };
+  if (tbodyCap && listaPrin.length) {
+    tbodyCap.innerHTML = listaPrin.map(x => {
+      const disp = x.pres - x.comp;
+      const pct = x.pres > 0 ? ((x.comp / x.pres) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
+      const alerta = disp < 0
+        ? '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">EXCEDIDO</span>'
+        : '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">OK</span>';
 
-// 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
+      return `<tr>
+        <td><b>${E(x.nom)}</b></td>
+        <td class="n">${f(x.pres)}</td>
+        <td class="n">${f(x.comp)}</td>
+        <td class="n">${f(disp)}</td>
+        <td class="n">${pct}</td>
+        <td>${alerta}</td>
+      </tr>`;
+    }).join('');
+  }
+};
+
+// 3. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
 window.abrirActasContrato = function(ctId) {
   const ct = (DB.K || []).find(x => x.id === ctId);
   if (!ct) return toast('Contrato no encontrado.');
@@ -6223,12 +6224,7 @@ window.abrirActasContrato = function(ctId) {
   let sumSub = 0, sumIva = 0, sumDescAnt = 0, sumMO = 0, sumIca = 0, sumRetGar = 0, sumVrPagar = 0, sumPagado = 0;
 
   const filas = ct.actas.map((a, idx) => {
-    const sub = nn(a.sub);
-    const iva = nn(a.iva);
-    const dAnt = nn(a.dAnt);
-    const dMo = nn(a.dMo);
-    const dIca = nn(a.dIca);
-    const dGar = nn(a.dGar);
+    const sub = nn(a.sub), iva = nn(a.iva), dAnt = nn(a.dAnt), dMo = nn(a.dMo), dIca = nn(a.dIca), dGar = nn(a.dGar);
     const vrPagar = sub + iva - dAnt - dMo - dIca - dGar;
     const pag = nn(a.ab1) + nn(a.ab2) + nn(a.ab3) + nn(a.ab4);
     const dif = vrPagar - pag;
@@ -6237,19 +6233,12 @@ window.abrirActasContrato = function(ctId) {
     sumIca += dIca; sumRetGar += dGar; sumVrPagar += vrPagar; sumPagado += pag;
 
     return `<tr>
-      <td>${E(a.f || '')}</td>
-      <td><b>${E(a.no || '')}</b></td>
-      <td class="n">${f(sub)}</td>
-      <td class="n">${f(iva)}</td>
-      <td class="n">${f(dAnt)}</td>
-      <td class="n">${f(dMo)}</td>
-      <td class="n">${f(dIca)}</td>
-      <td class="n">${f(dGar)}</td>
+      <td>${E(a.f || '')}</td><td><b>${E(a.no || '')}</b></td>
+      <td class="n">${f(sub)}</td><td class="n">${f(iva)}</td><td class="n">${f(dAnt)}</td>
+      <td class="n">${f(dMo)}</td><td class="n">${f(dIca)}</td><td class="n">${f(dGar)}</td>
       <td class="n"><b>${f(vrPagar)}</b></td>
-      <td class="n">${a.ab1 ? f(a.ab1) : '—'}</td>
-      <td class="n">${a.ab2 ? f(a.ab2) : '—'}</td>
-      <td class="n">${a.ab3 ? f(a.ab3) : '—'}</td>
-      <td class="n">${a.ab4 ? f(a.ab4) : '—'}</td>
+      <td class="n">${a.ab1 ? f(a.ab1) : '—'}</td><td class="n">${a.ab2 ? f(a.ab2) : '—'}</td>
+      <td class="n">${a.ab3 ? f(a.ab3) : '—'}</td><td class="n">${a.ab4 ? f(a.ab4) : '—'}</td>
       <td class="n" style="color:#15803d"><b>${f(pag)}</b></td>
       <td class="n" style="color:${Math.abs(dif) > 1 ? '#dc2626' : '#64748b'}">${f(dif)}</td>
       <td><button type="button" class="b dg" style="padding:2px 6px" onclick="eliminarActaCtto('${E(ctId)}',${idx})">✕</button></td>
@@ -6261,7 +6250,6 @@ window.abrirActasContrato = function(ctId) {
   const saldoAmortizar = Math.max(0, antTotal - sumDescAnt);
 
   modal(`<h2>📑 Anticipos y Actas · ${E(ct.id)} (${E(ct.con || '')})</h2>
-
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px">
       <div class="fm" style="margin:0;padding:10px 12px">
         <div style="font-weight:700;font-size:12px;color:#0284c7;margin-bottom:6px">ESTADO DEL CONTRATO Y ANTICIPO</div>
@@ -6276,7 +6264,6 @@ window.abrirActasContrato = function(ctId) {
         </div>
         <div style="display:flex;justify-content:space-between;font-size:13px;padding:3px 0"><span>SALDO A AMORTIZAR:</span><b style="color:#b45309">${f(saldoAmortizar)}</b></div>
       </div>
-
       <div class="fm" style="margin:0;padding:10px 12px">
         <div style="font-weight:700;font-size:12px;color:#0284c7;margin-bottom:6px">RESUMEN DE CUENTAS</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:12.5px">
@@ -6290,7 +6277,6 @@ window.abrirActasContrato = function(ctId) {
         </div>
       </div>
     </div>
-
     <div class="fm" style="padding:10px;margin-bottom:12px">
       <div style="font-weight:700;font-size:12.5px;margin-bottom:8px">+ Registrar Acta / Factura de Contratista</div>
       <div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
@@ -6312,70 +6298,121 @@ window.abrirActasContrato = function(ctId) {
         <button type="button" class="b dg" data-a="x">✕</button>
       </div>
     </div>
-
     <div class="w"><table>
-      <thead><tr><th>Fecha</th><th>Fact No</th><th class="n">Valor Antes IVA</th><th class="n">IVA</th><th class="n">Desc. Ant.</th><th class="n">M.O. 2%</th><th class="n">ReteICA</th><th class="n">Retegarantía</th><th class="n">Vr a Pagar</th><th class="n">Abono 1</th><th class="n">Abono 2</th><th class="n">Abono 3</th><th class="n">Abono 4</th><th class="n">Total Pagado</th><th class="n">Saldo</th><th></th></tr></thead>
-      <tbody>${filas || '<tr><td colspan="16" class="em">Sin actas registradas en este contrato.</td></tr>'}</tbody>
-      ${ct.actas.length ? `<tfoot><tr><td colspan="2"><b>TOTALES</b></td><td class="n"><b>${f(sumSub)}</b></td><td class="n"><b>${f(sumIva)}</b></td><td class="n"><b>${f(sumDescAnt)}</b></td><td class="n"><b>${f(sumMO)}</b></td><td class="n"><b>${f(sumIca)}</b></td><td class="n"><b>${f(sumRetGar)}</b></td><td class="n"><b>${f(sumVrPagar)}</b></td><td colspan="4"></td><td class="n"><b>${f(sumPagado)}</b></td><td class="n"><b>${f(sumVrPagar - sumPagado)}</b></td><td></td></tr></tfoot>` : ''}
-    </table></div>`);
-
+FechaFact NoValor Antes IVAIVADesc. Ant.M.O. 2%ReteICARetegarantíaVr a PagarAbono 1Abono 2Abono 3Abono 4Total PagadoSaldo${filas || 'Sin actas registradas en este contrato.'}
+${ct.actas.length ? <tfoot><tr><td colspan="2"><b>TOTALES</b></td><td class="n"><b>${f(sumSub)}</b></td><td class="n"><b>${f(sumIva)}</b></td><td class="n"><b>${f(sumDescAnt)}</b></td><td class="n"><b>${f(sumMO)}</b></td><td class="n"><b>${f(sumIca)}</b></td><td class="n"><b>${f(sumRetGar)}</b></td><td class="n"><b>${f(sumVrPagar)}</b></td><td colspan="4"></td><td class="n"><b>${f(sumPagado)}</b></td><td class="n"><b>${f(sumVrPagar - sumPagado)}</b></td><td></td></tr></tfoot> : ''}
+`);
 const recalcActa = () => {
-const s = nn($('act-sub').value);
-const iv = nn($('act-iva').value);
+const s = nn($('act-sub').value), iv = nn($('act-iva').value);
 const dAnt = Math.round(s * (pctAnt / 100));
 const dMo = Math.round(s * 0.02);
 const dIca = Math.round(s * 0.0033);
 const dGar = Math.round((s + iv) * 0.05);
-$('act-dant').value = dAnt;
-$('act-dmo').value = dMo;
-$('act-dica').value = dIca;
-$('act-dgar').value = dGar;
+$('act-dant').value = dAnt; $('act-dmo').value = dMo; $('act-dica').value = dIca; $('act-dgar').value = dGar;
 $('act-ab1').value = Math.max(0, Math.round(s + iv - dAnt - dMo - dIca - dGar));
 };
 $('act-sub').oninput = recalcActa;
 $('act-iva').oninput = recalcActa;
 $('act-add').onclick = () => {
-const no = $('act-no').value.trim().toUpperCase();
-const sub = nn($('act-sub').value);
+const no = $('act-no').value.trim().toUpperCase(), sub = nn($('act-sub').value);
 if (!no || sub <= 0) return toast('Escribe el número de factura y el valor antes de IVA.');
 ct.actas.push({
-f: $('act-f').value || today(),
-no,
-sub,
-iva: nn($('act-iva').value),
-dAnt: nn($('act-dant').value),
-dMo: nn($('act-dmo').value),
-dIca: nn($('act-dica').value),
-dGar: nn($('act-dgar').value),
-ab1: nn($('act-ab1').value),
-ab2: nn($('act-ab2').value),
-ab3: nn($('act-ab3').value),
-ab4: nn($('act-ab4').value)
+f: $('act-f').value || today(), no, sub, iva: nn($('act-iva').value),
+dAnt: nn($('act-dant').value), dMo: nn($('act-dmo').value), dIca: nn($('act-dica').value), dGar: nn($('act-dgar').value),
+ab1: nn($('act-ab1').value), ab2: nn($('act-ab2').value), ab3: nn($('act-ab3').value), ab4: nn($('act-ab4').value)
 });
-persist();
-abrirActasContrato(ctId);
-toast('✓ Acta ' + no + ' registrada.');
+persist(); abrirActasContrato(ctId); toast('✓ Acta ' + no + ' registrada.');
 };
 };
 window.guardarAnticipoCtto = function(ctId) {
 const ct = (DB.K || []).find(x => x.id === ctId);
 if (!ct) return;
 ct.ant_val = nn($('ct-ant-edit').value);
-persist();
-abrirActasContrato(ctId);
-toast('✓ Valor de anticipo inicial actualizado.');
+persist(); abrirActasContrato(ctId); toast('✓ Valor de anticipo inicial actualizado.');
 };
 window.eliminarActaCtto = function(ctId, idx) {
 const ct = (DB.K || []).find(x => x.id === ctId);
 if (!ct || !Array.isArray(ct.actas)) return;
 ct.actas.splice(idx, 1);
-persist();
-abrirActasContrato(ctId);
+persist(); abrirActasContrato(ctId);
 };
-// Inyectar botón "📑 Actas" en cada fila de Contratos
-const _origGoActas = window.go;
+// 4. SELECTOR DE CAPÍTULO PRESUPUESTAL EN REQUISICIONES (k === 'R')
+const _prevFormCap = window.form;
+window.form = function(k, id, pre) {
+if (_prevFormCap) _prevFormCap.apply(this, arguments);
+if (k !== 'R') return;
+setTimeout(() => {
+const selProy = document.getElementById('f_p');
+if (!selProy || document.getElementById('box-cap-req')) return;
+const regActual = id ? (DB.R || []).find(x => x.id === id || x.no === id) : null;
+const boxCap = document.createElement('div');
+boxCap.id = 'box-cap-req';
+boxCap.className = 'fl';
+boxCap.style.cssText = 'grid-column:1/-1;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin:4px 0 8px 0';
+boxCap.innerHTML = `
+📂 Capítulo / Actividad de Presupuesto al que pertenece *
+`;
+const contMateriales = Array.from(document.querySelectorAll('#md div')).find(d => d.textContent.trim().startsWith('Materiales (descripción'));
+if (contMateriales) contMateriales.parentElement.insertBefore(boxCap, contMateriales);
+else document.querySelector('#md .fg')?.appendChild(boxCap);
+const selCap = document.getElementById('f_cap');
+const infoSaldo = document.getElementById('info-saldo-cap');
+const cargarCapitulosProyecto = () => {
+const pId = selProy.value;
+const partidas = (DB.B || []).filter(b => b.p === pId);
+const caps = [...new Set(partidas.map(b => b.cap).filter(Boolean))];
+let htmlOpts = <option value="">-- Seleccionar capítulo de presupuesto (${caps.length} capítulos) --</option>;
+caps.forEach(cNom => {
+const items = partidas.filter(b => b.cap === cNom);
+const totCap = items.reduce((s, b) => s + (nn(b.cant ?? b.can) * nn(b.vu ?? b.pu)), 0);
+htmlOpts += <option value="${E(cNom)}">📁 ${E(cNom)} · Presup: ${f(totCap)}</option>;
+});
+selCap.innerHTML = htmlOpts;
+if (regActual?.cap) selCap.value = regActual.cap;
+actualizarSaldoCap();
+};
+const actualizarSaldoCap = () => {
+const val = selCap.value;
+const pId = selProy.value;
+if (!val) {
+infoSaldo.innerHTML = 'Selecciona un capítulo para verificar el presupuesto disponible.';
+return;
+}
+const capBase = val.split('›')[0].trim();
+const presCap = (DB.B || []).filter(b => b.p === pId && b.cap === capBase)
+.reduce((s, b) => s + (nn(b.cant ?? b.can) * nn(b.vu ?? b.pu)), 0);
+const c = cx();
+const compCap = (DB.OC || []).filter(o => o.p === pId && o.est !== 'Anulada' && String(o.cap || '').startsWith(capBase))
+.reduce((s, o) => s + (c.ot[o.no]?.t || 0), 0);
+const disp = presCap - compCap;
+const color = disp < 0 ? '#dc2626' : '#047857';
+infoSaldo.innerHTML = <strong>Presup. Capítulo:</strong> ${f(presCap)} · <strong>Comprometido OC:</strong> ${f(compCap)} · <span style="color:${color};font-weight:800">Disponible: ${f(disp)}</span>;
+};
+selProy.addEventListener('change', cargarCapitulosProyecto);
+selCap.addEventListener('change', actualizarSaldoCap);
+cargarCapitulosProyecto();
+const md = document.getElementById('md');
+if (md && !md.dataset.capHook) {
+md.dataset.capHook = '1';
+md.addEventListener('click', (ev) => {
+if (!ev.target.closest('[data-a="ok"], [data-a="okn"]')) return;
+const capSel = document.getElementById('f_cap')?.value || '';
+const noReq = document.getElementById('f_no')?.value || document.getElementById('f_id')?.value;
+setTimeout(() => {
+const reg = (DB.R || []).find(r => r.no === noReq || r.id === noReq);
+if (reg && capSel) {
+reg.cap = capSel;
+if (typeof window.persist === 'function') persist();
+}
+}, 80);
+}, true);
+}
+}, 50);
+};
+// 5. ENLACE ÚNICO CON window.go PARA BOTÓN DE ACTAS Y GRÁFICOS DE 6 GRUPOS
+const _origGoFinal = window.go;
 window.go = function() {
-if (_origGoActas) _origGoActas.apply(this, arguments);
+if (_origGoFinal) _origGoFinal.apply(this, arguments);
 if (window.S && S.tab === 'Contratos') {
 document.querySelectorAll('#m tbody tr').forEach(tr => {
 const btnEd = tr.querySelector('[data-a="edit"]');
@@ -6387,44 +6424,43 @@ const cnt = ctObj?.actas?.length || 0;
 const bAct = document.createElement('button');
 bAct.type = 'button';
 bAct.className = 'b btn-actas-ct';
-bAct.textContent = cnt ? `📑 Actas (${cnt})` : '📑 Actas';
+bAct.textContent = cnt ? 📑 Actas (${cnt}) : '📑 Actas';
 bAct.onclick = () => abrirActasContrato(ctId);
 tdAc.appendChild(bAct);
-     }
-    });
-  }
+}
+});
+}
+setTimeout(actualizarGraficosPorCapitulo, 60);
 };
+setTimeout(actualizarGraficosPorCapitulo, 150);
 })();
-</script>
-<style id="saas-mobile-header-fix">
-  /* En celular (vertical y horizontal), permitir que la barra superior baje de renglón y muestre siempre Cerrar Sesión */
-  @media (max-width: 860px) {
-    header {
-      flex-wrap: wrap !important;
-      height: auto !important;
-      padding: 8px 10px !important;
-      position: static !important;
-    }
-    header .bar {
-      flex-wrap: wrap !important;
-      gap: 6px !important;
-      width: 100% !important;
-    }
-    header .bar > button:first-child { order: 1 !important; }
-    #saas-user-pill { order: 2 !important; margin-left: auto !important; }
-    #btn-logout { order: 3 !important; display: inline-flex !important; }
-    header .bar label {
-      order: 4 !important;
-      flex: 1 1 45% !important;
-      min-width: 130px !important;
-    }
-    header .bar .sb {
-      order: 5 !important;
-      flex: 1 1 100% !important;
-      max-width: 100% !important;
-      margin: 2px 0 0 0 !important;
-    }
-  }
+@media (max-width: 860px) {
+header {
+flex-wrap: wrap !important;
+height: auto !important;
+padding: 8px 10px !important;
+position: static !important;
+}
+header .bar {
+flex-wrap: wrap !important;
+gap: 6px !important;
+width: 100% !important;
+}
+header .bar > button:first-child { order: 1 !important; }
+#saas-user-pill { order: 2 !important; margin-left: auto !important; }
+#btn-logout { order: 3 !important; display: inline-flex !important; }
+header .bar label {
+order: 4 !important;
+flex: 1 1 45% !important;
+min-width: 130px !important;
+}
+header .bar .sb {
+order: 5 !important;
+flex: 1 1 100% !important;
+max-width: 100% !important;
+margin: 2px 0 0 0 !important;
+}
+}
 </style>
 
 <script>
