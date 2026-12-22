@@ -219,7 +219,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     <button type="button" class="b ib" onclick="document.body.classList.toggle('nav-collapsed')" title="Ocultar / Mostrar menú">☰</button>
     <label>Proyecto <select id="pr"></select></label>
     <label>Fecha de corte <input type="date" id="co"></label>
-    <div class="sb" id="sbx" style="flex:1;min-width:120px;max-width:250px;margin:0 auto"><span id="ico-s"></span><input id="q" placeholder="Buscar..." autocomplete="off"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
+    <div class="sb" id="sbx" style="flex:1;min-width:120px;max-width:250px;margin:0 auto"><span id="ico-s"></span><input id="q" placeholder="Buscar..." autocomplete="new-password"><small id="qn"></small><button id="qx" type="button" title="Limpiar búsqueda" hidden>✕</button></div>
     <details class="mn" id="ex" style="display:none"><summary class="b pri"></summary><div class="mnl"><button class="b" data-a="xrep">Reporte Excel</button><button class="b" data-a="prep">Reporte PDF</button><button class="b" data-a="xall">Excel completo</button></div></details>
     <button class="b ib" id="ico-u" data-a="pick" title="Subir archivo" style="display:none"></button>
     <div id="saas-user-pill" class="saas-user-pill" style="display:inline-flex;align-items:center;gap:8px;flex-shrink:0"></div>
@@ -6743,7 +6743,86 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
         ft.appendChild(lbl);
       }
     }
-  };  
+  };
+  window.rGraficos = function() {
+    if (!window.S || S.tab !== 'Resumen' || !window.Chart) return;
+    const m = document.getElementById('m');
+    if (!m) return;
+    const prevBox = document.getElementById('box-graficos-resumen');
+    if (prevBox) prevBox.remove();
+
+    const box = document.createElement('div');
+    box.id = 'box-graficos-resumen';
+    box.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:14px 0';
+    box.innerHTML = `
+      <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Presupuesto vs. Comprometido</div><div style="height:155px;position:relative"><canvas id="ch-pres"></canvas></div></div>
+      <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Distribución por Capítulo</div><div style="height:155px;position:relative"><canvas id="ch-cat"></canvas></div></div>
+      <div class="fm" style="margin:0;padding:12px 14px"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);margin-bottom:8px">Estado de Cartera y Pagos</div><div style="height:155px;position:relative"><canvas id="ch-pag"></canvas></div></div>
+    `;
+    const kpis = m.querySelector('.kpis');
+    if (kpis) kpis.insertAdjacentElement('afterend', box);
+    else m.prepend(box);
+
+    const colTxt = getComputedStyle(document.body).color;
+    const gridCol = 'rgba(128,128,128,0.12)';
+    const fmtM = v => '$' + (v / 1e6).toFixed(1) + 'M';
+    const pSel = S.pr || 'TODOS';
+    const fil = x => pSel === 'TODOS' || pSel === 'ALL' || x.p === pSel;
+    const baseOpt = { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { color: colTxt, boxWidth: 10, font: { size: 11 } } } } };
+
+    const partidas = (DB.B || []).filter(fil);
+    const mapaPrin = {};
+    partidas.forEach(b => {
+      const prin = b.grp || b.cap || 'SIN GRUPO';
+      if (!mapaPrin[prin]) mapaPrin[prin] = { nom: prin, pres: 0, comp: 0 };
+      mapaPrin[prin].pres += nn(b.cant ?? b.can) * nn(b.vu ?? b.pu);
+    });
+
+    const c = typeof cx === 'function' ? cx() : { ot: {} };
+    (DB.OC || []).forEach(o => {
+      if (o.est === 'Anulada' || !fil(o)) return;
+      const capOc = String(o.cap || '').split('›')[0].trim();
+      const ref = partidas.find(b => b.cap === capOc || b.grp === capOc);
+      const dest = ref ? (ref.grp || ref.cap) : capOc;
+      if (dest && mapaPrin[dest]) mapaPrin[dest].comp += (c.ot[o.no]?.t || 0);
+    });
+
+    const listaPrin = Object.values(mapaPrin).sort((a, b) => a.nom.localeCompare(b.nom, undefined, { numeric: true }));
+    const totalPres = listaPrin.reduce((s, x) => s + x.pres, 0) || 1;
+
+    new Chart(document.getElementById('ch-pres'), {
+      type: 'bar',
+      data: {
+        labels: listaPrin.map(x => x.nom.slice(0, 22)),
+        datasets: [
+          { label: 'Presupuesto', data: listaPrin.map(x => x.pres), backgroundColor: '#1e3a5f', borderRadius: 4, barPercentage: 0.65 },
+          { label: 'Comprometido', data: listaPrin.map(x => x.comp), backgroundColor: '#d97706', borderRadius: 4, barPercentage: 0.65 }
+        ]
+      },
+      options: { ...baseOpt, scales: { x: { grid: { display: false }, ticks: { color: colTxt, font: { size: 10 } } }, y: { grid: { color: gridCol }, border: { display: false }, ticks: { color: colTxt, font: { size: 10 }, callback: fmtM } } } }
+    });
+
+    new Chart(document.getElementById('ch-cat'), {
+      type: 'doughnut',
+      data: {
+        labels: listaPrin.map(x => `${x.nom.slice(0, 24)} (${((x.pres / totalPres) * 100).toFixed(1)}%)`),
+        datasets: [{ data: listaPrin.map(x => x.pres), backgroundColor: ['#0f2942', '#0d9488', '#ea580c', '#2563eb', '#7c3aed', '#d97706', '#059669'], borderWidth: 0 }]
+      },
+      options: { ...baseOpt, cutout: '68%', plugins: { legend: { position: 'right', labels: { color: colTxt, boxWidth: 10, font: { size: 10 } } } } }
+    });
+
+    const facs = (DB.F || []).filter(x => fil(x) && x.est !== 'Anulada');
+    const totFac = facs.reduce((s, x) => s + nn(x.sub) + nn(x.iva) - nn(x.ret), 0);
+    const totPag = (DB.G || []).filter(g => facs.some(f => f.id === g.fac)).reduce((s, g) => s + nn(g.v ?? g.val), 0);
+    new Chart(document.getElementById('ch-pag'), {
+      type: 'bar',
+      data: {
+        labels: ['Facturado', 'Pagado', 'Por Pagar'],
+        datasets: [{ data: [totFac, totPag, Math.max(0, totFac - totPag)], backgroundColor: ['#1e3a5f', '#0d9488', '#b91c1c'], borderRadius: 4, barThickness: 16 }]
+      },
+      options: { ...baseOpt, indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { grid: { color: gridCol }, border: { display: false }, ticks: { color: colTxt, font: { size: 10 }, callback: fmtM } }, y: { grid: { display: false }, border: { display: false }, ticks: { color: colTxt, font: { size: 11 } } } } }
+    });
+};  
 })();
 </script>
 </body></html> 
