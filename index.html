@@ -60,10 +60,11 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
 </style>
 <script>
   if (sessionStorage.getItem('cambio_empresa_activo') === '1' || sessionStorage.getItem('cerrando_sesion_activo') === '1') {
-  if (localStorage.getItem('saas_cache_user_pill') || Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
-  document.documentElement.classList.add('sesion-activa', 'auth-previa');
+    document.documentElement.classList.add('cambiando-emp');
   }
-
+  if (localStorage.getItem('saas_cache_user_pill') || Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
+    document.documentElement.classList.add('sesion-activa', 'auth-previa');
+  }
 </script>
 <style id="splash-style">
   #app-splash {
@@ -6587,8 +6588,8 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
         }, true);
       }
     }, 40);
-  };
-<script>
+})();
+</script>
 (() => {
   // 1. Mantener oculto login y splash si la sesión está activa
   if (document.documentElement.classList.contains('sesion-activa')) {
