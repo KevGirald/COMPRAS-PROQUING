@@ -97,8 +97,7 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
     50% { transform: scale(1.05); opacity: 0.85; }
   }
       html.cambiando-emp #login-box { display: none !important; }
-  @media (max-width: 768px) {
-    html.cambiando-emp #app-splash {
+
       display: flex !important;
       transition: none !important;
       opacity: 1 !important;
@@ -6509,6 +6508,23 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
     } catch (err) {}
     setTimeout(() => { window.location.href = window.location.pathname; }, 60);
   }, true);
+  // Cambio de empresa instantáneo y sin congelamiento en celular Android / PWA
+  document.addEventListener('change', e => {
+    const selEmp = e.target.closest('#sel-empresa-activa');
+    if (!selEmp) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try {
+      localStorage.setItem('proquing_empresa_activa', selEmp.value);
+      sessionStorage.removeItem('cambio_empresa_activo');
+      document.documentElement.classList.remove('cambiando-emp');
+    } catch (err) {}
+    // Agregar parámetro ?emp= para obligar a Chrome Android / PWA a cargar limpio sin caché vieja
+    const url = new URL(window.location.href);
+    url.searchParams.set('emp', selEmp.value);
+    window.location.replace(url.toString());
+  }, true);
+  
 })();
 </script>
   
