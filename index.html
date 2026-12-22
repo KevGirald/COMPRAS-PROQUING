@@ -6184,8 +6184,6 @@ const actualizarGraficosPorCapitulo = () => {
       chDona.data.datasets[0].backgroundColor = ['#0f2942', '#0d9488', '#ea580c', '#2563eb', '#7c3aed', '#d97706', '#059669'];
       chDona.update('none');
     }
-  }
-};
     // Reconstruir también la tabla "Por capítulo de obra" para mostrar solo los 6 Códigos Principales
     const secTabla = Array.from(document.querySelectorAll('#m h2, #m h3, #m .st, #m div'))
       .find(el => el.textContent.trim() === 'Por capítulo de obra');
@@ -6207,8 +6205,10 @@ const actualizarGraficosPorCapitulo = () => {
           <td class="n">${pct}</td>
           <td>${alerta}</td>
         </tr>`;
-      }).join('');
-    }  
+            }).join('');
+      }
+    }
+  };
 
 // 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
 window.abrirActasContrato = function(ctId) {
