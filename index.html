@@ -6651,6 +6651,98 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
       _huellaVista = '';
     }
   }, true);
+  // === IMPORTADOR MASIVO DE ARTÍCULOS DESDE ARCHIVO JSON ===
+  window.importarArticulosJSON = function(input) {
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        // Soporta arreglo directo [...] o contenedores { articulos: [...], items: [...], productos: [...], A: [...] }
+        let lista = Array.isArray(data)
+          ? data
+          : (data.articulos || data.items || data.productos || data.A || Object.values(data).find(Array.isArray) || []);
+
+        if (!Array.isArray(lista) || !lista.length) {
+          input.value = '';
+          return toast('⚠️ El archivo JSON no contiene una lista válida de artículos.');
+        }
+
+        let creados = 0, actualizados = 0;
+
+        lista.forEach(it => {
+          const des = String(it.des || it.descripcion || it.nombre || it.item || it.material || '').replace(/\s+/g, ' ').trim().toUpperCase();
+          if (!des || des.length < 2) return;
+
+          const codRaw = String(it.cod || it.codigo || '').trim().toUpperCase();
+          const tipo = String(it.tipo || it.categoria || it.cat || 'Materiales').trim();
+          const und = String(it.und || it.unidad || 'UND').replace(/\./g, '').trim().toUpperCase();
+          const pu = nn(it.pu ?? it.precio ?? it.precio_unitario ?? it.valor_unitario ?? 0);
+          const ivaRaw = it.iva ?? it.porcentaje_iva ?? 0.19;
+          const iva = Number(ivaRaw) > 1 ? Number(ivaRaw) / 100 : (Number(ivaRaw) || 0.19);
+          const pv = String(it.pv || it.proveedor || '').trim();
+
+          // Evitar duplicados buscando por código o nombre normalizado
+          const ex = (DB.A || []).find(a =>
+            (codRaw && String(a.cod || '').toUpperCase() === codRaw) ||
+            norm(a.des) === norm(des)
+          );
+
+          if (ex) {
+            ex.des = des;
+            if (und) ex.und = und;
+            if (tipo) ex.tipo = tipo;
+            if (pu > 0) ex.pu = pu;
+            ex.iva = iva;
+            if (pv) ex.pv = pv;
+            actualizados++;
+          } else {
+            const nuevoCod = codRaw || (typeof window.siguienteCodigoPorTipo === 'function' ? siguienteCodigoPorTipo(tipo) : nid('A'));
+            DB.A.push({
+              cod: nuevoCod,
+              pv,
+              des,
+              tipo,
+              und,
+              pu,
+              iva,
+              st: 'ACTIVO'
+            });
+            creados++;
+          }
+        });
+
+        input.value = '';
+        if (!creados && !actualizados) return toast('⚠️ No se encontraron descripciones válidas en el JSON.');
+        if (typeof window.persist === 'function') persist();
+        if (typeof window.go === 'function') go(true);
+        toast(`✓ Catálogo actualizado: ${creados} artículo(s) creado(s), ${actualizados} actualizado(s).`);
+      } catch (err) {
+        input.value = '';
+        toast('❌ Error al leer el archivo JSON. Verifica que su sintaxis sea válida.');
+      }
+    };
+    reader.readAsText(file, 'UTF-8');
+  };
+
+  // Mostrar botón "📥 Importar JSON" automáticamente al entrar a Artículos
+  const _origGoArtJson = window.go;
+  window.go = function() {
+    if (_origGoArtJson) _origGoArtJson.apply(this, arguments);
+    if (window.S && S.tab === 'Artículos') {
+      const ft = document.querySelector('#m .ft');
+      if (ft && !document.getElementById('btn-imp-art-json')) {
+        const lbl = document.createElement('label');
+        lbl.id = 'btn-imp-art-json';
+        lbl.className = 'b';
+        lbl.style.cursor = 'pointer';
+        lbl.innerHTML = '📥 Importar Artículos JSON <input type="file" accept=".json" hidden onchange="importarArticulosJSON(this)">';
+        ft.appendChild(lbl);
+      }
+    }
+  };  
 })();
 </script>
 </body></html> 
