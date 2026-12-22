@@ -6186,6 +6186,29 @@ const actualizarGraficosPorCapitulo = () => {
     }
   }
 };
+    // Reconstruir también la tabla "Por capítulo de obra" para mostrar solo los 6 Códigos Principales
+    const secTabla = Array.from(document.querySelectorAll('#m h2, #m h3, #m .st, #m div'))
+      .find(el => el.textContent.trim() === 'Por capítulo de obra');
+    const tbodyCap = secTabla?.parentElement?.querySelector('tbody') || document.querySelector('#m table tbody');
+
+    if (tbodyCap && listaPrin.length) {
+      tbodyCap.innerHTML = listaPrin.map(x => {
+        const disp = x.pres - x.comp;
+        const pct = x.pres > 0 ? ((x.comp / x.pres) * 100).toFixed(1).replace('.', ',') + '%' : '0,0%';
+        const alerta = disp < 0
+          ? '<span style="background:#fee2e2;color:#b91c1c;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">EXCEDIDO</span>'
+          : '<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:99px;font-weight:700;font-size:11px">OK</span>';
+
+        return `<tr>
+          <td><b>${E(x.nom)}</b></td>
+          <td class="n">${f(x.pres)}</td>
+          <td class="n">${f(x.comp)}</td>
+          <td class="n">${f(disp)}</td>
+          <td class="n">${pct}</td>
+          <td>${alerta}</td>
+        </tr>`;
+      }).join('');
+    }  
 
 // 2. MÓDULO DE ACTAS, AMORTIZACIÓN DE ANTICIPOS Y RETENCIONES EN CONTRATOS
 window.abrirActasContrato = function(ctId) {
