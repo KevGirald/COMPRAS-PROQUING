@@ -6463,4 +6463,53 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
   header .bar .sb { order: 5 !important; flex: 1 1 100% !important; max-width: 100% !important; margin: 2px 0 0 0 !important; }
 }
 </style>
+<style id="saas-android-perf">
+  /* Evitar zoom automático del teclado en Android al tocar inputs de Login o Formularios */
+  @media (max-width: 860px) {
+    #login-box input,
+    #md input,
+    #md select,
+    #md textarea {
+      font-size: 16px !important;
+    }
+    #login-box .fm {
+      margin-bottom: 18vh !important; /* Mantiene el botón Ingresar visible sobre el teclado Android */
+    }
+  }
+</style>
+
+<script>
+(() => {
+  // 1. Permitir iniciar sesión presionando "Enter / Ir" en el teclado de PC o Android
+  ['l-mail', 'l-pass'].forEach(id => {
+    const inp = document.getElementById(id);
+    if (inp) {
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('l-btn')?.click();
+        }
+      });
+    }
+  });
+
+  // 2. Cierre de sesión selectivo (conserva cachés de logos para arranque rápido en Android)
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#btn-logout, button[title="Cerrar sesión"]')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    try {
+      const conservar = ['cache_logo_city_b64', 'cache_logo_consorcio_b64', 'proquing_empresas_lista', 'proquing_dark'];
+      const respaldo = {};
+      conservar.forEach(k => { const v = localStorage.getItem(k); if (v) respaldo[k] = v; });
+      localStorage.clear();
+      sessionStorage.clear();
+      Object.entries(respaldo).forEach(([k, v]) => localStorage.setItem(k, v));
+      if (window.indexedDB) indexedDB.deleteDatabase('firebaseLocalStorageDb');
+    } catch (err) {}
+    setTimeout(() => { window.location.href = window.location.pathname; }, 60);
+  }, true);
+})();
+</script>
+  
 </body></html>
