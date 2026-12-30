@@ -3671,11 +3671,13 @@ onAuthStateChanged(auth, (user) => {
         let lecturasPendientes = TABLAS_DIVIDIDAS.length + 2;
         window._nubeLista = false;
 
-        const marcarLectura = () => {
-          if (lecturasPendientes > 0) lecturasPendientes--;
-          if (lecturasPendientes === 0) window._nubeLista = true;
-        };
-
+            const marcarLectura = () => {
+      if (lecturasPendientes > 0) lecturasPendientes--;
+      if (lecturasPendientes === 0) {
+        window._nubeLista = true;
+        if (typeof window.cerrarCortinaEmpresa === 'function') window.cerrarCortinaEmpresa();
+      }
+    };
         let cacheMaestros = { A: [], V: [] };
         const ordenarCat = () => {
           if (Array.isArray(window.DB.A)) window.DB.A.sort((a, b) => String(a.des || '').localeCompare(String(b.des || ''), 'es', { sensitivity: 'base' }));
@@ -3802,19 +3804,22 @@ onAuthStateChanged(auth, (user) => {
             setTimeout(() => { bloqueador = false; }, 1000);
   };
 
-  sessionStorage.removeItem('cambio_empresa_activo');
-  const spEl = document.getElementById('app-splash');
-  if (spEl && document.documentElement.classList.contains('cambiando-emp')) {
-    setTimeout(() => {
-      spEl.classList.add('oculto');
-      setTimeout(() => {
+      window.cerrarCortinaEmpresa = () => {
+      if (window._cortinaCerrada) return;
+      window._cortinaCerrada = true;
+      sessionStorage.removeItem('cambio_empresa_activo');
+      const spEl = document.getElementById('app-splash');
+      if (spEl && document.documentElement.classList.contains('cambiando-emp')) {
+        spEl.classList.add('oculto');
+        setTimeout(() => {
+          document.documentElement.classList.remove('cambiando-emp');
+          spEl.style.display = 'none';
+        }, 460);
+      } else {
         document.documentElement.classList.remove('cambiando-emp');
-        spEl.style.display = 'none';
-      }, 460);
-    }, 350);
-  } else {
-    document.documentElement.classList.remove('cambiando-emp');
-  }
+      }
+    };
+    setTimeout(window.cerrarCortinaEmpresa, 3200);
 } else {
   sessionStorage.removeItem('cambio_empresa_activo');
   document.documentElement.classList.remove('cambiando-emp');
@@ -5659,20 +5664,21 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     actualizarUsuarioYRol();
 
     const nav = document.getElementById('nav');
-    if (nav) {
-      const empNom = (window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.';
-      const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
-      let brand = nav.querySelector('.saas-brand-box');
-      if (!brand) {
-        brand = document.createElement('div');
-        brand.className = 'saas-brand-box';
-        brand.innerHTML = `<img src="${logoSrc}" alt="Logo"><div class="saas-brand-txt"><strong>${empNom}</strong><span>Gestión de Compras</span></div>`;
-        nav.insertBefore(brand, nav.firstChild);
-      } else {
-        brand.querySelector('strong').textContent = empNom;
-        if (logoSrc && !logoSrc.includes('apple-touch-icon')) brand.querySelector('img').src = logoSrc;
-      }
-
+  if (nav) {
+    const idEmp = (new URLSearchParams(location.search).get('emp') || localStorage.getItem('proquing_empresa_activa') || '').toLowerCase();
+    const selTxt = document.getElementById('sel-empresa-activa')?.selectedOptions?.[0]?.textContent?.trim();
+    const empNom = selTxt || (idEmp.includes('city') ? 'CITY G&R S.A.S.' : idEmp.includes('consorcio') ? 'CONSORCIO' : ((window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.'));
+    const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
+    let brand = nav.querySelector('.saas-brand-box');
+    if (!brand) {
+      brand = document.createElement('div');
+      brand.className = 'saas-brand-box';
+      brand.innerHTML = `<img src="${logoSrc}" alt="Logo"><div class="saas-brand-txt"><strong>${empNom}</strong><span>Gestión de Compras</span></div>`;
+      nav.insertBefore(brand, nav.firstChild);
+    } else {
+      brand.querySelector('strong').textContent = empNom;
+      if (logoSrc && !logoSrc.includes('apple-touch-icon')) brand.querySelector('img').src = logoSrc;
+    }
       const btns = Array.from(nav.querySelectorAll('button'));
       if (btns.length > 1 && !nav.querySelector('.saas-nav-grp')) {
         let ultSec = '';
