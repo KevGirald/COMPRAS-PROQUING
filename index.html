@@ -199,16 +199,29 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
       width: auto !important;
       }
   }
-  html.sesion-activa #app-splash,
+    html.sesion-activa:not(.cambiando-emp) #app-splash,
   html.sesion-activa #login-box { display: none !important; }
+   html.cambiando-emp #app-splash:not(.oculto) {
+    display: flex !important;
+    animation: fadeInSplash 0.2s ease forwards;
+  }
+  html.cambiando-emp #app-splash.oculto {
+    display: flex !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transition: opacity 0.45s ease, visibility 0.45s ease !important;
+  }
 </style>
 </head><body>
 <div id="app-splash">
   <img id="splash-img" src="image%20(9).png" alt="PROQUING S.A.S." style="width:170px;height:auto;object-fit:contain">
+  <span id="splash-msg" style="font-family:'Barlow',sans-serif;font-size:14px;font-weight:600;color:#5d6a6e;margin-top:6px"></span>
 </div>
 <script>
-  if (localStorage.getItem('saas_cache_user_pill')) {
+  if (localStorage.getItem('saas_cache_user_pill') && !document.documentElement.classList.contains('cambiando-emp')) {
     document.getElementById('app-splash').style.display = 'none';
+  } else if (document.documentElement.classList.contains('cambiando-emp')) {
+    document.getElementById('splash-msg').textContent = 'Cargando información de la empresa...';
   }
 </script>
 <header style="display:flex;align-items:center;flex-wrap:nowrap;padding:10px 18px;gap:8px;overflow:visible">
@@ -2244,7 +2257,9 @@ function drawOC(d, id, c) {
   const apruebaNom = (DB.cfg.apr || 'GERENCIA GENERAL').toUpperCase();
 
   const txtCot = o.cot ? ` DE ACUERDO A COTIZACIÓN No. ${o.cot.toUpperCase()}` : (o.rq ? ` DE ACUERDO A REQUISICIÓN ${o.rq}` : '');
-  const obsTexto = `FACTURAR A NOMBRE DE ${DB.cfg.emp || 'PROQUING SAS'}, ADJUNTO RUT. OC${txtCot}`;
+    const empAct = (localStorage.getItem('proquing_empresa_activa') || '').toLowerCase();
+  const nombreFacturar = (empAct.includes('consorcio') || /consorcio/i.test(DB.cfg.emp || '')) ? 'PROQUING SAS' : (DB.cfg.emp || 'PROQUING SAS').toUpperCase();
+  const obsTexto = o.obs ? o.obs.toUpperCase() : `FACTURAR A NOMBRE DE ${nombreFacturar}, ADJUNTO RUT. OC${txtCot}`;
   box(X, y, 110, 16, '', {});
   d.setFont('helvetica', 'bold').setFontSize(7).text('Observaciones:', X + 1.5, y + 3.5);
   d.setFont('helvetica', 'bold').setFontSize(8).text(d.splitTextToSize(obsTexto, 106), X + 1.5, y + 8);
@@ -3785,10 +3800,19 @@ onAuthStateChanged(auth, (user) => {
         setTimeout(() => { bloqueador = false; }, 1000);
       };
       } else {
-      sessionStorage.removeItem('cambio_empresa_activo');
-      document.documentElement.classList.remove('cambiando-emp');
-      document.getElementById('login-box').style.display = 'flex';
-    }
+             sessionStorage.removeItem('cambio_empresa_activo');
+        const spEl = document.getElementById('app-splash');
+        if (spEl && document.documentElement.classList.contains('cambiando-emp')) {
+          setTimeout(() => {
+            spEl.classList.add('oculto');
+            setTimeout(() => {
+              document.documentElement.classList.remove('cambiando-emp');
+              spEl.style.display = 'none';
+            }, 460);
+          }, 350);
+        } else {
+          document.documentElement.classList.remove('cambiando-emp');
+        }
   });
 </script>
 <script>
