@@ -3671,11 +3671,13 @@ onAuthStateChanged(auth, (user) => {
         let lecturasPendientes = TABLAS_DIVIDIDAS.length + 2;
         window._nubeLista = false;
 
-            const marcarLectura = () => {
+      const marcarLectura = () => {
       if (lecturasPendientes > 0) lecturasPendientes--;
       if (lecturasPendientes === 0) {
         window._nubeLista = true;
-        if (typeof window.cerrarCortinaEmpresa === 'function') window.cerrarCortinaEmpresa();
+        if (typeof window.cerrarCortinaEmpresa === 'function') {
+          setTimeout(() => window.cerrarCortinaEmpresa(), 450);
+        }
       }
     };
         let cacheMaestros = { A: [], V: [] };
@@ -5666,7 +5668,7 @@ if (sp) { sp.classList.add('hide'); setTimeout(() => { sp.style.display = 'none'
     const nav = document.getElementById('nav');
   if (nav) {
     const idEmp = (new URLSearchParams(location.search).get('emp') || localStorage.getItem('proquing_empresa_activa') || '').toLowerCase();
-    const selTxt = document.getElementById('sel-empresa-activa')?.selectedOptions?.[0]?.textContent?.trim();
+    const selTxt = (document.getElementById('sel-empresa-activa')?.selectedOptions?.[0]?.textContent || '').replace(/^[^A-Za-z0-9ÁÉÍÓÚÑ]+/, '').trim();
     const empNom = selTxt || (idEmp.includes('city') ? 'CITY G&R S.A.S.' : idEmp.includes('consorcio') ? 'CONSORCIO' : ((window.DB && DB.cfg && DB.cfg.emp) ? DB.cfg.emp : 'PROQUING S.A.S.'));
     const logoSrc = document.getElementById('lg')?.src || 'image%20(9).png';
     let brand = nav.querySelector('.saas-brand-box');
