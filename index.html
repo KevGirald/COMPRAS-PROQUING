@@ -238,7 +238,9 @@ header h1, header .brand, aside h1 { font-size: 18px !important; letter-spacing:
   </div>
 </header>
 <script>
-  const empSplash = localStorage.getItem('proquing_empresa_activa') || '';
+  const empUrl = new URLSearchParams(location.search).get('emp');
+  if (empUrl) localStorage.setItem('proquing_empresa_activa', empUrl);
+  const empSplash = empUrl || localStorage.getItem('proquing_empresa_activa') || '';
   const imgEmp = empSplash.includes('consorcio') ? 'logo-consorcio.png' : empSplash.includes('city') ? 'logo-city.png' : 'image%20(9).png';
     try {
     const uCache = JSON.parse(localStorage.getItem('saas_cache_user_pill') || '{}');
@@ -3723,7 +3725,7 @@ onAuthStateChanged(auth, (user) => {
 
         let datosBaseCache = {};
       const mezclarConHistorico = (tb) => {
-      if (localStorage.getItem('proquing_migrado_' + EMPRESA_ID + '_' + tb) === '1') return;
+      if (localStorage.getItem('proquing_migrado_' + empActiva.id + '_' + tb) === '1') return;
       const hist = Array.isArray(datosBaseCache[tb]) ? datosBaseCache[tb] : [];
       const actual = Array.isArray(window.DB[tb]) ? window.DB[tb] : [];
         if (!hist.length) return;
@@ -3735,7 +3737,7 @@ onAuthStateChanged(auth, (user) => {
       const map = new Map(hist.map(x => [getK(x), x]));
       actual.forEach(x => map.set(getK(x), x));
       window.DB[tb] = Array.from(map.values());
-      localStorage.setItem('proquing_migrado_' + EMPRESA_ID + '_' + tb, '1');
+      localStorage.setItem('proquing_migrado_' + empActiva.id + '_' + tb, '1');
      };
 
         onSnapshot(docRef, (snapshot) => {
@@ -4439,13 +4441,28 @@ if (Object.keys(localStorage).some(k => k.startsWith('firebase:authUser:'))) {
   aplicarLogoEmpresa();
   requestAnimationFrame(() => document.body.classList.add('listo'));
 
-  // Suavizar la salida justo antes de recargar al cambiar de empresa
+   // Suavizar la salida justo antes de recargar al cambiar de empresa
   document.addEventListener('change', e => {
-    if (e.target && e.target.closest('header')) {
+    const sel = e.target;
+    if (sel && sel.tagName === 'SELECT' && sel.closest('header') && sel.id !== 'pr') {
+      const val = (sel.value || '').toLowerCase();
+      const sp = document.getElementById('app-splash');
+      const spImg = document.getElementById('splash-img');
+      const spMsg = document.getElementById('splash-msg');
+      if (spImg) {
+        spImg.src = val.includes('consorcio') ? 'logo-consorcio.png' : val.includes('city') ? 'logo-city.png' : 'image%20(9).png';
+      }
+      if (spMsg) {
+        spMsg.textContent = 'Cambiando de empresa...';
+      }
       sessionStorage.setItem('cambio_empresa_activo', '1');
       document.documentElement.classList.add('cambiando-emp');
+      if (sp) {
+        sp.classList.remove('oculto');
+        sp.style.display = 'flex';
+      }
     }
-  });
+  }, true);
 
   // Suavizar la salida y recarga al hacer clic en Cerrar Sesión (#btn-logout)
   document.addEventListener('click', e => {
@@ -6544,21 +6561,29 @@ setTimeout(actualizarGraficosPorCapitulo, 150);
     } catch (err) {}
     setTimeout(() => { window.location.href = window.location.pathname; }, 60);
   }, true);
-  // Cambio de empresa instantáneo y sin congelamiento en celular Android / PWA
+   // Cambio de empresa suave y sincronizado (logo, nombre y transición)
   document.addEventListener('change', e => {
     const selEmp = e.target.closest('#sel-empresa-activa');
     if (!selEmp) return;
     e.preventDefault();
     e.stopImmediatePropagation();
+    const val = (selEmp.value || '').toLowerCase();
+    const nomSel = selEmp.selectedOptions?.[0]?.textContent?.trim() || '';
     try {
       localStorage.setItem('proquing_empresa_activa', selEmp.value);
-      sessionStorage.removeItem('cambio_empresa_activo');
-      document.documentElement.classList.remove('cambiando-emp');
+      sessionStorage.setItem('cambio_empresa_activo', '1');
+      document.documentElement.classList.add('cambiando-emp');
+      const sp = document.getElementById('app-splash');
+      const spImg = document.getElementById('splash-img');
+      const spMsg = document.getElementById('splash-msg');
+      const imgDest = val.includes('consorcio') ? 'logo-consorcio.png' : val.includes('city') ? 'logo-city.png' : 'image%20(9).png';
+      if (spImg) spImg.src = imgDest;
+      if (spMsg) spMsg.textContent = nomSel ? `Cargando ${nomSel}...` : 'Cambiando de empresa...';
+      if (sp) { sp.classList.remove('oculto'); sp.style.display = 'flex'; }
     } catch (err) {}
-    // Agregar parámetro ?emp= para obligar a Chrome Android / PWA a cargar limpio sin caché vieja
     const url = new URL(window.location.href);
     url.searchParams.set('emp', selEmp.value);
-    window.location.replace(url.toString());
+    setTimeout(() => window.location.replace(url.toString()), 120);
   }, true);
 })();
 </script>
