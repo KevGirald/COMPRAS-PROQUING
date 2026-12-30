@@ -3514,14 +3514,11 @@ const empActiva = listaEmpresas.find(e => e.id === empActivaId) || listaEmpresas
 const docRef = doc(db, "compras", empActiva.id);
 
 // Redirigir persist() al localStorage específico de la empresa activa
-if (empActiva.storage !== 'cobra3' && typeof window.persist === 'function') {
-  const _origPersist = window.persist;
-  window.persist = function() {
-    _origPersist.apply(this, arguments);
-    try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
-  };
-}
-
+    if (empActiva.storage !== 'cobra3' && typeof window.persist === 'function') {
+      window.persist = function() {
+        try { localStorage.setItem(empActiva.storage, JSON.stringify(window.DB)); } catch (e) {}
+      };
+    }
 // Dibujar controles fijos en la cabecera (Menú lateral, Modo Oscuro y Empresa)
 const inyectarSelectorEmpresa = () => {
   // 1. Botón ☰ limpio a la izquierda (junto al logo de PROQUING)
