@@ -3797,22 +3797,29 @@ onAuthStateChanged(auth, (user) => {
           console.error("Error guardando:", err);
           alert("⚠️ Error de permisos o red al guardar en la nube.");
         }
-        setTimeout(() => { bloqueador = false; }, 1000);
-      };
-      } else {
-             sessionStorage.removeItem('cambio_empresa_activo');
-        const spEl = document.getElementById('app-splash');
-        if (spEl && document.documentElement.classList.contains('cambiando-emp')) {
-          setTimeout(() => {
-            spEl.classList.add('oculto');
-            setTimeout(() => {
-              document.documentElement.classList.remove('cambiando-emp');
-              spEl.style.display = 'none';
-            }, 460);
-          }, 350);
-               } else {
-          document.documentElement.classList.remove('cambiando-emp');
-      });
+            setTimeout(() => { bloqueador = false; }, 1000);
+  };
+
+  sessionStorage.removeItem('cambio_empresa_activo');
+  const spEl = document.getElementById('app-splash');
+  if (spEl && document.documentElement.classList.contains('cambiando-emp')) {
+    setTimeout(() => {
+      spEl.classList.add('oculto');
+      setTimeout(() => {
+        document.documentElement.classList.remove('cambiando-emp');
+        spEl.style.display = 'none';
+      }, 460);
+    }, 350);
+  } else {
+    document.documentElement.classList.remove('cambiando-emp');
+  }
+} else {
+  sessionStorage.removeItem('cambio_empresa_activo');
+  document.documentElement.classList.remove('cambiando-emp');
+  const lb = document.getElementById('login-box');
+  if (lb) lb.style.display = 'flex';
+}
+});
 </script>
 <script>
 /* ---------- TOTALES EN TIEMPO REAL AL ABRIR Y EDITAR COTIZACIÓN DE PROVEEDOR ---------- */
